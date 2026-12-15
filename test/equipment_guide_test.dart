@@ -78,9 +78,9 @@ void main() {
       t
           .widgetList<NavigationDestination>(find.byType(NavigationDestination))
           .map((d) => d.label),
-      ['Floor', 'Week', 'Progress', 'My gym'],
+      ['Floor', 'Week', 'Home', 'Progress', 'Me'],
     );
-    await t.tap(find.text('My gym'));
+    await t.tap(find.text('Me'));
     await t.pumpAndSettle();
     await t.tap(find.text('动作指导与器械图鉴'));
     await t.pumpAndSettle();

@@ -108,7 +108,7 @@ import PhotosUI
             time.hour = 8
             time.minute = 0
             let content = UNMutableNotificationContent()
-            content.title = "45 LB · 今天是训练日"
+            content.title = "My Gym · 今天是训练日"
             content.body = "打开今日训练，看看今天可练的动作。"
             content.sound = .default
             try await center.add(UNNotificationRequest(identifier: "45lb.day.\(day)", content: content, trigger: UNCalendarNotificationTrigger(dateMatching: time, repeats: true)))
@@ -153,7 +153,7 @@ import PhotosUI
     } catch {
       let message = UNMutableNotificationContent()
       message.title = "这组未能保存"
-      message.body = "请打开 45 LB 重试。"
+      message.body = "请打开 My Gym 重试。"
       center.add(UNNotificationRequest(identifier: "45lb.error", content: message, trigger: nil))
     }
   }

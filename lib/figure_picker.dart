@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'training_effects.dart';
+import 'brand_theme.dart';
 
 enum DemoFigure {
   male('男性形象', 'body'),
@@ -49,12 +49,12 @@ class _FigurePickerState extends State<FigurePicker> {
         selected: active,
         button: true,
         child: Material(
-          color: active ? const Color(0xFF302C23) : const Color(0xFF242625),
+          color: active ? raisedPanel : panel,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
             side: BorderSide(
               width: 2,
-              color: active ? colors.primary : const Color(0xFF444641),
+              color: active ? colors.primary : panelLine,
             ),
           ),
           clipBehavior: Clip.antiAlias,
@@ -72,21 +72,15 @@ class _FigurePickerState extends State<FigurePicker> {
                     width: double.infinity,
                     child: DecoratedBox(
                       decoration: const BoxDecoration(
-                        gradient: RadialGradient(
-                          colors: [Color(0xFF636058), Color(0xFF40413D)],
-                          radius: .85,
-                        ),
+                        color: Color(0xff41454d),
                         borderRadius: BorderRadius.all(Radius.circular(10)),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: ObjectLight(
-                          active: active,
-                          child: Image.asset(
-                            back ? figure.back : figure.front,
-                            fit: BoxFit.contain,
-                            excludeFromSemantics: true,
-                          ),
+                        child: Image.asset(
+                          back ? figure.back : figure.front,
+                          fit: BoxFit.contain,
+                          excludeFromSemantics: true,
                         ),
                       ),
                     ),
@@ -139,7 +133,7 @@ class _FigurePickerState extends State<FigurePicker> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    '45 LB',
+                    'My Gym',
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.primary,
                       fontWeight: FontWeight.w900,
@@ -193,7 +187,7 @@ class _FigurePickerState extends State<FigurePicker> {
                     child: Text(saving ? '正在保存…' : '保存形象'),
                   ),
                   const SizedBox(height: 8),
-                  const Text('以后可以在 My gym 中更换。', textAlign: TextAlign.center),
+                  const Text('以后可以在 Me 中更换。', textAlign: TextAlign.center),
                 ],
               ),
             ),

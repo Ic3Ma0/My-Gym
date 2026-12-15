@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'exercise_catalog.dart';
@@ -9,6 +10,8 @@ import 'exercise_guide.dart';
 import 'exercise_library.dart';
 import 'training_log.dart';
 import 'quick_set_panel.dart';
+import 'session_report.dart';
+import 'lift_progress.dart';
 
 import 'figure_picker.dart';
 
@@ -147,6 +150,7 @@ class _TrainingPageState extends State<TrainingPage>
   Exercise? get selectedEntry =>
       catalog.where((e) => e.name == exercise).firstOrNull;
   TrainingSet? undoTarget;
+  LiftBest? best;
   bool loading = true, readFailed = false, writing = false;
 
   @override
@@ -187,6 +191,7 @@ class _TrainingPageState extends State<TrainingPage>
     final advice = loadAdvice(name, sets, options, current: workoutId);
     setState(() {
       exercise = name;
+      best = null;
       goals.putIfAbsent(name, () => last?.targetSets ?? 3);
       kg = same ? last!.kg : advice.kg;
       reps = !same && last != null && kg != last.kg
@@ -206,9 +211,13 @@ class _TrainingPageState extends State<TrainingPage>
       await widget.log.save(next);
       if (mounted) {
         setState(() {
+          best = nextUndo == null ? null : weightBest(nextUndo, sets);
           sets = next;
           undoTarget = nextUndo;
         });
+        if (best != null && !MediaQuery.disableAnimationsOf(context)) {
+          HapticFeedback.mediumImpact().catchError((_) {});
+        }
       }
     } catch (_) {
       if (mounted) setState(() => error = '未能保存更改，请重试。');
@@ -309,18 +318,36 @@ class _TrainingPageState extends State<TrainingPage>
     final name = exercise!;
     final entry = selectedEntry;
     final history = sets.where((s) => s.exercise == name);
-    final advice = loadAdvice(name, sets, options, current: workoutId);
-    final previous = Workout.group(
+    final visits = Workout.group(
       history.where((s) => workoutKey(s) != workoutId),
-    ).firstOrNull;
-    final priorWeight = previous?.sets.last.kg;
-    final lastInSession = history
+    );
+    final previous = visits.firstOrNull;
+    final current = history
         .where((s) => s.workout == workoutId)
-        .firstOrNull;
+        .toList()
+        .reversed
+        .toList();
+    final lastInSession = current.lastOrNull;
+    final saved = identical(lastInSession, undoTarget) ? undoTarget : null;
+    final goal = goals[name] ?? 3;
+    final comparison = saved?.kg == kg && previous != null && best == null
+        ? repFeedback(previous.sets, current, goal, options)
+        : null;
     return QuickSetPanel(
-      previousVisit: previous == null
+      hint: current.isEmpty && previous != null
+          ? openingHint(
+              adviceForVisits(name, visits, options),
+              previous.sets.last.kg,
+              kg,
+              options,
+            )
+          : null,
+      comparison: comparison,
+      previousVisit: current.isNotEmpty
+          ? '本场  ${setLine(current, options)}'
+          : previous == null
           ? null
-          : '上次训练  ${options.weight(priorWeight!)} ${options.unit} × ${previous.sets.where((s) => s.kg == priorWeight).map((s) => s.reps).join('、')} 次',
+          : '上次  ${setLine(previous.sets, options)}',
       restSince:
           lastInSession != null &&
               DateTime.now().difference(lastInSession.time).inSeconds <
@@ -331,20 +358,15 @@ class _TrainingPageState extends State<TrainingPage>
       detail: entry == null ? '' : '${entry.region} · ${entry.equipment} · ',
       kg: kg,
       reps: reps,
-      goal: goals[name] ?? 3,
-      completed: history.where((s) => s.workout == workoutId).length,
+      goal: goal,
+      completed: current.length,
       options: options,
-      advice: advice,
+      target: sessionTarget(previous?.sets ?? [], options, kg, goal),
       step: options.stepFor(name),
       note: options.notes[name] ?? '',
-      best:
-          undoTarget != null &&
-          history.any((s) => s.time.isBefore(undoTarget!.time)) &&
-          history
-              .where((s) => s.time.isBefore(undoTarget!.time))
-              .every((s) => s.kg < undoTarget!.kg),
+      best: saved == null ? null : best,
       last: history.firstOrNull,
-      justSaved: undoTarget?.exercise == name ? undoTarget : null,
+      justSaved: saved,
       writing: writing,
       error: error,
       onWeight: (v) => setState(() => kg = v),

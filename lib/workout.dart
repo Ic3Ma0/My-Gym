@@ -204,6 +204,16 @@ LoadAdvice loadAdvice(
   final visits = Workout.group(
     rows.where((s) => s.exercise == name && workoutKey(s) != current),
   );
+  return adviceForVisits(name, visits, options, goalSets: goalSets);
+}
+
+/// Visits for one exercise, most recent first, excluding the active session.
+LoadAdvice adviceForVisits(
+  String name,
+  List<Workout> visits,
+  GymOptions options, {
+  int goalSets = 3,
+}) {
   if (visits.isEmpty) {
     final initial =
         options.custom[name]?.kg ??

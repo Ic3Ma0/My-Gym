@@ -103,6 +103,9 @@ void main() {
     }
 
     expect(find.text('训练记录'), findsNothing);
+    await tap('开始训练');
+    await tap('胸');
+    await tap('应用选择 · 1 个部位');
     await tap('平板杠铃卧推');
     await tap('记下 44.1 lb × 8 次');
     await t.pageBack();
@@ -123,7 +126,7 @@ void main() {
     await tap('${DateTime.now().month} 月 ${DateTime.now().day} 日 · 平板杠铃卧推');
     expect(find.text('分享训练卡'), findsOneWidget);
     await tap('完成');
-    await tap('My gym');
+    await tap('Me');
     expect(find.text('训练偏好'), findsNothing);
     await tap('Floor');
     final benchCard = find.text('平板杠铃卧推').last;

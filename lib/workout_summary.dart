@@ -4,12 +4,15 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'brand_theme.dart';
 import 'training_effects.dart';
+import 'session_report.dart';
+import 'report_card.dart';
 
 import 'system_workout.dart';
 
 import 'figure_picker.dart';
-import 'muscle_map.dart';
+import 'pose_demo.dart';
 import 'training_log.dart';
 import 'workout.dart';
 
@@ -38,7 +41,12 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
     if (sharing) return;
     setState(() => sharing = true);
     try {
-      await Scrollable.ensureVisible(card.currentContext!);
+      await Future.wait([
+        precacheImage(brandLogo, context),
+        precacheImage(AssetImage(widget.figure.front), context),
+        precacheImage(AssetImage(widget.figure.back), context),
+      ]);
+      if (!mounted) return;
       await WidgetsBinding.instance.endOfFrame;
       final boundary =
           card.currentContext!.findRenderObject()! as RenderRepaintBoundary;
@@ -66,11 +74,19 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
     final date = day ?? visits.single.start;
     final nextFrom = day ?? visits.single.end;
     final sets = [for (final visit in visits.reversed) ...visit.sets];
-    final counts = <String, int>{};
-    for (final set in sets) {
-      counts.update(set.exercise, (n) => n + 1, ifAbsent: () => 1);
-    }
-    final best = {for (final visit in visits) ...visit.bests(widget.rows)};
+    final reports = LiftReport.build(
+      sets,
+      widget.rows,
+      widget.options,
+      single:
+          day == null ||
+          (visits.length == 1 &&
+              widget.rows
+                      .where((s) => workoutKey(s) == visits.single.id)
+                      .length ==
+                  sets.length),
+    );
+    final volume = loadVolume(sets);
     // Exclude the overnight portion of a visit and gaps between separate visits.
     int minutes = 0;
     for (final visit in visits) {
@@ -83,6 +99,15 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
         minutes += math.max(1, end.difference(start).inMinutes);
       }
     }
+    Widget summary({bool export = false}) => ReportCard(
+      date: date,
+      minutes: minutes,
+      reports: reports,
+      sets: sets,
+      options: widget.options,
+      figure: widget.figure,
+      export: export,
+    );
     return Scaffold(
       bottomNavigationBar: SafeArea(
         top: false,
@@ -92,6 +117,7 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(foregroundColor: bodyWhite),
                   onPressed: sharing || sets.isEmpty ? null : share,
                   icon: const Icon(Icons.ios_share),
                   label: const Text('分享训练卡'),
@@ -108,156 +134,181 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
           ),
         ),
       ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  EffectEntrance(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Paint the export behind the opaque page without scrolling the reader.
+          if (sharing)
+            ExcludeSemantics(
+              child: IgnorePointer(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
                     child: RepaintBoundary(
                       key: card,
-                      child: AspectRatio(
-                        aspectRatio: 4 / 5,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: const Color(0xff191817),
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(color: const Color(0xff504533)),
-                            gradient: const RadialGradient(
-                              center: Alignment(0, -.32),
-                              radius: .85,
-                              colors: [
-                                Color(0xff51432d),
-                                Color(0xff29251e),
-                                Color(0xff191817),
-                              ],
-                              stops: [0, .53, 1],
-                            ),
-                          ),
-
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              children: [
-                                Expanded(
-                                  child: FittedBox(
-                                    child: BodyMap(
-                                      figure: widget.figure,
-                                      counts: muscleCounts(
-                                        sets,
-                                        widget.options,
-                                      ),
-                                      summary: true,
-                                      height: 180,
-                                    ),
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.all(7),
-                                  decoration: const BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: Color(0xff403821),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Color(0x66c9a96e),
-                                        blurRadius: 17,
-                                      ),
-                                    ],
-                                  ),
-                                  child: Icon(
-                                    best.isEmpty
-                                        ? Icons.check_circle
-                                        : Icons.emoji_events,
-                                    color: gold,
-                                    size: 30,
-                                  ),
-                                ),
-                                Text(
-                                  sets.isEmpty ? '今天还没有训练记录' : '训练完成',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineMedium,
-                                ),
-                                Text('${date.month} 月 ${date.day} 日 · 45 LB'),
-                                if (best.isNotEmpty)
-                                  Text(
-                                    '个人新高 · ${best.join('、')}',
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: gold),
-                                  ),
-                                const SizedBox(height: 12),
-                                Row(
-                                  children: [
-                                    for (final item in [
-                                      (minutes, '分钟'),
-                                      (sets.length, '组'),
-                                      (counts.length, '个动作'),
-                                    ])
-                                      Expanded(
-                                        child: Card(
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: 9,
-                                            ),
-                                            child: Column(
-                                              children: [
-                                                Text(
-                                                  '${item.$1}',
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .headlineSmall,
-                                                ),
-                                                Text(item.$2),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
+                      child: SizedBox(
+                        width: 360,
+                        height: 450,
+                        child: MediaQuery.withNoTextScaling(
+                          child: summary(export: true),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  if (sets.isNotEmpty)
-                    Text(visits.length > 1 ? '今日训练' : '本次训练'),
-                  for (final e in counts.entries)
-                    ListTile(
-                      leading: Icon(
-                        best.contains(e.key)
-                            ? Icons.emoji_events
-                            : Icons.check_circle_outline,
-                        color: gold,
-                      ),
-                      title: Text(e.key),
-                      trailing: Text('${e.value} 组'),
+                ),
+              ),
+            ),
+          Material(
+            color: inkBlack,
+            child: SafeArea(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        summary(),
+                        const SizedBox(height: 20),
+                        if (sets.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 10,
+                              runSpacing: 4,
+                              children: [
+                                const Text(
+                                  '动作明细',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                if (volume > 0 &&
+                                    reports.any(
+                                      (r) => r.best || (r.change ?? 0) > 0,
+                                    ))
+                                  Text(
+                                    '负重总量 ${widget.options.weight(volume)} ${widget.options.unit}',
+                                    style: const TextStyle(color: mutedText),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          for (final report in reports)
+                            _LiftDetail(report, widget.options, widget.figure),
+                          const SizedBox(height: 16),
+                        ],
+                        for (final nextDay in List.generate(
+                          7,
+                          (i) => (nextFrom.weekday + i) % 7 + 1,
+                        ).where(widget.options.days.contains).take(1))
+                          Text(
+                            [
+                              '下次训练日',
+                              '周${'一二三四五六日'[nextDay - 1]}',
+                              ?widget.options.focusOn(nextDay)?.label,
+                            ].join(' · '),
+                            textAlign: TextAlign.center,
+                          ),
+                        const SizedBox(height: 16),
+                      ],
                     ),
-                  for (final nextDay in List.generate(
-                    7,
-                    (i) => (nextFrom.weekday + i) % 7 + 1,
-                  ).where(widget.options.days.contains).take(1))
-                    Text(
-                      [
-                        '下次训练日',
-                        '周${'一二三四五六日'[nextDay - 1]}',
-                        ?widget.options.focusOn(nextDay)?.label,
-                      ].join(' · '),
-                      textAlign: TextAlign.center,
-                    ),
-                  const SizedBox(height: 16),
-                ],
+                  ),
+                ),
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LiftDetail extends StatelessWidget {
+  const _LiftDetail(this.report, this.options, this.figure);
+  final DemoFigure figure;
+  final LiftReport report;
+  final GymOptions options;
+
+  @override
+  Widget build(BuildContext context) {
+    final change = report.change;
+    final next = report.next;
+    final same = report.working(report.sets);
+    final thumbnail = exerciseThumbnail(report.name, figure);
+    return TrainingCard(
+      child: Padding(
+        padding: const EdgeInsets.all(15),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                if (thumbnail != null) ...[
+                  Image.asset(
+                    thumbnail,
+                    width: 48,
+                    height: 40,
+                    fit: BoxFit.contain,
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Text(
+                    report.name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 17,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${report.sets.length} 组',
+                  style: const TextStyle(color: mutedText),
+                ),
+              ],
+            ),
+            const SizedBox(height: 13),
+            Text(
+              '本次     ${setLine(report.sets, options)}',
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: bodyWhite,
+              ),
+            ),
+            if (report.previous.isNotEmpty) ...[
+              const SizedBox(height: 5),
+              Text(
+                '上次     ${setLine(report.previous, options)}',
+                style: const TextStyle(color: mutedText),
+              ),
+            ],
+            if (report.best || change != null) const SizedBox(height: 5),
+            if (report.best)
+              Text(
+                '个人重量新高 · ${options.weight(report.peak)} ${options.unit}',
+                style: const TextStyle(color: bodyWhite),
+              ),
+            if (change != null)
+              Text(
+                '同重量 ${same.length} 组 · ${change == 0 ? '次数持平' : '${signed(change)} 次'}',
+                style: TextStyle(color: change > 0 ? bodyWhite : mutedText),
+              ),
+            if (next != null) ...[
+              const Divider(height: 24, color: panelLine),
+              Text(
+                '下次     ${sessionTarget(report.sets, options, next.kg, report.sets.last.targetSets ?? 3)}',
+                style: const TextStyle(color: bodyWhite),
+              ),
+            ],
+          ],
         ),
       ),
     );

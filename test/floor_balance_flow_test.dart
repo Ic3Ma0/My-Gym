@@ -41,7 +41,8 @@ void main() {
     expect(GymOptions.fromJson({}).focusOn(1), isNull);
   });
   testWidgets('多选草稿可取消，胸和三头各有推荐，重启后保留组合和主练组数', (t) async {
-    final gym = MemoryGym();
+    final gym = MemoryGym()
+      ..options = const GymOptions(floorSelection: {TrainingFocus.chest});
     final log = MemoryLog()
       ..rows = [TrainingSet('平板杠铃卧推', 40, 8, DateTime.now())];
     Future<void> launch() async {
@@ -52,6 +53,8 @@ void main() {
           figureStore: MemoryFigureStore(DemoFigure.male),
         ),
       );
+      await t.pumpAndSettle();
+      await t.tap(find.text('Floor'));
       await t.pumpAndSettle();
     }
 
@@ -101,7 +104,8 @@ void main() {
   });
   testWidgets('器械占用可恢复，点击 Week 肌群能进入可用动作并完成目标组', (t) async {
     final log = MemoryLog();
-    final gym = MemoryGym();
+    final gym = MemoryGym()
+      ..options = const GymOptions(floorSelection: {TrainingFocus.chest});
     await t.pumpWidget(
       TrainingApp(
         log: log,
@@ -139,6 +143,7 @@ void main() {
       await tap(find.text('应用选择 · 1 个部位'));
     }
 
+    await tap(find.text('Floor'));
     await switchFocus('胸', '背');
     expect(find.text('杠铃俯身划船'), findsOneWidget);
     expect(find.text('平板杠铃卧推'), findsNothing);
