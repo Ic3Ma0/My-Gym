@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'brand_theme.dart';
 import 'training_effects.dart';
 
 import 'figure_picker.dart';
@@ -92,7 +93,7 @@ class _WeekViewState extends State<WeekView> {
                           size: 18,
                           color: widget.data.setsPerDay.containsKey(day)
                               ? gold
-                              : Colors.white38,
+                              : mutedText,
                         ),
                         Text(
                           '${widget.data.setsPerDay[day] ?? 0}组',
@@ -107,18 +108,16 @@ class _WeekViewState extends State<WeekView> {
         ),
         Text('${rows.length} 组 · ${widget.data.setsPerDay.length} 个训练日'),
         if (!workouts) ...[
-          LitCard(
+          TrainingCard(
             child: Padding(
               padding: const EdgeInsets.all(10),
               child: Row(
                 children: [
                   Expanded(
-                    child: ObjectLight(
-                      child: BodyMap(
-                        figure: widget.figure,
-                        counts: counts,
-                        height: 156,
-                      ),
+                    child: BodyMap(
+                      figure: widget.figure,
+                      counts: counts,
+                      height: 156,
                     ),
                   ),
                   Expanded(

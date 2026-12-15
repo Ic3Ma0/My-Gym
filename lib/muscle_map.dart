@@ -1,7 +1,6 @@
-import 'dart:ui' as ui;
-
 import 'package:material_ui/material_ui.dart';
 
+import 'brand_theme.dart';
 import 'exercise_catalog.dart';
 import 'figure_picker.dart';
 import 'training_log.dart';
@@ -97,10 +96,23 @@ Map<Muscle, double> muscleCounts(
   Iterable<TrainingSet> rows,
   GymOptions options,
 ) {
+  final result = <Muscle, double>{};
+  for (final (set: _, :muscle, :primary) in muscleContributions(
+    rows,
+    options,
+  )) {
+    result[muscle] = (result[muscle] ?? 0) + (primary ? 1 : .5);
+  }
+  return result;
+}
+
+Iterable<({TrainingSet set, Muscle muscle, bool primary})> muscleContributions(
+  Iterable<TrainingSet> rows,
+  GymOptions options,
+) sync* {
   final entries = {
     for (final e in exerciseChoices(rows.map((s) => s.exercise))) e.name: e,
   };
-  final result = <Muscle, double>{};
   for (final s in rows) {
     final custom = options.custom[s.exercise];
     final muscle = primaryMuscle(
@@ -109,16 +121,14 @@ Map<Muscle, double> muscleCounts(
           : Exercise(s.exercise, custom.region, '自定义'),
     );
     if (muscle == null) continue;
-    result[muscle] = (result[muscle] ?? 0) + 1;
+    yield (set: s, muscle: muscle, primary: true);
     for (final other in _assistants[s.exercise] ?? const <Muscle>[]) {
-      if (other != muscle) result[other] = (result[other] ?? 0) + .5;
+      if (other != muscle) yield (set: s, muscle: other, primary: false);
     }
   }
-  return result;
 }
 
-const gold = Color(0xffd8b776),
-    onTarget = Color(0xff75bd86),
+const onTarget = Color(0xff75bd86),
     nearly = Color(0xffe9aa56),
     due = Color(0xffcd7573);
 Color balanceColor(Muscle m, num n) => n >= m.target
@@ -135,10 +145,13 @@ class BodyMap extends StatelessWidget {
     required this.counts,
     this.summary = false,
     this.height = 160,
+    this.brightBase = false,
+    this.muscleOverlay,
   });
   final DemoFigure figure;
   final Map<Muscle, double> counts;
-  final bool summary;
+  final bool summary, brightBase;
+  final Widget Function(bool back)? muscleOverlay;
   final double height;
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -154,22 +167,36 @@ class BodyMap extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.asset(
-                    back ? figure.back : figure.front,
-                    fit: BoxFit.fill,
-                  ),
-                  for (final m in Muscle.values)
-                    if (!summary || (counts[m] ?? 0) > 0)
-                      ImageFiltered(
-                        imageFilter: ui.ImageFilter.blur(
-                          sigmaX: height * .007,
-                          sigmaY: height * .009,
-                        ),
-                        child: ClipPath(
+                  if (brightBase)
+                    ColorFiltered(
+                      colorFilter: const ColorFilter.matrix([
+                        2.1, 0, 0, 0, 0, // red
+                        0, 2.1, 0, 0, 0, // green
+                        0, 0, 2.1, 0, 0, // blue
+                        0, 0, 0, 1, 0, // alpha
+                      ]),
+                      child: Image.asset(
+                        back ? figure.back : figure.front,
+                        fit: BoxFit.fill,
+                      ),
+                    )
+                  else
+                    Image.asset(
+                      back ? figure.back : figure.front,
+                      fit: BoxFit.fill,
+                    ),
+                  if (muscleOverlay != null)
+                    muscleOverlay!(back)
+                  else
+                    for (final m in Muscle.values)
+                      if (!summary || (counts[m] ?? 0) > 0)
+                        ClipPath(
                           clipper: _MuscleClip(m, back, figure),
                           child: ColorFiltered(
                             colorFilter: _light(
-                              summary ? gold : balanceColor(m, counts[m] ?? 0),
+                              summary
+                                  ? controlFill
+                                  : balanceColor(m, counts[m] ?? 0),
                             ),
                             child: Image.asset(
                               back ? figure.back : figure.front,
@@ -177,7 +204,6 @@ class BodyMap extends StatelessWidget {
                             ),
                           ),
                         ),
-                      ),
                 ],
               ),
             ),

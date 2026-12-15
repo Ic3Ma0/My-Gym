@@ -1,11 +1,21 @@
 package app.fortyfivelb.forty_five_lb
 
-import io.flutter.embedding.android.FlutterActivity
+import android.os.Build
+import android.os.Bundle
 
+import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Flutter's first frame already contains the logo and owns the fade.
+            splashScreen.setOnExitAnimationListener { it.remove() }
+        }
+    }
+
     private var photoResult: MethodChannel.Result? = null
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:android.content.Intent?) {
         super.onActivityResult(requestCode,resultCode,data)

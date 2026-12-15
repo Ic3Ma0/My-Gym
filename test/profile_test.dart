@@ -17,14 +17,14 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    await t.tap(find.text('My gym'));
+    await t.tap(find.text('Me'));
     await t.pumpAndSettle();
     expect(find.text('我的形象'), findsOneWidget);
     expect(find.text('昵称'), findsNothing);
     await t.tap(find.text('Floor'));
     await t.pumpAndSettle();
     expect(find.text('今日训练'), findsOneWidget);
-    await t.tap(find.text('My gym'));
+    await t.tap(find.text('Me'));
     await t.pumpAndSettle();
     expect(find.text('昵称'), findsNothing);
   });
@@ -52,8 +52,8 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      expect(find.text('今日训练'), findsOneWidget);
-      await tapText('My gym');
+      expect(find.text('My Gym'), findsOneWidget);
+      await tapText('Me');
       await t.scrollUntilVisible(
         find.text('我的形象'),
         120,

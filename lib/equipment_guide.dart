@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'training_effects.dart';
+import 'brand_theme.dart';
 
 const _assets = 'assets/equipment-clay/';
-const _imageSurface = Color(0xffbcbbb4);
+const _imageSurface = Color(0xffbfc2c7);
 
 typedef _Item = ({String name, String thumb, String image});
 
@@ -162,7 +162,7 @@ class _EquipmentCard extends StatelessWidget {
   final _Item item;
   @override
   Widget build(BuildContext context) => Material(
-    color: const Color(0xff252623),
+    color: panel,
     borderRadius: BorderRadius.circular(12),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -175,14 +175,12 @@ class _EquipmentCard extends StatelessWidget {
           Expanded(
             child: ColoredBox(
               color: _imageSurface,
-              child: ObjectLight(
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Image.asset(
-                    item.thumb,
-                    fit: BoxFit.contain,
-                    excludeFromSemantics: true,
-                  ),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Image.asset(
+                  item.thumb,
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
                 ),
               ),
             ),

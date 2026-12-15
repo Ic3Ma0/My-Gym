@@ -151,7 +151,7 @@ class _ExerciseGuideState extends State<ExerciseGuide> {
                       const Divider(height: 36),
                       Text(
                         guide.sourceId == null
-                            ? '步骤来源：45 LB 自编'
+                            ? '步骤来源：My Gym 自编'
                             : '步骤整理自 Exercises Dataset · #${guide.sourceId}（MIT）',
                         style: theme.textTheme.bodySmall,
                       ),

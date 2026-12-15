@@ -2,16 +2,17 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'brand_theme.dart';
 import 'training_effects.dart';
 
 import 'gym_equipment.dart';
 import 'figure_picker.dart';
 import 'pose_demo.dart';
 import 'exercise_catalog.dart';
-import 'muscle_map.dart';
 import 'training_overview.dart';
 import 'training_log.dart';
 import 'workout.dart';
+import 'session_report.dart';
 
 class ProgressView extends StatefulWidget {
   const ProgressView({
@@ -37,12 +38,24 @@ class _ProgressViewState extends State<ProgressView> {
   @override
   Widget build(BuildContext context) {
     final options = widget.options;
+    final byVisit = <(String, String), List<TrainingSet>>{};
+    for (final s in widget.rows) {
+      (byVisit[(s.exercise, workoutKey(s))] ??= []).add(s);
+    }
     final history = widget.data.visits.entries.map((e) {
       final days = e.value.keys.toList()..sort();
       final values = [for (final d in days) e.value[d]!.kg];
-      final diff = values.last - values.first;
+      final weightDiff = values.last - values.first;
+      List<TrainingSet> session(DateTime day) =>
+          byVisit[(e.key, workoutKey(e.value[day]!))]!
+            ..sort((a, b) => a.time.compareTo(b.time));
+      final reps = days.length > 1 && weightDiff == 0
+          ? repChange(session(days.first), session(days.last))
+          : null;
+      final diff = reps ?? weightDiff;
       return (
         name: e.key,
+        reps: reps,
         days: days,
         values: values,
         state: days.length == 1
@@ -57,7 +70,7 @@ class _ProgressViewState extends State<ProgressView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('工作重量 · 最近 8 周'),
+        const Text('近 8 周 · 先看重量，同重量同组数再看次数'),
         const SizedBox(height: 12),
         Wrap(
           spacing: 5,
@@ -82,7 +95,7 @@ class _ProgressViewState extends State<ProgressView> {
         for (final e in history.where(
           (e) => filter == '全部' || e.state == filter,
         ))
-          LitCard(
+          TrainingCard(
             featured: open == e.name,
             child: Column(
               children: [
@@ -123,6 +136,8 @@ class _ProgressViewState extends State<ProgressView> {
                       Text(
                         e.days.length == 1
                             ? '首次'
+                            : e.reps != null
+                            ? '${signed(e.reps!)} 次'
                             : e.values.first == 0
                             ? e.state
                             : '${e.values.last > e.values.first ? '+' : ''}${((e.values.last / e.values.first - 1) * 100).round()}%',
@@ -162,18 +177,11 @@ class _ProgressViewState extends State<ProgressView> {
                         const SizedBox(height: 12),
                         SizedBox(
                           height: 82,
-                          child: TweenAnimationBuilder<double>(
-                            key: ValueKey(e.name),
-                            tween: Tween(begin: 0, end: 1),
-                            duration: effectDuration(context, 850),
-                            curve: Curves.easeOutCubic,
-                            builder: (_, t, _) => CustomPaint(
-                              painter: _Chart(
-                                e.values,
-                                grid: true,
-                                dates: e.days,
-                                reveal: t,
-                              ),
+                          child: CustomPaint(
+                            painter: _Chart(
+                              e.values,
+                              grid: true,
+                              dates: e.days,
                             ),
                           ),
                         ),
@@ -214,10 +222,9 @@ class _ProgressViewState extends State<ProgressView> {
 }
 
 class _Chart extends CustomPainter {
-  const _Chart(this.values, {this.grid = false, this.dates, this.reveal = 1});
+  const _Chart(this.values, {this.grid = false, this.dates});
   final List<double> values;
   final bool grid;
-  final double reveal;
   final List<DateTime>? dates;
   @override
   void paint(Canvas c, Size s) {
@@ -233,7 +240,7 @@ class _Chart extends CustomPainter {
       }
     }
     final p = Paint()
-      ..color = gold
+      ..color = controlFill
       ..strokeWidth = grid ? 2 : 1.4;
     final path = Path();
     final points = <Offset>[];
@@ -264,54 +271,18 @@ class _Chart extends CustomPainter {
       points.add(point);
       prev = point;
     }
-    c.save();
-    c.clipRect(Rect.fromLTWH(0, 0, s.width * reveal, s.height));
-    if (grid && points.length > 1) {
-      final area = Path.from(path)
-        ..lineTo(points.last.dx, s.height)
-        ..lineTo(points.first.dx, s.height)
-        ..close();
-      c.drawPath(
-        area,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x36d8b776), Color(0x00d8b776)],
-          ).createShader(Offset.zero & s),
-      );
-    }
     p.style = PaintingStyle.stroke;
-    c.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = (grid ? 4 : 2)
-        ..color = const Color(0x77c9a96e)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-    );
     c.drawPath(path, p);
     p.style = PaintingStyle.fill;
     for (final point in points) {
       c.drawCircle(point, grid ? 2.4 : 1.2, p);
     }
     if (grid) {
-      c.drawCircle(
-        points.last,
-        6,
-        Paint()
-          ..color = const Color(0x99d8b776)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
-      );
-      c.drawCircle(points.last, 3, Paint()..color = brassHighlight);
+      c.drawCircle(points.last, 3, Paint()..color = gold);
     }
-    c.restore();
   }
 
   @override
   bool shouldRepaint(_Chart old) =>
-      old.values != values ||
-      old.grid != grid ||
-      old.reveal != reveal ||
-      old.dates != dates;
+      old.values != values || old.grid != grid || old.dates != dates;
 }

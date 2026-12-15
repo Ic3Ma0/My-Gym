@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'brand_intro.dart';
+import 'brand_theme.dart';
 import 'figure_picker.dart';
 import 'figure_store.dart';
 import 'navigation_home.dart';
 import 'training_log.dart';
 import 'gym_equipment.dart';
 
-void main() => runApp(const TrainingApp());
+void main() => runApp(const BrandIntro(child: TrainingApp()));
 
 class TrainingApp extends StatefulWidget {
   const TrainingApp({
@@ -85,34 +87,8 @@ class _TrainingAppState extends State<TrainingApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    title: '45 LB',
-    theme: ThemeData(
-      brightness: Brightness.dark,
-      colorScheme:
-          ColorScheme.fromSeed(
-            seedColor: const Color(0xFFE9BC65),
-            brightness: Brightness.dark,
-          ).copyWith(
-            primary: const Color(0xFFD8B776),
-            surface: const Color(0xff191919),
-            surfaceContainer: const Color(0xff202020),
-            surfaceContainerHigh: const Color(0xff272727),
-            surfaceContainerLow: const Color(0xff202020),
-            secondaryContainer: const Color(0xff514735),
-          ),
-      cardTheme: const CardThemeData(color: Color(0xff212121), elevation: 0),
-      navigationBarTheme: const NavigationBarThemeData(
-        height: 65,
-        backgroundColor: Color(0xff1e1e1e),
-        indicatorColor: Color(0xff473e30),
-      ),
-      scaffoldBackgroundColor: const Color(0xFF171717),
-      inputDecorationTheme: const InputDecorationTheme(
-        filled: true,
-        fillColor: Color(0xFF1B1C1E),
-        border: OutlineInputBorder(),
-      ),
-    ),
+    title: 'My Gym',
+    theme: buildBrandTheme(),
     home: _home(),
   );
 }

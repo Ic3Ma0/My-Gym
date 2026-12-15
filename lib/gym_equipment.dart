@@ -3,8 +3,6 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'training_effects.dart';
-
 import 'exercise_catalog.dart';
 import 'local_directory.dart';
 import 'workout.dart';
@@ -174,12 +172,7 @@ class _GymEquipmentPageState extends State<GymEquipmentPage> {
                     width: 46,
                     child: id == null
                         ? const Icon(Icons.fitness_center_outlined)
-                        : ObjectLight(
-                            active: !draft.contains(item),
-                            child: Image.asset(
-                              'assets/equipment-clay/list/$id.webp',
-                            ),
-                          ),
+                        : Image.asset('assets/equipment-clay/list/$id.webp'),
                   );
                 },
               ),

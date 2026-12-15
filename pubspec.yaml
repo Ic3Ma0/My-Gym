@@ -57,8 +57,19 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/manrope/Manrope.ttf
+    - family: Barlow
+      fonts:
+        - asset: assets/fonts/barlow/Barlow-ExtraBold.ttf
+          weight: 800
   assets:
-    - assets/brand/navigation-plate.jpg
+    - assets/fonts/barlow/OFL.txt
+    - assets/fonts/manrope/OFL.txt
+    - assets/brand/one-more-set.png
+    - assets/brand/laurel.png
     - assets/demo-figures/
     - assets/exercise-guides/
     - assets/exercise-motion/

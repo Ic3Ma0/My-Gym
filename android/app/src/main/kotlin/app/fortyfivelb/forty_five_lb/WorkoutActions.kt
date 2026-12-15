@@ -73,10 +73,10 @@ class WorkoutActions : BroadcastReceiver() {
                         val temp=File(folder,"$id.tmp");temp.writeText(row.toString()); android.system.Os.rename(temp.path,output.path)
                     }
                     showLock(c,row)
-                } catch(e:Exception){manager(c).notify(453,builder(c).setContentTitle("这组未能保存，请打开 45 LB 重试").build())}
+                } catch(e:Exception){manager(c).notify(453,builder(c).setContentTitle("这组未能保存，请打开 My Gym 重试").build())}
             }
             "day" -> {
-                manager(c).notify(reminderId,builder(c).setAutoCancel(true).setContentTitle("45 LB · 今天是训练日").setContentText("打开今日训练，看看今天可练的动作。").build())
+                manager(c).notify(reminderId,builder(c).setAutoCancel(true).setContentTitle("My Gym · 今天是训练日").setContentText("打开今日训练，看看今天可练的动作。").build())
                 reminders(c,prefs(c).getStringSet("days",emptySet())!!.toSet())
             }
             Intent.ACTION_BOOT_COMPLETED,Intent.ACTION_TIMEZONE_CHANGED,Intent.ACTION_TIME_CHANGED -> reminders(c,prefs(c).getStringSet("days",emptySet())!!.toSet())

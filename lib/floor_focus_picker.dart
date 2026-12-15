@@ -1,17 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'training_effects.dart';
+import 'brand_theme.dart';
 import 'workout.dart';
 
 class FloorFocusPicker extends StatefulWidget {
   const FloorFocusPicker({
     super.key,
     required this.selected,
+    this.previous = const {},
     required this.counts,
     required this.onApply,
   });
 
-  final Set<TrainingFocus> selected;
+  final Set<TrainingFocus> selected, previous;
   final Map<TrainingFocus, int> counts;
   final Future<void> Function(Set<TrainingFocus>) onApply;
 
@@ -67,7 +68,24 @@ class _FloorFocusPickerState extends State<FloorFocusPicker> {
               ),
             ],
           ),
-          const Text('可组合训练，也可单练一个部位。'),
+          if (widget.previous.isNotEmpty &&
+              (widget.selected.length != widget.previous.length ||
+                  !widget.selected.containsAll(widget.previous)))
+            TextButton.icon(
+              onPressed: saving
+                  ? null
+                  : () => setState(() {
+                      draft
+                        ..clear()
+                        ..addAll(widget.previous);
+                    }),
+              icon: const Icon(Icons.history),
+              label: Text(
+                '沿用上次 · ${widget.previous.map((f) => f.label).join('、')}',
+              ),
+            )
+          else
+            const Text('可组合训练，也可单练一个部位。'),
           const SizedBox(height: 14),
           LayoutBuilder(
             builder: (_, constraints) {
@@ -97,15 +115,15 @@ class _FloorFocusPickerState extends State<FloorFocusPicker> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             foregroundColor: draft.contains(f)
-                                ? brassHighlight
-                                : null,
+                                ? inkBlack
+                                : bodyWhite,
                             backgroundColor: draft.contains(f)
-                                ? const Color(0xff4b4030)
-                                : null,
+                                ? controlFill
+                                : panel,
                             side: BorderSide(
                               color: draft.contains(f)
-                                  ? brass
-                                  : const Color(0xff514a3e),
+                                  ? controlFill
+                                  : panelLine,
                             ),
                           ),
                           onPressed: saving

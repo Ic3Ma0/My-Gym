@@ -30,16 +30,16 @@ void main() {
     expect(await legacyNickname.readAsString(), '举铁新人');
   });
 
-  testWidgets('首次启动直接进入今日训练，形象可在我的健身房更换', (t) async {
+  testWidgets('首次启动直接进入 My Gym，形象可在我的健身房更换', (t) async {
     final store = MemoryFigureStore();
     await t.pumpWidget(
       TrainingApp(gymStore: MemoryGym(), log: MemoryLog(), figureStore: store),
     );
     await t.pumpAndSettle();
-    expect(find.text('今日训练'), findsOneWidget);
+    expect(find.text('My Gym'), findsOneWidget);
     expect(find.byType(FigurePicker), findsNothing);
     expect(store.figure, isNull);
-    await t.tap(find.text('My gym'));
+    await t.tap(find.text('Me'));
     await t.pumpAndSettle();
     expect(find.text('训练偏好'), findsNothing);
     Future<void> tap(Finder target) async {
@@ -70,7 +70,7 @@ void main() {
       TrainingApp(gymStore: MemoryGym(), log: MemoryLog(), figureStore: store),
     );
     await t.pumpAndSettle();
-    expect(find.text('今日训练'), findsOneWidget);
+    expect(find.text('My Gym'), findsOneWidget);
     expect(find.byType(FigurePicker), findsNothing);
   });
 }

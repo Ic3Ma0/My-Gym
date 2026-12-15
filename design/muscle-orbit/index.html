@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  />
+  <title>My Gym · 肌群视图</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background: #070809;
+      color: #fafafa;
+      font: 15px system-ui;
+      margin: 0;
+    }
+    main {
+      background: #101113;
+      margin: auto;
+      width: min(100%, 480px);
+      height: 100dvh;
+      padding: max(env(safe-area-inset-top), 18px) 20px
+        max(env(safe-area-inset-bottom), 18px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    header,
+    nav,
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 30px;
+      letter-spacing: -1px;
+    }
+    h2 {
+      font-size: 19px;
+    }
+    small,
+    p {
+      color: #b6b8be;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      background: #282a2e;
+      border: none;
+      padding: 12px 15px;
+      border-radius: 13px;
+      cursor: pointer;
+    }
+    button:focus-visible {
+      outline: 2px solid #e3c386;
+    }
+    button:active,
+    button[aria-pressed="true"] {
+      background: #45484e;
+    }
+    #source {
+      background: none;
+      padding: 0;
+      display: flex;
+      width: 70%;
+    }
+    img {
+      filter: brightness(2.1);
+      width: 50%;
+      min-width: 0;
+    }
+    strong {
+      font-size: 54px;
+    }
+    #summary {
+      flex: 1;
+    }
+    #enter {
+      font-weight: 600;
+      padding: 17px;
+    }
+    #stage {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+    }
+    canvas {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    nav button {
+      flex: 1;
+      font-size: 14px;
+      padding: 12px 4px;
+    }
+    #hint {
+      text-align: center;
+    }
+    #angle {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      color: #aaa;
+      font: 12px monospace;
+      pointer-events: none;
+    }
+    dialog {
+      background: #202226;
+      color: white;
+      border: 0;
+      border-radius: 22px;
+      padding: 20px;
+      width: min(94%, 440px);
+      margin: auto auto 12px;
+    }
+    dialog::backdrop {
+      background: #0006;
+    }
+    article {
+      border-top: 1px solid #393b40;
+      margin-top: 14px;
+      padding-top: 14px;
+      line-height: 1.9;
+    }
+    b {
+      color: #e3c386;
+    }
+    #legend {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      font-size: 12px;
+      color: #ccc;
+    }
+    i {
+      display: inline-block;
+      background: var(--tone);
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+  <main id="home">
+    <header>
+      <h1>My Gym</h1>
+      <small>设计预览 · 示例数据</small>
+    </header>
+    <div class="row" id="summary">
+      <div>
+        <p>近 7 天</p>
+        <strong>3</strong> 次
+        <p>训练记录</p>
+        <br />胸、背、腿<br />肩、手臂、臀
+      </div>
+      <button id="source" aria-label="点人物查看三维肌群">
+        <img
+          src="../../assets/demo-figures/body-front.webp"
+          alt="首页正面原图"
+        /><img
+          src="../../assets/demo-figures/body-back.webp"
+          alt="首页背面原图"
+        />
+      </button>
+    </div>
+    <p>首页原图 · 点击人物进入 3D 视图</p>
+    <button id="enter">查看肌群覆盖　↗</button>
+  </main>
+  <main id="orbit" hidden>
+    <header>
+      <button id="back" aria-label="返回首页原图">‹ 返回</button>
+      <h2>肌群覆盖</h2>
+      <small>近 7 天</small>
+    </header>
+    <div id="stage">
+      <canvas tabindex="0" aria-label="方向键转动全身模型，点选肌群"></canvas
+      ><span id="angle"></span>
+    </div>
+    <div id="legend">
+      <span><i style="--tone: #a37841"></i>不足一半</span
+      ><span><i style="--tone: #e0b266"></i>达到一半</span
+      ><span><i style="--tone: #fbe5b6"></i>达标</span>
+    </div>
+    <nav>
+      <button data-y="0">正面</button><button data-y="90">侧面</button
+      ><button data-y="180">背面</button><button id="toggle">看原色</button>
+    </nav>
+    <p id="hint">左右环绕 · 上下俯仰 · 点肌群看示例记录</p>
+  </main>
+  <dialog>
+    <header>
+      <h2 id="name"></h2>
+      <button id="close">关闭</button>
+    </header>
+    <div id="detail"></div>
+  </dialog>
+  <script src="mesh.js"></script>
+  <script src="orbit.js"></script>
+</html>

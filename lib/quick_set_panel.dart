@@ -3,8 +3,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'training_effects.dart';
-
+import 'brand_theme.dart';
+import 'lift_progress.dart';
 import 'training_log.dart';
 import 'workout.dart';
 
@@ -13,10 +13,11 @@ class QuickSetPanel extends StatelessWidget {
     super.key,
     required this.name,
     required this.options,
-    required this.advice,
+    required this.target,
     required this.step,
     required this.note,
-    required this.best,
+    this.hint,
+    this.best,
     required this.detail,
     required this.kg,
     required this.reps,
@@ -26,6 +27,7 @@ class QuickSetPanel extends StatelessWidget {
     required this.justSaved,
     required this.restSince,
     required this.previousVisit,
+    this.comparison,
     required this.writing,
     required this.error,
     required this.onWeight,
@@ -36,16 +38,17 @@ class QuickSetPanel extends StatelessWidget {
     this.onNext,
   });
   final GymOptions options;
-  final LoadAdvice advice;
+  final String target;
   final double step;
   final String note;
-  final bool best;
+  final String? hint;
+  final LiftBest? best;
   final String name, detail;
   final double kg;
   final int reps, completed, goal;
   final TrainingSet? last, justSaved;
   final DateTime? restSince;
-  final String? previousVisit;
+  final String? previousVisit, comparison;
   final bool writing;
   final String? error;
   final ValueChanged<double> onWeight;
@@ -128,9 +131,16 @@ class QuickSetPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final weight = options.weight(kg);
+    const repShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(10)),
+    );
     final firstRep = math.max(1, reps - 2);
     Widget adjust(String label, IconData icon, VoidCallback? fn) =>
         IconButton.filledTonal(
+          style: IconButton.styleFrom(
+            backgroundColor: raisedPanel,
+            foregroundColor: bodyWhite,
+          ),
           tooltip: label,
           onPressed: writing ? null : fn,
           icon: Icon(icon),
@@ -199,8 +209,7 @@ class QuickSetPanel extends StatelessWidget {
                                 children: [
                                   for (int i = 0; i < goal; i++)
                                     Expanded(
-                                      child: AnimatedContainer(
-                                        duration: effectDuration(context, 300),
+                                      child: Container(
                                         height: 5,
                                         margin: EdgeInsets.only(
                                           right: i + 1 < goal ? 4 : 0,
@@ -209,14 +218,6 @@ class QuickSetPanel extends StatelessWidget {
                                           borderRadius: BorderRadius.circular(
                                             9,
                                           ),
-                                          boxShadow: i < completed
-                                              ? const [
-                                                  BoxShadow(
-                                                    color: Color(0x77c9a96e),
-                                                    blurRadius: 6,
-                                                  ),
-                                                ]
-                                              : null,
                                           color: i < completed
                                               ? colors.primary
                                               : colors.surfaceContainerHighest,
@@ -230,6 +231,15 @@ class QuickSetPanel extends StatelessWidget {
                           Column(
                             children: [
                               const SizedBox(height: 16),
+                              if (hint != null)
+                                Text(
+                                  hint!,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: colors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               Text(
                                 last == null ? '预设重量 · 点数字选档' : '本组重量 · 点数字选档',
                                 style: TextStyle(
@@ -246,17 +256,12 @@ class QuickSetPanel extends StatelessWidget {
                                     fit: BoxFit.scaleDown,
                                     child: Text(
                                       weight,
-                                      style: TextStyle(
-                                        shadows: const [
-                                          Shadow(
-                                            color: Color(0x38c9a96e),
-                                            blurRadius: 20,
-                                          ),
-                                        ],
+                                      style: const TextStyle(
+                                        fontFamily: trainingNumberFont,
                                         fontSize: 104,
                                         height: 1.02,
                                         fontWeight: FontWeight.w800,
-                                        color: colors.onSurface,
+                                        color: bodyWhite,
                                       ),
                                     ),
                                   ),
@@ -317,15 +322,12 @@ class QuickSetPanel extends StatelessWidget {
                                             style: FilledButton.styleFrom(
                                               padding: EdgeInsets.zero,
                                               minimumSize: const Size(0, 48),
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                              ),
+                                              shape: repShape,
                                               backgroundColor: n == reps
                                                   ? colors.primary
                                                   : colors.surfaceContainerHigh,
                                               foregroundColor: n == reps
-                                                  ? Colors.black
+                                                  ? colors.onPrimary
                                                   : colors.onSurface,
                                             ),
                                             onPressed: writing
@@ -356,9 +358,7 @@ class QuickSetPanel extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                kg == 0
-                                    ? '按实际完成次数记录。'
-                                    : '${advice.status} · 当 $goal 组都达到 ${options.goal.high} 次，下次可尝试 ${options.weight(kg + step)} ${options.unit}。',
+                                '目标  $target',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(color: colors.primary),
                               ),
@@ -375,10 +375,9 @@ class QuickSetPanel extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: EffectEntrance(
-                        key: ValueKey(justSaved!.time),
-                        child: Text(best ? '🏅 个人重量新高' : '已记下这一组'),
-                      ),
+                      child: best == null
+                          ? Text(comparison ?? '已记下这一组')
+                          : _BestNotice(best!, justSaved!, options),
                     ),
                     TextButton(
                       onPressed: writing ? null : onUndo,
@@ -390,37 +389,39 @@ class QuickSetPanel extends StatelessWidget {
                 OutlinedButton.icon(
                   icon: const Icon(Icons.arrow_forward),
                   onPressed: writing ? null : onNext,
-                  label: const Text('目标组已完成 · 选下一台'),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('目标组已完成 · 选下一台'),
+                  ),
                 ),
               if (error != null)
                 Text(error!, style: TextStyle(color: colors.error)),
-              SetConfirmation(
-                savedAt: justSaved?.time,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.primary,
-                    foregroundColor: Colors.black,
-                    minimumSize: const Size(0, 56),
-                  ),
-                  onPressed: writing ? null : onSave,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
+                onPressed: writing ? null : onSave,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
                         '记下 $weight ${options.unit} × $reps 次',
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      if (restSince case final time?)
-                        _RestSince(
+                    ),
+                    if (restSince case final time?)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: _RestSince(
                           key: ValueKey(time),
                           time: time,
                           rest: options.rest,
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ),
               const SizedBox(height: 12),
@@ -428,6 +429,34 @@ class QuickSetPanel extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _BestNotice extends StatelessWidget {
+  const _BestNotice(this.best, this.saved, this.options);
+  final LiftBest best;
+  final TrainingSet saved;
+  final GymOptions options;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('第 ${best.visit} 次练这个动作，创下个人重量新高！'),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            '${options.weight(best.previous)} → ${options.weight(saved.kg)} ${options.unit}',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.primary,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

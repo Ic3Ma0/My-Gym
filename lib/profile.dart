@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'brand_theme.dart';
 import 'figure_picker.dart';
 import 'training_effects.dart';
 
@@ -18,11 +19,11 @@ class GymActionCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => LitCard(
+  Widget build(BuildContext context) => TrainingCard(
     featured: true,
     child: ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      leading: Icon(icon, color: brass),
+      leading: Icon(icon, color: bodyWhite),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: subtitle == null ? null : Text(subtitle!),
       trailing: const Icon(Icons.chevron_right, size: 20),
@@ -81,10 +82,7 @@ class ProfilePage extends StatelessWidget {
               onTap: () => _editFigure(context),
             ),
             const SizedBox(height: 16),
-            const Text(
-              '资料只保存在这台设备上。',
-              style: TextStyle(color: Color(0xFFBCBDB7)),
-            ),
+            const Text('资料只保存在这台设备上。', style: TextStyle(color: mutedText)),
           ],
         ),
       ),

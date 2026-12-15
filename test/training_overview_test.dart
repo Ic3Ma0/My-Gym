@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/exercise_catalog.dart';
 import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/gym_equipment.dart';
+import 'package:forty_five_lb/floor_sets.dart';
 import 'package:forty_five_lb/main.dart';
 import 'package:forty_five_lb/training_log.dart';
 import 'package:forty_five_lb/training_overview.dart';
@@ -83,6 +84,9 @@ void main() {
       await t.pumpAndSettle();
     }
 
+    await tap('开始训练');
+    await tap('胸');
+    await tap('应用选择 · 1 个部位');
     await tap('平板杠铃卧推');
     await tap('记下 20 kg × 8 次');
     expect(log.rows.single.exercise, '平板杠铃卧推');
@@ -94,7 +98,7 @@ void main() {
     await tap('Progress');
     await tap('平板杠铃卧推');
     expect(find.text('20 kg'), findsNWidgets(2));
-    await tap('My gym');
+    await tap('Me');
     await tap('可用器械');
     await tap('杠铃');
     await tap('保存');
@@ -105,7 +109,9 @@ void main() {
       DateTime.now(),
     ).ranked(gym.excluded, {TrainingFocus.chest});
     expect(ranked.any((e) => e.name == '平板杠铃卧推'), isFalse);
-    expect(find.text('平板杠铃卧推'), findsNothing);
+    expect(find.byKey(const ValueKey('平板杠铃卧推')), findsNothing);
+    expect(find.text('平板杠铃卧推'), findsOneWidget);
+    expect(find.widgetWithText(FloorSets, '平板杠铃卧推'), findsOneWidget);
     await tap('今天已练');
     expect(find.text('平板杠铃卧推'), findsOneWidget, reason: '本次已完成动作仍保留在训练摘要');
     await tap('完成');
