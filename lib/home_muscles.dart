@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'brand_theme.dart';
 import 'figure_picker.dart';
 import 'muscle_map.dart';
+import 'muscle_orbit.dart';
 import 'training_log.dart';
 import 'training_overview.dart';
 
@@ -29,48 +30,95 @@ class HomeMuscles extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) => BodyMap(
-    figure: figure,
-    counts: data.coverage,
-    summary: true,
-    brightBase: true,
+  Widget build(BuildContext context) => SizedBox(
+    width: height * .47,
     height: height,
-    muscleOverlay: (back) {
-      final overlay = _Coverage(figure, back, data.coverage, (muscle) {
-        showModalBottomSheet<void>(
-          context: context,
-          backgroundColor: panel,
-          showDragHandle: true,
-          isScrollControlled: true,
-          useSafeArea: true,
-          builder: (_) => _details(muscle),
-        );
-      });
-      return GestureDetector(
-        excludeFromSemantics: true,
-        onTapUp: (details) => overlay.select(details.localPosition),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            for (final layer in overlay.layers.entries)
-              IgnorePointer(
-                child: ClipPath(
-                  clipper: _TierClip(layer.value),
-                  child: ColorFiltered(
-                    colorFilter: _tint(layer.key),
-                    child: Image.asset(
-                      back ? figure.back : figure.front,
-                      fit: BoxFit.fill,
+    child: Center(
+      child: Transform.scale(
+        scale: 1.075,
+        child: _map(context, height, expand: true),
+      ),
+    ),
+  );
+
+  Widget _map(BuildContext context, double height, {required bool expand}) =>
+      BodyMap(
+        figure: figure,
+        counts: data.coverage,
+        summary: true,
+        frontOnly: expand,
+        brightBase: true,
+        height: height,
+        muscleOverlay: (back) {
+          void select(Muscle muscle) {
+            showModalBottomSheet<void>(
+              context: context,
+              backgroundColor: panel,
+              showDragHandle: true,
+              isScrollControlled: true,
+              useSafeArea: true,
+              builder: (_) => _details(muscle),
+            );
+          }
+
+          final overlay = _Coverage(figure, back, data.coverage, select);
+          void open() {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                fullscreenDialog: true,
+                builder: (context) => MuscleOrbit(
+                  counts: data.coverage,
+                  hasModel: figure == DemoFigure.male,
+                  onSelect: select,
+                  flat: LayoutBuilder(
+                    builder: (context, box) => _map(
+                      context,
+                      (box.maxWidth - 12) / .824 > box.maxHeight
+                          ? box.maxHeight
+                          : (box.maxWidth - 12) / .824,
+                      expand: false,
                     ),
                   ),
                 ),
               ),
-            CustomPaint(painter: overlay),
-          ],
-        ),
+            );
+          }
+
+          return Semantics(
+            label: expand ? '展开全身肌群图' : null,
+            button: expand ? true : null,
+            onTap: expand ? open : null,
+            excludeSemantics: expand,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: expand ? open : null,
+              excludeFromSemantics: true,
+              onTapUp: expand
+                  ? null
+                  : (details) => overlay.select(details.localPosition),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  for (final layer in overlay.layers.entries)
+                    IgnorePointer(
+                      child: ClipPath(
+                        clipper: _TierClip(layer.value),
+                        child: ColorFiltered(
+                          colorFilter: _tint(layer.key),
+                          child: Image.asset(
+                            back ? figure.back : figure.front,
+                            fit: BoxFit.fill,
+                          ),
+                        ),
+                      ),
+                    ),
+                  CustomPaint(painter: overlay),
+                ],
+              ),
+            ),
+          );
+        },
       );
-    },
-  );
 
   Widget _details(Muscle muscle) {
     // Use the overview's exact cutoff for today, including in-progress sets.
@@ -299,10 +347,10 @@ class _Coverage extends CustomPainter {
       final n = counts[muscle] ?? 0;
       if (n == 0) continue;
       final color = n >= muscle.target
-          ? bodyWhite
+          ? const Color(0xffffe8c1)
           : n >= muscle.target / 2
-          ? const Color(0xffb5bdc8)
-          : const Color(0xff808996);
+          ? gold
+          : const Color(0xffac875a);
       final path = entry.value;
       (result[color] ??= Path())
         ..addPath(path, Offset.zero)

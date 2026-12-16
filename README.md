@@ -109,6 +109,6 @@ flutter test --no-pub
 
 自有代码使用 [MIT 许可证](LICENSE)。图片、动图、品牌素材和第三方内容按各自授权使用。
 
-- 卧推场景源自本地原型，复用 Home 的 [MakeHuman CC0 网格](design/muscle-orbit/README.md)，使用 Three.js（MIT 许可）。
+- 卧推场景源自[本地原型](design/bench-motion/form/README.md)，复用 Home 的 [MakeHuman CC0 网格](design/muscle-orbit/README.md)，随包提供 [Three.js MIT 许可](assets/bench-motion/THREE-LICENSE.txt)。
 - 动作指导包含自编内容和根据 [Exercises Dataset](https://github.com/hasaneyldrm/exercises-dataset) 整理的文字，保留上游编号，离线打包。上游图片和 GIF 未包含在该文字许可内，也未纳入此功能。详见[来源说明](assets/exercise-guides/SOURCE.md)和[随附许可](assets/exercise-guides/LICENSE.txt)。
 - 字体使用 [Manrope](assets/fonts/manrope/OFL.txt) 和 [Barlow](assets/fonts/barlow/OFL.txt)，均附 SIL Open Font License。

@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'design_system.dart';
+
 import 'exercise_catalog.dart';
 import 'gym_equipment.dart';
 import 'local_directory.dart';
@@ -37,8 +39,8 @@ class _AddMachinePageState extends State<AddMachinePage> {
     final w = double.tryParse(weight);
     if (n.isEmpty ||
         n == legacyBench ||
-        catalog.any((x) => x.name == n) ||
-        widget.options.custom.containsKey(n) ||
+        catalog.any((x) => sameExerciseName(x.name, n)) ||
+        widget.options.machineName(n) != null ||
         w == null ||
         !w.isFinite ||
         w < 0) {
@@ -82,7 +84,7 @@ class _AddMachinePageState extends State<AddMachinePage> {
     body: AbsorbPointer(
       absorbing: saving,
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(GymDesign.gutter),
         children: [
           TextField(
             maxLength: 60,
@@ -108,6 +110,7 @@ class _AddMachinePageState extends State<AddMachinePage> {
             ],
             onChanged: (v) => setState(() => region = v!),
           ),
+          const SizedBox(height: GymDesign.gap),
           TextFormField(
             initialValue: weight,
             decoration: InputDecoration(
@@ -122,8 +125,19 @@ class _AddMachinePageState extends State<AddMachinePage> {
             icon: const Icon(Icons.photo_outlined),
             label: Text(photo == null ? '选择器械照片' : '更换照片'),
           ),
-          if (error != null) Text(error!),
-          FilledButton(onPressed: save, child: const Text('保存器械')),
+          if (error != null)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          const SizedBox(height: GymDesign.gap),
+          FilledButton(
+            onPressed: saving ? null : save,
+            child: Text(saving ? '保存中…' : '保存器械'),
+          ),
         ],
       ),
     ),

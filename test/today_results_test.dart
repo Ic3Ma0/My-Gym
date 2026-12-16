@@ -48,7 +48,8 @@ void main() {
     await t.tap(find.text('今天已练'));
     await t.pumpAndSettle();
     expect(find.text('训练完成'), findsOneWidget);
-    expect(find.text('2'), findsNWidgets(3)); // 两场各一分钟、两组、两个动作
+    expect(find.text('2'), findsNWidgets(2)); // 两组、两个动作
+    expect(find.text('—'), findsOneWidget); // 零时长与进行中单组都不补一分钟
     expect(find.text('1 组'), findsNWidgets(2));
     expect(find.text('分享训练卡'), findsOneWidget);
     await t.tap(find.text('完成'));
@@ -75,7 +76,8 @@ void main() {
     expect(find.byType(FloorSets), findsNothing);
     await t.tap(find.text('今天已练'));
     await t.pumpAndSettle();
-    expect(find.text('0'), findsNWidgets(3));
+    expect(find.text('0'), findsNWidgets(2));
+    expect(find.text('—'), findsOneWidget);
     expect(find.text('今天还没有训练记录'), findsOneWidget);
   });
 
@@ -121,7 +123,8 @@ void main() {
     expect(find.bySemanticsLabel('第1组，80 kg × 8 次'), findsOneWidget);
     expect(find.bySemanticsLabel('第2组，80 kg × 8 次'), findsOneWidget);
     expect(find.text('85 kg × 8 次'), findsNothing);
-    expect(find.textContaining('上次 80 kg × 8\n目标 '), findsOneWidget);
+    expect(find.text('上次 80 kg × 8'), findsOneWidget);
+    expect(find.textContaining('目标 '), findsNothing);
   });
 
   testWidgets('窄屏多动作按最近记组排序，直接展示其余动作并可展开早期组', (t) async {

@@ -1,0 +1,194 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:forty_five_lb/brand_theme.dart';
+import 'package:forty_five_lb/figure_picker.dart';
+import 'package:forty_five_lb/training_page.dart';
+import 'package:forty_five_lb/today_training_plan.dart';
+import 'package:forty_five_lb/training_log.dart';
+import 'package:forty_five_lb/workout.dart';
+
+import 'memory_training_stores.dart';
+
+class _Plan extends TodayTrainingPlan {
+  @override
+  Future<Set<String>> read(DateTime day) async => {'引体向上', '高位下拉'};
+}
+
+class _Log extends MemoryLog {
+  bool fail = false;
+  Completer<void>? wait;
+  int writes = 0;
+  @override
+  Future<void> save(List<TrainingSet> sets) async {
+    writes++;
+    if (fail) throw StateError('disk');
+    if (wait != null) await wait!.future;
+    await super.save(sets);
+  }
+}
+
+void main() {
+  late _Log log;
+  const pull = '引体向上', down = '高位下拉';
+  setUp(() => log = _Log());
+  Future<void> start(
+    WidgetTester t, {
+    bool pounds = false,
+    double scale = 1,
+  }) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildBrandTheme(),
+        builder: (ctx, child) => MediaQuery(
+          data: MediaQuery.of(ctx)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: TrainingPage(
+          initialExercise: down,
+          log: log,
+          plan: _Plan(),
+          figure: DemoFigure.male,
+          options: GymOptions(pounds: pounds),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester t, String label, {bool first = false}) async {
+    final parts = label.split(' · ');
+    final matches = label == '补记一组'
+        ? find.byTooltip(label)
+        : parts.length == 2 && int.tryParse(parts.first) != null
+        ? find.bySemanticsLabel(
+            RegExp(
+              RegExp.escape(
+                '第${parts.first}组，${parts.last.replaceFirst(RegExp(r'^0 kg ×'), '自重 ×')}',
+              ),
+            ),
+          )
+        : find.text(label);
+    final f = first ? matches.first : matches.last;
+    if (f.hitTestable().evaluate().isEmpty) await t.ensureVisible(f);
+    await t.pumpAndSettle();
+    await t.tap(f);
+    await t.pumpAndSettle();
+  }
+
+  Future<void> exact(WidgetTester t, String label, String text) async {
+    final wheel = find.byKey(ValueKey('编辑$label'));
+    if (find.byType(TextField).evaluate().isEmpty) {
+      await t.ensureVisible(wheel);
+      await t.pumpAndSettle();
+      await t.tap(wheel);
+      await t.pumpAndSettle();
+    }
+    await t.enterText(find.byType(TextField), text);
+    await tap(t, '确定');
+  }
+
+  testWidgets('切换前的动作可改、删、补；取消、写失败、连按不重复，原地刷新', (t) async {
+    final now = DateTime.now();
+    log.rows = [
+      TrainingSet(pull, 0, 8, now, workout: 'a', targetSets: 2),
+      TrainingSet(pull, 0, 8, now, workout: 'a', targetSets: 2),
+    ];
+    await start(t);
+    await tap(t, '今日训练');
+    await tap(t, '1 · 0 kg × 8 次');
+    await exact(t, '次数', '10');
+    log.fail = true;
+    await tap(t, '保存修改');
+    expect(log.rows.last.reps, 8);
+    expect(find.textContaining('未能保存'), findsOneWidget);
+    log.fail = false;
+    await tap(t, '保存修改');
+    expect(log.rows.last.reps, 10);
+    expect(log.rows.first.reps, 8);
+    await tap(t, '2 · 0 kg × 8 次');
+    await tap(t, '删除此组');
+    await tap(t, '取消');
+    expect(log.rows.length, 2);
+    await tap(t, '删除此组');
+    await tap(t, '确认删除');
+    expect(log.rows.single.reps, 10);
+    expect(find.text('1/2 组'), findsOneWidget);
+    await tap(t, '补记一组', first: true);
+    await exact(t, '次数', '6');
+    log.wait = Completer<void>();
+    final p = t.getCenter(find.text('确认补记'));
+    await t.tapAt(p);
+    await t.pump();
+    await t.tapAt(p);
+    await t.pump();
+    expect(log.writes, 4);
+    log.wait!.complete();
+    await t.pumpAndSettle();
+    expect(log.rows.first.reps, 6);
+    expect(log.rows.first.exercise, pull);
+    expect(log.rows.first.targetSets, 2);
+    expect(find.text('2 组完成'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('第2组，自重 × 6 次')), findsOneWidget);
+    await tap(t, pull);
+    expect(find.text('目标已完成'), findsOneWidget);
+    expect(find.text('＋ 加练一组'), findsOneWidget);
+  });
+  testWidgets('修正刚记的一组不会留下旧撤销，删除再补记不触发新休息', (t) async {
+    await start(t);
+    await tap(t, '记下 5 kg × 8 次');
+    await tap(t, '今日训练');
+    await tap(t, '1 · 5 kg × 8 次');
+    await exact(t, '重量', '7.5');
+    await tap(t, '保存修改');
+    await tap(t, down);
+    expect(find.text('撤销'), findsNothing);
+    expect(find.text('记下 7.5 kg × 8 次'), findsOneWidget);
+    await tap(t, '今日训练');
+    await tap(t, '1 · 7.5 kg × 8 次');
+    await tap(t, '删除此组');
+    await tap(t, '确认删除');
+    await tap(t, '补记一组');
+    await exact(t, '重量', '0');
+    await exact(t, '次数', '6');
+    await tap(t, '确认补记');
+    await tap(t, down);
+    expect(log.rows.single.supplemental, isTrue);
+    expect(find.textContaining('可提前记组'), findsNothing);
+    expect(find.text('第 2 组，共 3 组'), findsOneWidget);
+  });
+  testWidgets('窄屏大字键盘输入，磅值只改次数不损精度，补记选原场', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 600);
+    addTearDown(t.view.resetDevicePixelRatio);
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetViewInsets);
+    final now = DateTime.now();
+    log.rows = [
+      TrainingSet(down, 10, 8, now, workout: 'second'),
+      TrainingSet(pull, 7.125, 9, now, workout: 'first', finished: now),
+    ];
+    await start(t, pounds: true, scale: 1.5);
+    await tap(t, '今日训练');
+    await tap(t, '1 · 15.7 lb × 9 次');
+    t.view.viewInsets = const FakeViewPadding(bottom: 255);
+    await exact(t, '次数', '0');
+    expect(find.text('次数须为正整数'), findsOneWidget);
+    expect(log.writes, 0);
+    await exact(t, '次数', '12');
+    await tap(t, '保存修改');
+    t.view.resetViewInsets();
+    await t.pumpAndSettle();
+    expect(log.rows.last.kg, 7.125);
+    expect(log.rows.last.reps, 12);
+    await tap(t, '补记一组', first: true);
+    await exact(t, '重量', '22');
+    await tap(t, '确认补记');
+    expect(log.rows.first.workout, 'first');
+    expect(log.rows.first.finished, now);
+    expect(log.rows.first.kg, const GymOptions(pounds: true).toKg(22));
+    expect(t.takeException(), isNull);
+  });
+}

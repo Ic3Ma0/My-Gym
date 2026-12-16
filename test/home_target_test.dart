@@ -165,4 +165,33 @@ void main() {
     ]);
     expect(find.text('75 kg → 可尝试 80 kg'), findsOneWidget);
   });
+  testWidgets('首页同一行展示动作重量，本场超越门槛后保留上次进度', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 145,
+              child: HomeTarget(
+                compact: true,
+                options: strength,
+                now: now,
+                rows: [
+                  ...visit([8, 8, 7], days: 1),
+                  ...visit([6], kg: 90, active: true),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('本场已达 · 结束后更新'), findsOneWidget);
+    expect(find.text('23 / 24 次'), findsOneWidget);
+    expect(progress(t), 23 / 24);
+    expect(
+      t.getCenter(find.text('杠铃深蹲')).dy,
+      closeTo(t.getCenter(find.text('90 kg')).dy, 1),
+    );
+  });
 }

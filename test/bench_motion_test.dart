@@ -1,0 +1,145 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:forty_five_lb/bench_motion.dart';
+import 'package:forty_five_lb/bench_preferences.dart';
+import 'package:forty_five_lb/bench_motion/wheel.dart';
+import 'package:forty_five_lb/figure_picker.dart';
+import 'package:forty_five_lb/pose_demo.dart';
+import 'package:forty_five_lb/training_log.dart';
+import 'package:forty_five_lb/training_page.dart';
+import 'package:forty_five_lb/workout.dart';
+
+import 'memory_training_stores.dart';
+
+const flat = '平板哑铃卧推', incline = '上斜哑铃卧推';
+
+void main() {
+  test('只对两项哑铃卧推启用，默认角度独立', () {
+    expect(benchAngle(flat), 0);
+    expect(benchAngle(incline), 30);
+    for (final name in ['卧推', '平板杠铃卧推', '上斜器械推胸']) {
+      expect(benchAngle(name), isNull);
+    }
+  });
+  test('重建偏好对象恢复最后折叠状态，训练数据保持独立', () async {
+    final dir = await Directory.systemTemp.createTemp('bench-pref-');
+    addTearDown(() => dir.delete(recursive: true));
+    final log = TrainingLog(directory: dir);
+    final prefs = BenchPreferences(directory: dir);
+    expect(await prefs.read(), isFalse);
+    await log.save([TrainingSet(flat, 20, 9, DateTime.now())]);
+    await Future.wait([prefs.save(true), prefs.save(false), prefs.save(true)]);
+    expect(await BenchPreferences(directory: dir).read(), isTrue);
+    expect((await log.read()).single.summary, '20 kg × 9 次');
+  });
+  testWidgets('窄屏大字、女性回退、纵向拖动不调值，折叠后保留真实记组和撤销', (t) async {
+    const storage = MethodChannel('45lb/storage');
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      storage,
+      (call) async => null,
+    );
+    await t.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final log = MemoryLog();
+    const options = GymOptions(pounds: true, steps: {flat: 2.25});
+    await t.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(1.4)),
+          child: child!,
+        ),
+        home: TrainingPage(
+          initialExercise: flat,
+          log: log,
+          figure: DemoFigure.female,
+          options: options,
+          showNavigation: true,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('暂无上次成绩'), findsOneWidget);
+    expect(t.widget<PoseDemo>(find.byType(PoseDemo)).figure, DemoFigure.female);
+    await t.tap(find.byTooltip('收起演示'));
+    await t.pumpAndSettle();
+    expect(find.byType(BenchMotion), findsNothing);
+    Finder wheel(String key) => find.byKey(ValueKey(key));
+    double value(String key) => t.widget<BenchWheel>(wheel(key)).value;
+    Future<void> scroll(String key, double dx) async {
+      await t.ensureVisible(wheel(key));
+      await t.pumpAndSettle();
+      await t.drag(wheel(key), Offset(dx, 0));
+      await t.pumpAndSettle();
+    }
+
+    final old = value('weight');
+    await t.drag(wheel('weight'), const Offset(0, -60));
+    await t.pumpAndSettle();
+    expect(value('weight'), old);
+    await scroll('weight', -40);
+    expect(value('weight'), closeTo(old + 2.25, .00001));
+    await scroll('reps', -27);
+    await t.ensureVisible(find.text('目标 3 组'));
+    await t.pumpAndSettle();
+    for (final f in [
+      find.text('目标 3 组'),
+      find.byKey(const ValueKey('set-goal-4')),
+      find.text('确定 · 4 组'),
+    ]) {
+      await t.tap(f);
+      await t.pumpAndSettle();
+    }
+    expect(value('reps'), 9);
+    expect(find.text('目标 4 组'), findsOneWidget);
+    expect(log.rows, isEmpty);
+    await t.tap(find.text('记下 ${options.weight(old + 2.25)} lb × 9 次'));
+    await t.pumpAndSettle();
+    expect(log.rows.single.exercise, flat);
+    expect(log.rows.single.targetSets, 4);
+    expect(log.rows.single.kg, closeTo(old + 2.25, .00001));
+    expect(find.text('本场已记 1 组'), findsOneWidget);
+    await t.tap(find.text('撤销'));
+    await t.pumpAndSettle();
+    expect(log.rows, isEmpty);
+    expect(t.takeException(), isNull);
+  });
+  testWidgets('恢复本场与上次成绩，凳角和其他变式不参与记录', (t) async {
+    final now = DateTime.now();
+    final log = MemoryLog()
+      ..rows = [
+        TrainingSet(incline, 17.5, 10, now, workout: 'current', targetSets: 5),
+        TrainingSet(
+          flat,
+          45,
+          4,
+          now.subtract(const Duration(minutes: 2)),
+          workout: 'current',
+        ),
+        TrainingSet(incline, 15, 8, now.subtract(const Duration(days: 3))),
+      ];
+    await t.pumpWidget(
+      MaterialApp(
+        home: TrainingPage(
+          initialExercise: incline,
+          log: log,
+          figure: DemoFigure.male,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.textContaining('上次  15'), findsOneWidget);
+    expect(find.text('第 2 组，共 5 组'), findsOneWidget);
+    await t.tap(find.text('记下 17.5 kg × 10 次'));
+    await t.pumpAndSettle();
+    expect(log.rows.first.workout, 'current');
+    expect(log.rows.first.exercise, incline);
+    expect(log.rows.first.targetSets, 5);
+    expect(log.rows.first.toJson().containsKey('angle'), isFalse);
+    expect(log.rows[2].kg, 45);
+  });
+}

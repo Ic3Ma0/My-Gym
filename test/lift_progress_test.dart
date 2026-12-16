@@ -219,16 +219,19 @@ void main() {
     expect(find.textContaining('154.3 → 165.3 lb'), findsOneWidget);
     expect(find.textContaining('可提前记组'), findsOneWidget);
     expect(find.text('撤销').hitTestable(), findsOneWidget);
-    expect(find.text('目标组已完成 · 选下一台').hitTestable(), findsOneWidget);
+    expect(find.text('下一个动作').hitTestable(), findsOneWidget);
     await tap(t, find.text('换动作'));
     await tap(t, find.widgetWithText(ActionChip, '硬拉'));
     expect(find.textContaining('个人重量新高'), findsNothing);
     await tap(t, find.text('换动作'));
     await tap(t, find.widgetWithText(ActionChip, '深蹲'));
     expect(find.textContaining('个人重量新高'), findsNothing);
-    await tap(t, save);
+    await tap(t, find.text('＋ 加练一组'));
     expect(log.rows.length, 6);
-    expect(calls, isEmpty);
+    expect(calls, [
+      'HapticFeedbackType.heavyImpact',
+      'HapticFeedbackType.mediumImpact',
+    ]);
     expect(t.takeException(), isNull);
   });
 

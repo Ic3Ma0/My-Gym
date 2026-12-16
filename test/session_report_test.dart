@@ -1,3 +1,4 @@
+import 'package:forty_five_lb/workout_duration.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/brand_theme.dart';
 import 'package:forty_five_lb/report_card.dart';
@@ -83,7 +84,7 @@ void main() {
         home: Scaffold(
           body: ReportCard(
             date: later.first.time,
-            minutes: 20,
+            timing: WorkoutDuration(Workout.group(later)),
             reports: LiftReport.build(later, after, options, single: true),
             sets: later,
             options: options,

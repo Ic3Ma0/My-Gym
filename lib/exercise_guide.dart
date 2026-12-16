@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
 import 'exercise_catalog.dart';
+import 'bench_motion.dart';
 
 import 'figure_picker.dart';
 import 'pose_demo.dart';
@@ -115,9 +116,18 @@ class _ExerciseGuideState extends State<ExerciseGuide> {
                     ),
                     Text(guide.target, style: theme.textTheme.titleLarge),
                     const Divider(height: 36),
-                    if (poseDemos[e.name] case final demo?)
-                      PoseDemo(demo: demo, figure: widget.figure)
-                    else ...[
+                    if (benchAngle(e.name) != null)
+                      BenchMotion(
+                        key: ValueKey(e.name),
+                        name: e.name,
+                        figure: widget.figure,
+                      )
+                    else if (poseDemos[e.name] case final demo?)
+                      PoseDemo(demo: demo, figure: widget.figure),
+                    if (benchAngle(e.name) != null ||
+                        !poseDemos.containsKey(e.name)) ...[
+                      if (benchAngle(e.name) != null)
+                        const SizedBox(height: 16),
                       Text('动作步骤', style: theme.textTheme.titleLarge),
                       for (final (index, step) in guide.steps.indexed)
                         Padding(
@@ -148,13 +158,13 @@ class _ExerciseGuideState extends State<ExerciseGuide> {
                             ],
                           ),
                         ),
-                      const Divider(height: 36),
-                      Text(
-                        guide.sourceId == null
-                            ? '步骤来源：My Gym 自编'
-                            : '步骤整理自 Exercises Dataset · #${guide.sourceId}（MIT）',
-                        style: theme.textTheme.bodySmall,
-                      ),
+                      if (guide.sourceId == null) ...[
+                        const Divider(height: 36),
+                        Text(
+                          '步骤来源：My Gym 自编',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
                     ],
                   ],
                 ),

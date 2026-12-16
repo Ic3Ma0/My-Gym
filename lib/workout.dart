@@ -114,6 +114,16 @@ class GymOptions {
   );
   GymOptions withChanges(Map<String, dynamic> changes) =>
       GymOptions.fromJson({...toJson(), ...changes});
+  String? machineName(String input) =>
+      custom.keys.where((key) => sameExerciseName(key, input)).firstOrNull;
+
+  List<Exercise> choices(Iterable<String> history) => exerciseChoices(
+    history,
+    machines: [
+      for (final entry in custom.entries)
+        Exercise(entry.key, entry.value.region, '自定义'),
+    ],
+  );
   double stepFor(String name) => steps[name] ?? 5;
 }
 
@@ -142,7 +152,6 @@ class Workout {
     for (final name in sets.map((s) => s.exercise).toSet())
       name: sets.where((s) => s.exercise == name).length,
   };
-  int get minutes => math.max(1, end.difference(start).inMinutes);
   static List<Workout> group(Iterable<TrainingSet> rows) {
     final buckets = <String, List<TrainingSet>>{};
     for (final s in rows) {

@@ -1,0 +1,249 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forty_five_lb/brand_theme.dart';
+import 'package:forty_five_lb/figure_picker.dart';
+import 'package:forty_five_lb/muscle_map.dart';
+import 'package:forty_five_lb/progress_view.dart';
+import 'package:forty_five_lb/training_calendar.dart';
+import 'package:forty_five_lb/training_history.dart';
+import 'package:forty_five_lb/training_log.dart';
+import 'package:forty_five_lb/training_overview.dart';
+import 'package:forty_five_lb/week_view.dart';
+import 'package:forty_five_lb/workout.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  final now = DateTime(2025, 1, 3, 12);
+  TrainingSet row(
+    int year,
+    int month,
+    int day,
+    int hour,
+    double kg,
+    String id,
+  ) => TrainingSet(
+    '高位下拉',
+    kg,
+    8,
+    DateTime(year, month, day, hour).toUtc(),
+    workout: id,
+    finished: DateTime(year, month, day, hour, 30),
+  );
+  final rows = [
+    row(2025, 1, 3, 13, 999, 'future'),
+    row(2025, 1, 3, 10, 40, 'b'),
+    row(2025, 1, 3, 9, 35, 'b'),
+    row(2025, 1, 3, 7, 30, 'a'),
+    row(2024, 12, 21, 10, 15, 'c'),
+    row(2024, 11, 18, 10, 12, 'd'),
+    row(2024, 10, 7, 9, 10, 'e'),
+    row(2024, 7, 4, 9, 9, 'f'),
+    row(2024, 2, 29, 9, 8, 'g'),
+    row(2023, 1, 1, 8, 80, 'h'),
+  ];
+  Future<void> mount(
+    WidgetTester t, {
+    bool progress = false,
+    double scale = 1,
+    List<TrainingSet>? records,
+  }) async {
+    await t.binding.setSurfaceSize(const Size(320, 700));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final list = records ?? rows;
+    final data = TrainingOverview(list, now);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildBrandTheme(),
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: const Size(320, 700),
+            textScaler: TextScaler.linear(scale),
+          ),
+          child: Scaffold(
+            body: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                if (progress)
+                  ProgressView(
+                    data: data,
+                    rows: list,
+                    figure: DemoFigure.male,
+                    options: const GymOptions(),
+                    onTrain: (_) => fail('误入训练'),
+                  )
+                else
+                  WeekView(
+                    data: data,
+                    rows: list,
+                    figure: DemoFigure.female,
+                    options: const GymOptions(),
+                    onTrainMuscle: (_) => fail('误触肌群'),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester t, Finder f) async {
+    await t.ensureVisible(f);
+    await t.pumpAndSettle();
+    await t.tap(f);
+    await t.pumpAndSettle();
+  }
+
+  Future<void> swipe(WidgetTester t, double dx) async {
+    await t.dragFrom(const Offset(160, 190), Offset(dx, 0));
+    await t.pumpAndSettle();
+  }
+
+  test('本地日期处理跨年、闰日、月末和超过一年记录', () {
+    expect(weekEnd(now, 1), DateTime(2024, 12, 27));
+    expect(weeksBefore(now, DateTime(2024, 12, 21)), 1);
+    expect(
+      ProgressRange.month.start(DateTime(2024, 3, 31)),
+      DateTime(2024, 3, 1),
+    );
+    expect(
+      ProgressRange.year.start(DateTime(2024, 2, 29)),
+      DateTime(2023, 3, 1),
+    );
+    expect(
+      ProgressRange.month.start(DateTime(2024, 3, 28)),
+      DateTime(2024, 2, 29),
+    );
+    expect(ProgressRange.values.map((r) => r.select(rows, now).length), [
+      5,
+      4,
+      6,
+      7,
+      8,
+      9,
+    ]);
+    final history = exerciseHistory(
+      ProgressRange.all.select(rows, now),
+    )['高位下拉']!;
+    expect(history.length, 8);
+    expect(history.last.sets.last.kg, 40);
+    expect(history.first.sets.first.kg, 80);
+  });
+
+  testWidgets('切周跟手、不可向未来、空周可继续、场次和肌群同步', (t) async {
+    await mount(t);
+    expect(find.text('近 7 天 · 12/28 – 1/3'), findsOneWidget);
+    expect(find.text('3 组 · 1 个训练日'), findsOneWidget);
+    await swipe(t, -140);
+    expect(find.text('回今天'), findsNothing);
+    final drag = await t.startGesture(const Offset(60, 180));
+    await drag.moveBy(const Offset(30, 0));
+    await drag.moveBy(const Offset(95, 0));
+    await t.pump();
+    expect(find.text('12/21 – 12/27'), findsOneWidget);
+    expect(t.getTopLeft(find.text('近 7 天 · 12/28 – 1/3')).dx, greaterThan(90));
+    await drag.up();
+    await t.pumpAndSettle();
+    expect(t.widget<BodyMap>(find.byType(BodyMap)).counts[Muscle.back], 1);
+    await tap(t, find.text('训练').first);
+    expect(find.text('12 月 21 日 · 高位下拉'), findsOneWidget);
+    await swipe(t, 140);
+    expect(find.text('本周没有训练记录'), findsOneWidget);
+    await swipe(t, 140);
+    expect(find.text('12/7 – 12/13'), findsOneWidget);
+    await swipe(t, -140);
+    expect(find.text('12/14 – 12/20'), findsOneWidget);
+    await tap(t, find.text('回今天'));
+    expect(find.text('1 月 3 日 · 高位下拉'), findsNWidgets(2));
+    await tap(t, find.text('3'));
+    expect(find.textContaining('第 2 场'), findsOneWidget);
+    for (final kg in [30, 35, 40]) {
+      expect(find.text('$kg kg × 8 次'), findsOneWidget);
+    }
+    expect(find.textContaining('999'), findsNothing);
+  });
+
+  testWidgets('训练月历跨年到闰日、回看后定位到该周，窄屏大字可用', (t) async {
+    await mount(t, scale: 1.8);
+    await tap(t, find.text('2025 年 1 月'));
+    expect(find.byType(TrainingCalendar), findsOneWidget);
+    expect(
+      t
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.chevron_right),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tap(t, find.byTooltip('上个月'));
+    expect(find.text('2024 年 12 月'), findsOneWidget);
+    await tap(t, find.byTooltip('下个月'));
+    await tap(t, find.byTooltip('上一年'));
+    await tap(t, find.byTooltip('下个月'));
+    await tap(t, find.bySemanticsLabel('2024 年 2 月 29 日，训练日'));
+    expect(find.text('8 kg × 8 次'), findsOneWidget);
+    await tap(t, find.byType(CloseButton));
+    expect(find.text('1 组 · 1 个训练日'), findsOneWidget);
+    await tap(t, find.text('回今天'));
+    await t.dragFrom(const Offset(160, 420), const Offset(14, -220));
+    await t.pumpAndSettle();
+    expect(find.text('回今天'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('进展筛选更新次数、趋势和展开列表，兼容大字', (t) async {
+    await mount(t, progress: true, scale: 1.6);
+    await tap(t, find.text('高位下拉'));
+    expect(find.textContaining('4 次训练'), findsOneWidget);
+    for (final (range, count) in [
+      ('近 1 个月', 3),
+      ('近 3 个月', 5),
+      ('近半年', 6),
+      ('近 1 年', 7),
+      ('全部', 8),
+    ]) {
+      await tap(t, find.byTooltip('选择统计范围'));
+      await tap(t, find.text(range).last);
+      expect(find.textContaining('$count 次训练'), findsOneWidget);
+      expect(find.text(range == '全部' ? '1 回调' : '1 上升'), findsOneWidget);
+    }
+    expect(find.text('80 kg'), findsOneWidget);
+    expect(find.text('999 kg'), findsNothing);
+    expect(find.text('35 kg'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+  testWidgets('空记录仍可切周和查看未训练日期', (t) async {
+    await mount(t, records: []);
+    await swipe(t, 140);
+    await tap(t, find.text('21'));
+    expect(find.text('当天没有训练记录'), findsOneWidget);
+  });
+
+  testWidgets('同一场跨周只计窗口内的组', (t) async {
+    final records = [
+      row(2024, 12, 27, 23, 10, 'night'),
+      row(2024, 12, 28, 1, 20, 'night'),
+    ];
+    await mount(t, records: records);
+    expect(find.text('1 组 · 1 个训练日'), findsOneWidget);
+    await swipe(t, 140);
+    await tap(t, find.text('训练').first);
+    await tap(t, find.text('12 月 27 日 · 高位下拉'));
+    expect(find.text('10 kg × 8 次'), findsOneWidget);
+    expect(find.text('20 kg × 8 次'), findsNothing);
+  });
+
+  testWidgets('八周无记录时可切换全部，趋势芯片跟随范围', (t) async {
+    await mount(t, progress: true, records: [rows.last, rows[7]]);
+    expect(find.text('所选时段没有训练记录'), findsOneWidget);
+    await tap(t, find.byTooltip('选择统计范围'));
+    await tap(t, find.text('全部').last);
+    await tap(t, find.text('1 回调'));
+    expect(find.text('高位下拉'), findsOneWidget);
+    await tap(t, find.byTooltip('选择统计范围'));
+    await tap(t, find.text('近 1 年').last);
+    expect(find.text('所选时段没有回调的动作'), findsOneWidget);
+    await tap(t, find.text('查看全部 1 个动作'));
+    expect(find.text('首次'), findsOneWidget);
+  });
+}

@@ -4,8 +4,17 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'brand_theme.dart';
+import 'design_system.dart';
+import 'exercise_catalog.dart';
+import 'set_completion_feedback.dart';
+import 'set_goal_picker.dart';
+import 'bench_preferences.dart';
+import 'bench_motion/wheel.dart';
+import 'bench_motion/panel.dart';
+import 'figure_picker.dart';
 import 'lift_progress.dart';
 import 'training_log.dart';
+import 'rest_notification.dart';
 import 'workout.dart';
 
 class QuickSetPanel extends StatelessWidget {
@@ -26,6 +35,7 @@ class QuickSetPanel extends StatelessWidget {
     required this.last,
     required this.justSaved,
     required this.restSince,
+    this.restClock,
     required this.previousVisit,
     this.comparison,
     required this.writing,
@@ -36,7 +46,16 @@ class QuickSetPanel extends StatelessWidget {
     required this.onSave,
     required this.onUndo,
     this.onNext,
+    this.today,
+    this.feedback = const AlwaysStoppedAnimation(1.0),
+    this.bodyweight = false,
+    this.bench,
+    this.benchHistory,
+    this.figure = DemoFigure.male,
   });
+  final BenchPreferences? bench;
+  final String? benchHistory;
+  final DemoFigure figure;
   final GymOptions options;
   final String target;
   final double step;
@@ -48,6 +67,7 @@ class QuickSetPanel extends StatelessWidget {
   final int reps, completed, goal;
   final TrainingSet? last, justSaved;
   final DateTime? restSince;
+  final RestClock? restClock;
   final String? previousVisit, comparison;
   final bool writing;
   final String? error;
@@ -55,6 +75,11 @@ class QuickSetPanel extends StatelessWidget {
   final ValueChanged<int> onReps, onGoal;
   final VoidCallback onSave, onUndo;
   final VoidCallback? onNext;
+  final Widget? today;
+  final Animation<double> feedback;
+  final bool bodyweight;
+
+  String get weightTitle => perDumbbell(name) ? '单只重量' : '重量';
 
   Future<void> chooseWeight(BuildContext context) async {
     final weights = <double>{
@@ -78,7 +103,7 @@ class QuickSetPanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '选择实际重量（${options.unit}）',
+                '选择实际$weightTitle（${options.unit}）',
                 style: Theme.of(ctx).textTheme.titleLarge,
               ),
               const SizedBox(height: 12),
@@ -88,7 +113,7 @@ class QuickSetPanel extends StatelessWidget {
                 ),
                 textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
-                  labelText: '输入实际重量（${options.unit}）',
+                  labelText: '输入实际$weightTitle（${options.unit}）',
                   helperText: '输入后按完成，也可以直接选下面的档位。',
                 ),
                 autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -127,13 +152,127 @@ class QuickSetPanel extends StatelessWidget {
     if (context.mounted && value != null) onWeight(value);
   }
 
+  Widget get goalPicker =>
+      SetGoalPicker(goal: goal, onChanged: writing ? null : onGoal);
+
+  Widget get status => completed < goal
+      ? Text(
+          '第 ${completed + 1} 组，共 $goal 组',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        )
+      : Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            const Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 4,
+              children: [
+                Icon(Icons.check_circle_rounded, color: gold, size: 19),
+                Text(
+                  '目标已完成',
+                  style: TextStyle(color: gold, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+            Text(
+              setProgressLabel(completed, goal),
+              style: const TextStyle(color: mutedText, fontSize: 13),
+            ),
+          ],
+        );
+
+  Widget benchControls(BuildContext context) {
+    const muted = TextStyle(color: mutedText, fontSize: 13);
+    String count(double value) => value.round().toString();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('主练 胸大肌  ·  协同 前三角肌、肱三头肌', style: muted),
+        const SizedBox(height: 5),
+        Text(
+          benchHistory == null ? '暂无上次成绩' : '上次  $benchHistory',
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        if (note.isNotEmpty) Text(note, style: muted),
+        if (hint != null) Text(hint!, style: muted),
+        const SizedBox(height: 12),
+        Text(
+          '$weightTitle · ${options.unit}    每档 ${options.weight(step)} ${options.unit}',
+          style: muted,
+        ),
+        Tooltip(
+          message: '选择重量档位',
+          child: BenchWheel(
+            key: const ValueKey('weight'),
+            label: weightTitle,
+            min: 0,
+            value: kg,
+            step: step,
+            format: options.weight,
+            onChanged: writing ? null : onWeight,
+            onCenter: () => chooseWeight(context),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('次数', style: muted),
+                  BenchWheel(
+                    key: const ValueKey('reps'),
+                    label: '次数',
+                    min: 1,
+                    value: reps.toDouble(),
+                    format: count,
+                    onChanged: writing ? null : (v) => onReps(v.round()),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 22),
+                child: goalPicker,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        if (completed >= goal)
+          status
+        else
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            children: [
+              Text(
+                '本场已记 $completed 组',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              status,
+            ],
+          ),
+        if (completed > 0)
+          SetProgress(completed: completed, goal: goal, feedback: feedback),
+        if (completed > 0 && previousVisit != null)
+          Text(previousVisit!, style: muted),
+        Text('目标  $target', style: muted),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final weight = options.weight(kg);
-    const repShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(10)),
-    );
     final firstRep = math.max(1, reps - 2);
     Widget adjust(String label, IconData icon, VoidCallback? fn) =>
         IconButton.filledTonal(
@@ -149,234 +288,244 @@ class QuickSetPanel extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: GymDesign.gutter),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: CustomScrollView(
-                  slivers: [
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                name,
-                                style: const TextStyle(
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              Text(
-                                '$detail每档 ${options.weight(step)} ${options.unit}${note.isEmpty ? '' : ' · $note'}',
-                                style: TextStyle(
-                                  color: colors.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      completed < goal
-                                          ? '第 ${completed + 1} 组，共 $goal 组'
-                                          : '今日已记 $completed 组',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                  adjust(
-                                    '减少目标组数',
-                                    Icons.remove,
-                                    goal > 1 ? () => onGoal(goal - 1) : null,
-                                  ),
-                                  Text('$goal 组'),
-                                  adjust(
-                                    '增加目标组数',
-                                    Icons.add,
-                                    goal < 12 ? () => onGoal(goal + 1) : null,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  for (int i = 0; i < goal; i++)
-                                    Expanded(
-                                      child: Container(
-                                        height: 5,
-                                        margin: EdgeInsets.only(
-                                          right: i + 1 < goal ? 4 : 0,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(
-                                            9,
-                                          ),
-                                          color: i < completed
-                                              ? colors.primary
-                                              : colors.surfaceContainerHighest,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
-                          Column(
-                            children: [
-                              const SizedBox(height: 16),
-                              if (hint != null)
+              if (bench case final prefs?)
+                Expanded(
+                  child: BenchPanel(
+                    key: ValueKey(name),
+                    preferences: prefs,
+                    name: name,
+                    figure: figure,
+                    controls: benchControls(context),
+                  ),
+                )
+              else
+                Expanded(
+                  child: CustomScrollView(
+                    slivers: [
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                                 Text(
-                                  hint!,
-                                  textAlign: TextAlign.center,
+                                  name,
+                                  style: const TextStyle(
+                                    fontSize: 30,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Text(
+                                  '$detail${perDumbbell(name) ? '单只重量 · ' : ''}每档 ${options.weight(step)} ${options.unit}${note.isEmpty ? '' : ' · $note'}',
                                   style: TextStyle(
-                                    color: colors.primary,
-                                    fontWeight: FontWeight.w600,
+                                    color: colors.onSurfaceVariant,
                                   ),
                                 ),
-                              Text(
-                                last == null ? '预设重量 · 点数字选档' : '本组重量 · 点数字选档',
-                                style: TextStyle(
-                                  color: colors.onSurfaceVariant,
-                                ),
-                              ),
-                              Tooltip(
-                                message: '选择重量档位',
-                                child: TextButton(
-                                  onPressed: writing
-                                      ? null
-                                      : () => chooseWeight(context),
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      weight,
-                                      style: const TextStyle(
-                                        fontFamily: trainingNumberFont,
-                                        fontSize: 104,
-                                        height: 1.02,
-                                        fontWeight: FontWeight.w800,
-                                        color: bodyWhite,
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Expanded(child: status),
+                                    const SizedBox(width: 8),
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        maxWidth:
+                                            MediaQuery.sizeOf(context).width *
+                                            .44,
                                       ),
+                                      child: goalPicker,
                                     ),
-                                  ),
+                                  ],
                                 ),
-                              ),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceEvenly,
-                                children: [
-                                  adjust(
-                                    '减少重量',
-                                    Icons.remove,
-                                    kg > 0
-                                        ? () => onWeight(math.max(0, kg - step))
-                                        : null,
-                                  ),
+                                const SizedBox(height: 6),
+                                SetProgress(
+                                  completed: completed,
+                                  goal: goal,
+                                  feedback: feedback,
+                                ),
+                              ],
+                            ),
+                            Column(
+                              children: [
+                                const SizedBox(height: 16),
+                                if (hint != null)
                                   Text(
-                                    options.unit,
+                                    hint!,
+                                    textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      fontSize: 22,
+                                      color: colors.primary,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  adjust(
-                                    '增加重量',
-                                    Icons.add,
-                                    () => onWeight(kg + step),
+                                Text(
+                                  last == null
+                                      ? '预设重量 · 点数字选档'
+                                      : '本组重量 · 点数字选档',
+                                  style: TextStyle(
+                                    color: colors.onSurfaceVariant,
                                   ),
-                                ],
-                              ),
-                            ],
-                          ),
-                          Column(
-                            children: [
-                              const SizedBox(height: 12),
-                              Text(
-                                '次数 · ${options.goal.low}–${options.goal.high}',
-                              ),
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  IconButton(
-                                    tooltip: '减少次数',
-                                    onPressed: !writing && reps > 1
-                                        ? () => onReps(reps - 1)
-                                        : null,
-                                    icon: const Icon(Icons.chevron_left),
-                                  ),
-                                  for (var n = firstRep; n < firstRep + 5; n++)
-                                    Expanded(
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 2,
-                                        ),
-                                        child: Semantics(
-                                          selected: n == reps,
-                                          child: FilledButton(
-                                            style: FilledButton.styleFrom(
-                                              padding: EdgeInsets.zero,
-                                              minimumSize: const Size(0, 48),
-                                              shape: repShape,
-                                              backgroundColor: n == reps
-                                                  ? colors.primary
-                                                  : colors.surfaceContainerHigh,
-                                              foregroundColor: n == reps
-                                                  ? colors.onPrimary
-                                                  : colors.onSurface,
-                                            ),
-                                            onPressed: writing
-                                                ? null
-                                                : () => onReps(n),
-                                            child: FittedBox(child: Text('$n')),
-                                          ),
+                                ),
+                                Tooltip(
+                                  message: '选择重量档位',
+                                  child: TextButton(
+                                    onPressed: writing
+                                        ? null
+                                        : () => chooseWeight(context),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        weight,
+                                        style: const TextStyle(
+                                          fontFamily: trainingNumberFont,
+                                          fontSize: 104,
+                                          height: 1.02,
+                                          fontWeight: FontWeight.w800,
+                                          color: bodyWhite,
                                         ),
                                       ),
                                     ),
-                                  IconButton(
-                                    tooltip: '增加次数',
-                                    onPressed: writing
-                                        ? null
-                                        : () => onReps(reps + 1),
-                                    icon: const Icon(Icons.chevron_right),
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                last == null
-                                    ? '首次记录，请按实际负重调整'
-                                    : previousVisit ??
-                                          '上一组  ${options.weight(last!.kg)} ${options.unit} × ${last!.reps} 次',
-                                style: TextStyle(
-                                  color: colors.onSurfaceVariant,
                                 ),
-                              ),
-                              Text(
-                                '目标  $target',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: colors.primary),
-                              ),
-                              const SizedBox(height: 12),
-                            ],
-                          ),
-                        ],
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceEvenly,
+                                  children: [
+                                    adjust(
+                                      '减少重量',
+                                      Icons.remove,
+                                      kg > 0
+                                          ? () =>
+                                                onWeight(math.max(0, kg - step))
+                                          : null,
+                                    ),
+                                    Text(
+                                      options.unit,
+                                      style: TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    adjust(
+                                      '增加重量',
+                                      Icons.add,
+                                      () => onWeight(kg + step),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            Column(
+                              children: [
+                                const SizedBox(height: 12),
+                                Text(
+                                  '次数 · ${options.goal.low}–${options.goal.high}',
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    IconButton(
+                                      tooltip: '减少次数',
+                                      onPressed: !writing && reps > 1
+                                          ? () => onReps(reps - 1)
+                                          : null,
+                                      icon: const Icon(Icons.chevron_left),
+                                    ),
+                                    for (
+                                      var n = firstRep;
+                                      n < firstRep + 5;
+                                      n++
+                                    )
+                                      Expanded(
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 2,
+                                          ),
+                                          child: Semantics(
+                                            selected: n == reps,
+                                            child: FilledButton(
+                                              style: GymDesign.choice(
+                                                n == reps,
+                                              ),
+                                              onPressed: writing
+                                                  ? null
+                                                  : () => onReps(n),
+                                              child: FittedBox(
+                                                child: Text('$n'),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    IconButton(
+                                      tooltip: '增加次数',
+                                      onPressed: writing
+                                          ? null
+                                          : () => onReps(reps + 1),
+                                      icon: const Icon(Icons.chevron_right),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  last == null
+                                      ? '首次记录，请按实际负重调整'
+                                      : previousVisit ??
+                                            '上一组  ${options.weight(last!.kg)} ${options.unit} × ${last!.reps} 次',
+                                  style: TextStyle(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                Text(
+                                  '目标  $target',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: colors.primary),
+                                ),
+                                const SizedBox(height: 12),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
               if (justSaved != null)
                 Row(
                   children: [
                     Expanded(
                       child: best == null
-                          ? Text(comparison ?? '已记下这一组')
+                          ? Row(
+                              children: [
+                                const Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 21,
+                                  color: gold,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    comparison ??
+                                        (completed >= goal
+                                            ? (completed == goal
+                                                  ? '动作目标达成'
+                                                  : '加练第 ${completed - goal} 组已完成')
+                                            : '第 $completed 组已完成 · $completed / $goal 组'),
+                                    style: TextStyle(
+                                      color: completed >= goal
+                                          ? gold
+                                          : bodyWhite,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
                           : _BestNotice(best!, justSaved!, options),
                     ),
                     TextButton(
@@ -385,46 +534,27 @@ class QuickSetPanel extends StatelessWidget {
                     ),
                   ],
                 ),
-              if (completed >= goal && onNext != null)
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.arrow_forward),
-                  onPressed: writing ? null : onNext,
-                  label: const FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text('目标组已完成 · 选下一台'),
-                  ),
-                ),
               if (error != null)
                 Text(error!, style: TextStyle(color: colors.error)),
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
-                onPressed: writing ? null : onSave,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '记下 $weight ${options.unit} × $reps 次',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
+              SetCompletionButton(
+                onNext: completed >= goal ? onNext : null,
+                feedback: feedback,
+                saved: justSaved,
+                completed: completed,
+                options: options,
+                bodyweight: bodyweight,
+                next: setResult(kg, reps, options, bodyweight),
+                onSave: writing ? null : onSave,
+                rest: restClock == null && restSince == null
+                    ? null
+                    : _RestSince(
+                        key: ValueKey<Object?>(restClock ?? restSince),
+                        clock: restClock,
+                        time: restSince,
+                        rest: options.rest,
                       ),
-                    ),
-                    if (restSince case final time?)
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: _RestSince(
-                          key: ValueKey(time),
-                          time: time,
-                          rest: options.rest,
-                        ),
-                      ),
-                  ],
-                ),
               ),
-              const SizedBox(height: 12),
+              if (today != null) today! else const SizedBox(height: 12),
             ],
           ),
         ),
@@ -462,20 +592,28 @@ class _BestNotice extends StatelessWidget {
 }
 
 class _RestSince extends StatefulWidget {
-  const _RestSince({super.key, required this.time, required this.rest});
+  const _RestSince({super.key, this.clock, this.time, required this.rest});
   final int rest;
-  final DateTime time;
+  final RestClock? clock;
+  final DateTime? time;
   @override
   State<_RestSince> createState() => _RestSinceState();
 }
 
 class _RestSinceState extends State<_RestSince> {
-  late final Timer timer;
+  Timer? timer;
+  int get remaining =>
+      widget.clock?.seconds(DateTime.now()) ??
+      math.max(
+        0,
+        widget.rest - DateTime.now().difference(widget.time!).inSeconds,
+      );
   @override
   void initState() {
     super.initState();
+    if (widget.clock?.paused != null) return;
     timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (DateTime.now().difference(widget.time).inSeconds >= widget.rest) {
+      if (remaining == 0) {
         t.cancel();
       }
       setState(() {});
@@ -484,20 +622,39 @@ class _RestSinceState extends State<_RestSince> {
 
   @override
   void dispose() {
-    timer.cancel();
+    timer?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final seconds = math.max(
-      0,
-      widget.rest - DateTime.now().difference(widget.time).inSeconds,
-    );
-    return Text(
-      seconds == 0
-          ? '休息结束'
-          : '休息 ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')} · 可提前记组',
+    final seconds = remaining;
+    final label = widget.clock?.paused != null ? '休息已暂停' : '休息';
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          seconds == 0
+              ? Icons.check_rounded
+              : widget.clock?.paused != null
+              ? Icons.pause_rounded
+              : Icons.timer_outlined,
+          size: 18,
+          color: seconds == 0 ? gold : mutedText,
+        ),
+        const SizedBox(width: 6),
+        Text(
+          seconds == 0
+              ? '休息结束'
+              : '$label ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')} · 可提前记组',
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: bodyWhite,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
     );
   }
 }

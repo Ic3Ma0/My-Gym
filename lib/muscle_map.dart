@@ -147,10 +147,11 @@ class BodyMap extends StatelessWidget {
     this.height = 160,
     this.brightBase = false,
     this.muscleOverlay,
+    this.frontOnly = false,
   });
   final DemoFigure figure;
   final Map<Muscle, double> counts;
-  final bool summary, brightBase;
+  final bool summary, brightBase, frontOnly;
   final Widget Function(bool back)? muscleOverlay;
   final double height;
   @override
@@ -159,7 +160,7 @@ class BodyMap extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final back in [false, true])
+        for (final back in [false, if (!frontOnly) true])
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: AspectRatio(

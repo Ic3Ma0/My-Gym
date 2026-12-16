@@ -12,7 +12,7 @@ DateTime trainingDay(DateTime time) {
 class TrainingOverview {
   TrainingOverview(
     List<TrainingSet> records,
-    DateTime now, [
+    this.now, [
     this.options = const GymOptions(),
   ]) : today = trainingDay(now) {
     final weekStart = DateTime(today.year, today.month, today.day - 6);
@@ -64,7 +64,7 @@ class TrainingOverview {
   }
   late final Map<Muscle, double> coverage;
   final GymOptions options;
-  final DateTime today;
+  final DateTime now, today;
   final todayExercises = <String, List<TrainingSet>>{};
   final todaySetsByFocus = <TrainingFocus, int>{};
   final setsPerDay = <DateTime, int>{};

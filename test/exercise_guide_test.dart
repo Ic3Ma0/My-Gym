@@ -154,12 +154,28 @@ void main() {
     await t.tap(find.text('上斜哑铃卧推'));
     await t.pumpAndSettle();
     expect(find.text('主练肌群'), findsOneWidget);
-    expect(find.text('动作步骤'), findsNothing);
+    await t.scrollUntilVisible(
+      find.text('动作步骤'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('动作步骤'), findsOneWidget);
     expect(find.text('动作演示'), findsOneWidget);
     expect(
       (t.widget<Image>(find.byType(Image)).image as AssetImage).assetName,
       motionAsset('incline-dumbbell-press', DemoFigure.male),
     );
+    final guide = parseGuides(
+      utf8.decode(data.buffer.asUint8List()),
+    )['上斜哑铃卧推']!;
+    await t.scrollUntilVisible(
+      find.text(guide.steps.last),
+      150,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text(guide.steps.last), findsOneWidget);
+    expect(find.textContaining('Exercises Dataset'), findsNothing);
+    expect(find.textContaining('#0314'), findsNothing);
     await t.pageBack();
     await t.pumpAndSettle();
     expect(find.text('上斜哑铃卧推'), findsOneWidget);

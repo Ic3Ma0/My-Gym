@@ -3,13 +3,13 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import 'brand_theme.dart';
+import 'design_system.dart';
 import 'training_effects.dart';
 
 import 'gym_settings.dart';
 import 'home_overview.dart';
 import 'home_dashboard.dart';
 import 'workout.dart';
-import 'session_report.dart';
 import 'workout_navigation.dart';
 import 'workout_summary.dart';
 import 'week_view.dart';
@@ -236,7 +236,7 @@ class _NavigationHomeState extends State<NavigationHome>
     Exercise e,
     String reason, {
     bool first = false,
-    String? target,
+    List<TrainingSet>? previous,
   }) {
     final custom = options.custom[e.name];
     final image = equipmentImage(e);
@@ -269,7 +269,9 @@ class _NavigationHomeState extends State<NavigationHome>
           padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final imageSize = (constraints.maxWidth * .32).clamp(68.0, 128.0);
+              final imageSize = previous == null
+                  ? (constraints.maxWidth * .32).clamp(68.0, 128.0)
+                  : (constraints.maxWidth * .2).clamp(44.0, 62.0);
               return Row(
                 children: [
                   SizedBox(
@@ -283,13 +285,14 @@ class _NavigationHomeState extends State<NavigationHome>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          reason,
-                          style: TextStyle(
-                            color: first ? bodyWhite : mutedText,
-                            fontSize: 11,
+                        if (previous == null)
+                          Text(
+                            reason,
+                            style: const TextStyle(
+                              color: mutedText,
+                              fontSize: 11,
+                            ),
                           ),
-                        ),
                         Text(
                           e.name,
                           style: const TextStyle(
@@ -298,15 +301,18 @@ class _NavigationHomeState extends State<NavigationHome>
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        Text(
-                          target ?? primaryMuscle(e)?.label ?? e.region,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                        ),
+                        if (previous == null)
+                          Text(
+                            primaryMuscle(e)?.label ?? e.region,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                          )
+                        else if (previous.isNotEmpty)
+                          previousLine(previous),
                       ],
                     ),
                   ),
@@ -317,6 +323,45 @@ class _NavigationHomeState extends State<NavigationHome>
           ),
         ),
       ),
+    );
+  }
+
+  Widget previousLine(List<TrainingSet> sets) {
+    final last = sets.last;
+    final load = last.kg == 0
+        ? '无负重'
+        : '${perDumbbell(last.exercise) ? '单只 ' : ''}${options.weight(last.kg)} ${options.unit}';
+    final same = sets.every((s) => s.kg == last.kg);
+    final candidates = [
+      if (same && sets.length <= 4)
+        '上次 $load × ${sets.map((s) => s.reps).join('/')}',
+      if (sets.length > 1) '上次末组 $load × ${last.reps}',
+      '上次 ${sets.length} 组',
+    ];
+    const style = TextStyle(fontSize: 13, color: mutedText);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final painter = TextPainter(
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        );
+        final label = candidates.firstWhere((line) {
+          painter.text = TextSpan(
+            text: line,
+            style: DefaultTextStyle.of(context).style.merge(style),
+          );
+          painter.layout(maxWidth: box.maxWidth);
+          return !painter.didExceedMaxLines;
+        }, orElse: () => candidates.last);
+        painter.dispose();
+        return Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: style,
+        );
+      },
     );
   }
 
@@ -349,14 +394,11 @@ class _NavigationHomeState extends State<NavigationHome>
         ? <Exercise>[]
         : data.ranked({...available, ...occupied}, scope, muscle: focusMuscle);
     final visit = Workout.active(rows, DateTime.now());
-    String? goalLine(String name) {
-      final last = Workout.group(
-        rows.where((s) => s.exercise == name && workoutKey(s) != visit?.id),
-      ).firstOrNull;
-      if (last == null) return null;
-      final load = loadAdvice(name, rows, options, current: visit?.id);
-      return '上次 ${setLine(last.sets, options)}\n目标 ${sessionTarget(last.sets, options, load.kg, last.sets.last.targetSets ?? 3, compact: true)}';
-    }
+    List<TrainingSet> previousSets(String name) =>
+        Workout.group(
+          rows.where((s) => s.exercise == name && workoutKey(s) != visit?.id),
+        ).firstOrNull?.sets ??
+        const [];
 
     final picks = <Exercise, String>{};
     final eligible = ranked.where((e) {
@@ -531,7 +573,7 @@ class _NavigationHomeState extends State<NavigationHome>
               e.key,
               e.value,
               first: index == 0,
-              target: goalLine(e.key.name),
+              previous: previousSets(e.key.name),
             ),
           ),
         if (others.isNotEmpty) ...[
@@ -621,20 +663,17 @@ class _NavigationHomeState extends State<NavigationHome>
                     onTap: editGym,
                     borderRadius: BorderRadius.circular(12),
                     child: Padding(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: GymDesign.gutter,
+                        vertical: GymDesign.gap,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Row(
                             children: [
                               const Expanded(
-                                child: Text(
-                                  '可用器械',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
+                                child: Text('可用器械', style: GymDesign.title),
                               ),
                               Text(
                                 '${[...gymItems, ...options.custom.keys].where((i) => !excluded!.contains(i)).length} 项',
@@ -827,7 +866,7 @@ class _NavigationHomeState extends State<NavigationHome>
                     ),
                     title: Text('继续 · ${last.exercise}'),
                     subtitle: Text(
-                      '${options.weight(last.kg)} ${options.unit} × ${last.reps} 次',
+                      '${perDumbbell(last.exercise) ? '单只 ' : ''}${options.weight(last.kg)} ${options.unit} × ${last.reps} 次',
                     ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: finishing ? null : () => train(last.exercise),

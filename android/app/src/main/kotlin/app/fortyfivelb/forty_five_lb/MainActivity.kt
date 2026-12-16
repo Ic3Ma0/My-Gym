@@ -16,6 +16,53 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        RestActions.render(this)
+    }
+
+    private var restChannel: MethodChannel? = null
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == RestActions.OPEN) restChannel?.invokeMethod("open", null)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        RestActions.changed = null
+        restChannel = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    private fun configureRest(engine: FlutterEngine) {
+        val channel = MethodChannel(engine.dartExecutor.binaryMessenger, "45lb/rest")
+        restChannel = channel
+        RestActions.changed = { channel.invokeMethod("changed", null) }
+        channel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> {
+                    RestActions.start(this, org.json.JSONObject(call.arguments as Map<*, *>))
+                }
+                "sync" -> RestActions.sync(this, org.json.JSONObject(call.arguments as Map<*, *>))
+                "read" -> Unit
+                "open" -> {
+                    val state = RestActions.current(this)
+                    val tapped = intent.action == RestActions.OPEN &&
+                        intent.getStringExtra("revision") == state?.getString("revision")
+                    if (intent.action == RestActions.OPEN) intent.action = null
+                    result.success(if (tapped) state?.toString() else null)
+                    return@setMethodCallHandler
+                }
+                else -> {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+            }
+            result.success(RestActions.current(this)?.toString())
+        }
+    }
+
     private var photoResult: MethodChannel.Result? = null
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:android.content.Intent?) {
         super.onActivityResult(requestCode,resultCode,data)
@@ -41,6 +88,7 @@ class MainActivity : FlutterActivity() {
     private var permissionResult: MethodChannel.Result? = null
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 451) RestActions.render(this)
         if(requestCode==451) {
             if(grantResults.firstOrNull()==android.content.pm.PackageManager.PERMISSION_GRANTED) permissionResult?.success(null)
             else permissionResult?.error("permission","未允许通知",null)
@@ -49,6 +97,7 @@ class MainActivity : FlutterActivity() {
     }
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        configureRest(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger,"45lb/workout").setMethodCallHandler { call,result ->
             when(call.method) {
                 "photo" -> {
@@ -62,6 +111,14 @@ class MainActivity : FlutterActivity() {
                     val share=android.content.Intent(android.content.Intent.ACTION_SEND).setType("image/png").putExtra(android.content.Intent.EXTRA_STREAM,uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     startActivity(android.content.Intent.createChooser(share,"分享训练卡"));result.success(null)
                 }catch(e:Exception){result.error("share",e.message,null)}
+                "restOffer" -> result.success(Build.VERSION.SDK_INT >= 33 &&
+                    !getSharedPreferences("rest", MODE_PRIVATE).getBoolean("asked", false) &&
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                "hideRestOffer" -> {
+                    getSharedPreferences("rest", MODE_PRIVATE).edit().putBoolean("asked", true).apply()
+                    result.success(null)
+                }
                 "permission" -> if(android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED) {
                     permissionResult=result;requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),451)
                 } else result.success(null)

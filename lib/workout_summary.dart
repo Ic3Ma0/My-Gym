@@ -1,4 +1,6 @@
-import 'dart:math' as math;
+import 'workout_duration.dart';
+import 'exercise_catalog.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -87,21 +89,21 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
                   sets.length),
     );
     final volume = loadVolume(sets);
-    // Exclude the overnight portion of a visit and gaps between separate visits.
-    int minutes = 0;
-    for (final visit in visits) {
-      if (day == null) {
-        minutes += visit.minutes;
-      } else {
-        final start = visit.start.isBefore(day) ? day : visit.start;
-        final tomorrow = DateTime(day.year, day.month, day.day + 1);
-        final end = visit.end.isAfter(tomorrow) ? tomorrow : visit.end;
-        minutes += math.max(1, end.difference(start).inMinutes);
-      }
-    }
+    final ids = visits.map((v) => v.id).toSet();
+    // Day reports contain only that day's sets. Recover the end marker of a
+    // visit spanning midnight before clipping the interval to that day.
+    final timing = WorkoutDuration(
+      day == null
+          ? visits
+          : Workout.group(
+              widget.rows.where((s) => ids.contains(workoutKey(s))),
+            ),
+      from: day,
+      until: day == null ? null : DateTime(day.year, day.month, day.day + 1),
+    );
     Widget summary({bool export = false}) => ReportCard(
       date: date,
-      minutes: minutes,
+      timing: timing,
       reports: reports,
       sets: sets,
       options: widget.options,
@@ -261,7 +263,9 @@ class _LiftDetail extends StatelessWidget {
                 ],
                 Expanded(
                   child: Text(
-                    report.name,
+                    perDumbbell(report.name)
+                        ? '${report.name} · 单只'
+                        : report.name,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 17,

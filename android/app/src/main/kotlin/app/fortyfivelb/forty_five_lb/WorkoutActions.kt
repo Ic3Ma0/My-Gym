@@ -72,6 +72,19 @@ class WorkoutActions : BroadcastReceiver() {
                     if(!output.exists()) {
                         val temp=File(folder,"$id.tmp");temp.writeText(row.toString()); android.system.Os.rename(temp.path,output.path)
                     }
+                    if (row.has("restSeconds")) {
+                        val done = row.optInt("completed") + 1
+                        row.put("completed", done)
+                        val name = row.getString("exercise")
+                        val next = if (done < row.getInt("targetSets")) {
+                            "接下来 · $name · 第${done + 1}组"
+                        } else row.optString("afterGoal", "$name · 已达目标")
+                        RestActions.start(c, JSONObject().put("seconds", row.getInt("restSeconds"))
+                            .put("source", id).put("start", System.currentTimeMillis())
+                            .put("workout", row.getString("workout")).put("exercise", name)
+                            .put("next", next))
+                        RestActions.changed?.invoke()
+                    }
                     showLock(c,row)
                 } catch(e:Exception){manager(c).notify(453,builder(c).setContentTitle("这组未能保存，请打开 My Gym 重试").build())}
             }
@@ -79,7 +92,10 @@ class WorkoutActions : BroadcastReceiver() {
                 manager(c).notify(reminderId,builder(c).setAutoCancel(true).setContentTitle("My Gym · 今天是训练日").setContentText("打开今日训练，看看今天可练的动作。").build())
                 reminders(c,prefs(c).getStringSet("days",emptySet())!!.toSet())
             }
-            Intent.ACTION_BOOT_COMPLETED,Intent.ACTION_TIMEZONE_CHANGED,Intent.ACTION_TIME_CHANGED -> reminders(c,prefs(c).getStringSet("days",emptySet())!!.toSet())
+            Intent.ACTION_BOOT_COMPLETED,Intent.ACTION_TIMEZONE_CHANGED,Intent.ACTION_TIME_CHANGED -> {
+                reminders(c,prefs(c).getStringSet("days",emptySet())!!.toSet())
+                RestActions.render(c)
+            }
         }
     }
 }

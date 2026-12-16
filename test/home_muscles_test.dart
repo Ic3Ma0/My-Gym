@@ -37,6 +37,12 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(BodyMap), findsOneWidget);
     expect(find.byType(ImageFiltered), findsNothing);
+    expect(find.byType(AspectRatio), findsOneWidget);
+    expect(t.widget<BodyMap>(find.byType(BodyMap)).frontOnly, isTrue);
+    await t.tap(find.byType(AspectRatio));
+    await t.pumpAndSettle();
+    expect(find.byType(AspectRatio), findsNWidgets(2));
+    expect(t.widget<BodyMap>(find.byType(BodyMap)).figure, figure);
   }
 
   Future<void> tap(WidgetTester t, bool back, double x, double y) async {
@@ -64,9 +70,12 @@ void main() {
         await tap(t, back, x, y);
         expect(find.text('${m.label} · 近 7 天'), findsOneWidget);
         expect(find.text('近 7 天还没有练到这里'), findsOneWidget);
-        await t.tap(find.byType(CloseButton));
+        await t.tap(find.byType(CloseButton).last);
         await t.pumpAndSettle();
       }
+      await t.tap(find.byType(CloseButton));
+      await t.pumpAndSettle();
+      expect(find.byType(AspectRatio), findsOneWidget);
     });
   }
   testWidgets('主练与协同分开，日期按本地近七天，实际组不合并', (t) async {
@@ -92,7 +101,13 @@ void main() {
       '45 kg × 6 次',
       '15 kg × 10 次',
     ]) {
-      expect(find.text(label), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text(label),
+        ),
+        findsOneWidget,
+      );
     }
     expect(find.textContaining('99 kg'), findsNothing);
     expect(
@@ -109,7 +124,10 @@ void main() {
     );
     await tap(t, false, .22, .30);
     expect(find.text('覆盖 3 组 · 目标 4 组'), findsOneWidget);
-    expect(find.text('协同'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(BottomSheet), matching: find.text('协同')),
+      findsOneWidget,
+    );
     expect(find.text('55.1 lb × 8 次'), findsNWidgets(6));
   });
 }

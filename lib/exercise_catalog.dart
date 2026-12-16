@@ -115,12 +115,22 @@ String exerciseName(String input) {
   return input.trim();
 }
 
-List<Exercise> exerciseChoices(Iterable<String> history) {
-  final seen = catalog.map((e) => e.name).toSet();
+bool sameExerciseName(String a, String b) => _key(a) == _key(b);
+
+bool perDumbbell(String name) =>
+    catalog.any((e) => e.name == name && e.equipment == '哑铃');
+
+List<Exercise> exerciseChoices(
+  Iterable<String> history, {
+  Iterable<Exercise> machines = const [],
+}) {
+  final seen = catalog.map((e) => _key(e.name)).toSet();
   return [
     ...catalog,
+    for (final machine in machines)
+      if (seen.add(_key(machine.name))) machine,
     for (final n in history.map(exerciseName))
-      if (seen.add(n))
+      if (seen.add(_key(n)))
         n == legacyBench
             ? const Exercise(legacyBench, '胸部', '未分类', ['bench press'])
             : Exercise(n, '未分类', '未分类'),

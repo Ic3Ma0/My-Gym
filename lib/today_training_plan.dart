@@ -1,0 +1,63 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import 'home_metrics.dart';
+import 'local_directory.dart';
+import 'training_log.dart';
+import 'training_overview.dart';
+import 'workout.dart';
+
+/// Only explicit choices belong here. Set history remains the source of truth.
+class TodayTrainingPlan {
+  static final changes = ValueNotifier(0);
+  const TodayTrainingPlan({this.directory});
+  final Directory? directory;
+  Future<File> get _file async =>
+      File('${(directory ?? await localDirectory()).path}/today-plan.json');
+
+  Future<Set<String>> read(DateTime day) async {
+    final file = await _file;
+    if (!await file.exists()) return {};
+    final data = jsonDecode(await file.readAsString()) as Map;
+    if (data['date'] != trainingDay(day).toIso8601String()) return {};
+    return (data['names'] as List).cast<String>().toSet();
+  }
+
+  Future<void> save(DateTime day, Set<String> names) async {
+    final file = await _file;
+    final temp = File('${file.path}.tmp');
+    await temp.writeAsString(
+      jsonEncode({
+        'date': trainingDay(day).toIso8601String(),
+        'names': names.toList(),
+      }),
+      flush: true,
+    );
+    await temp.rename(file.path);
+    changes.value++;
+  }
+}
+
+class TodayTraining {
+  TodayTraining(List<TrainingSet> records, DateTime now)
+    : day = trainingDay(now) {
+    // TrainingLog returns newest first; show sets in performance order.
+    final rows = records
+        .where((s) => !s.time.isBefore(day) && !s.time.isAfter(now))
+        .toList();
+    for (final row in rows.reversed) {
+      (actual[row.exercise] ??= []).add(row);
+    }
+    count = rows.length;
+    metrics = HomeMetrics(Workout.group(rows), day, now);
+  }
+
+  final DateTime day;
+  final actual = <String, List<TrainingSet>>{};
+  late final int count;
+  late final HomeMetrics metrics;
+  String get summary =>
+      '已练 ${actual.length} 项 · $count 组 · ${metrics.estimated && count > 1 && metrics.duration > Duration.zero ? "约" : ""}${metrics.timeText}';
+}

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'brand_theme.dart';
+import 'design_system.dart';
 import 'training_effects.dart';
 
 import 'gym_equipment.dart';
@@ -10,6 +11,7 @@ import 'figure_picker.dart';
 import 'pose_demo.dart';
 import 'exercise_catalog.dart';
 import 'training_overview.dart';
+import 'training_history.dart';
 import 'training_log.dart';
 import 'workout.dart';
 import 'session_report.dart';
@@ -33,24 +35,20 @@ class ProgressView extends StatefulWidget {
 }
 
 class _ProgressViewState extends State<ProgressView> {
+  ProgressRange range = ProgressRange.eightWeeks;
   String filter = '全部';
   String? open;
   @override
   Widget build(BuildContext context) {
     final options = widget.options;
-    final byVisit = <(String, String), List<TrainingSet>>{};
-    for (final s in widget.rows) {
-      (byVisit[(s.exercise, workoutKey(s))] ??= []).add(s);
-    }
-    final history = widget.data.visits.entries.map((e) {
-      final days = e.value.keys.toList()..sort();
-      final values = [for (final d in days) e.value[d]!.kg];
+    final rows = range.select(widget.rows, widget.data.now);
+    final history = exerciseHistory(rows).entries.map((e) {
+      final visits = e.value;
+      final days = [for (final v in visits) v.sets.last.time.toLocal()];
+      final values = [for (final v in visits) v.sets.last.kg];
       final weightDiff = values.last - values.first;
-      List<TrainingSet> session(DateTime day) =>
-          byVisit[(e.key, workoutKey(e.value[day]!))]!
-            ..sort((a, b) => a.time.compareTo(b.time));
-      final reps = days.length > 1 && weightDiff == 0
-          ? repChange(session(days.first), session(days.last))
+      final reps = visits.length > 1 && weightDiff == 0
+          ? repChange(visits.first.sets, visits.last.sets)
           : null;
       final diff = reps ?? weightDiff;
       return (
@@ -67,16 +65,46 @@ class _ProgressViewState extends State<ProgressView> {
             : '持平',
       );
     }).toList()..sort((a, b) => b.days.last.compareTo(a.days.last));
+    String date(DateTime d) => '${d.year}/${d.month}/${d.day}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('近 8 周 · 先看重量，同重量同组数再看次数'),
-        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: PopupMenuButton<ProgressRange>(
+            tooltip: '选择统计范围',
+            initialValue: range,
+            onSelected: (value) => setState(() => range = value),
+            itemBuilder: (_) => [
+              for (final value in ProgressRange.values)
+                CheckedPopupMenuItem(
+                  value: value,
+                  checked: range == value,
+                  child: Text(value.label),
+                ),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.date_range_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Text(range.label, style: GymDesign.title),
+                  const Icon(Icons.expand_more),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const Text('先看重量，同重量同组数再看次数', style: GymDesign.caption),
+        const SizedBox(height: 8),
         Wrap(
-          spacing: 5,
+          spacing: 8,
           children: [
             for (final f in ['上升', '持平', '回调'])
               ChoiceChip(
+                shape: GymDesign.shape,
                 label: Text('${history.where((e) => e.state == f).length} $f'),
                 selected: filter == f,
                 onSelected: (_) =>
@@ -89,9 +117,9 @@ class _ProgressViewState extends State<ProgressView> {
           child: Text('查看全部 ${history.length} 个动作'),
         ),
         if (history.isEmpty)
-          const Text('记下第一组后，这里会显示这个动作的重量变化。')
+          Text(widget.rows.isEmpty ? '记下第一组后，这里会显示这个动作的重量变化。' : '所选时段没有训练记录')
         else if (!history.any((e) => filter == '全部' || e.state == filter))
-          Text('近 8 周没有$filter的动作'),
+          Text('所选时段没有$filter的动作'),
         for (final e in history.where(
           (e) => filter == '全部' || e.state == filter,
         ))
@@ -158,17 +186,13 @@ class _ProgressViewState extends State<ProgressView> {
                         Builder(
                           builder: (_) {
                             final active = Workout.active(
-                              widget.rows,
-                              DateTime.now(),
+                              rows,
+                              widget.data.now,
                             );
                             if (active?.counts.containsKey(e.name) == true) {
                               return const Text('本场记录中 · 结束训练后更新下次建议');
                             }
-                            final advice = loadAdvice(
-                              e.name,
-                              widget.rows,
-                              options,
-                            );
+                            final advice = loadAdvice(e.name, rows, options);
                             return Text(
                               '下次起始建议 · ${options.weight(advice.kg)} ${options.unit} · ${advice.status}',
                             );
@@ -185,11 +209,14 @@ class _ProgressViewState extends State<ProgressView> {
                             ),
                           ),
                         ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          spacing: 10,
                           children: [
-                            Text('${e.days.first.month}/${e.days.first.day}'),
-                            Text('${e.days.last.month}/${e.days.last.day}'),
+                            Text(date(e.days.first)),
+                            if (trainingDay(e.days.first) !=
+                                trainingDay(e.days.last))
+                              Text(date(e.days.last)),
                           ],
                         ),
                         Align(
@@ -201,10 +228,13 @@ class _ProgressViewState extends State<ProgressView> {
                           ),
                         ),
                         for (var i = e.days.length - 1; i >= 0; i--)
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: 10,
                             children: [
-                              Text('${e.days[i].month} 月 ${e.days[i].day} 日'),
+                              Text(
+                                '${date(e.days[i])} · ${e.days[i].hour.toString().padLeft(2, '0')}:${e.days[i].minute.toString().padLeft(2, '0')}',
+                              ),
                               Text(
                                 '${options.weight(e.values[i])} ${options.unit}',
                               ),

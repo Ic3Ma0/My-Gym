@@ -5,11 +5,24 @@ import 'exercise_guide.dart';
 import 'equipment_guide.dart';
 
 import 'figure_picker.dart';
+import 'planned_exercise_picker.dart';
 
 class ExerciseLibrary extends StatefulWidget {
-  const ExerciseLibrary({super.key, required this.choices}) : figure = null;
+  const ExerciseLibrary({
+    super.key,
+    required this.choices,
+    this.planned,
+    this.planFigure = DemoFigure.male,
+    this.logged = const {},
+  }) : figure = null;
+  final DemoFigure planFigure;
+  final Set<String>? planned;
+  final Set<String> logged;
   const ExerciseLibrary.guides({super.key, required DemoFigure this.figure})
-    : choices = catalog;
+    : choices = catalog,
+      planned = null,
+      planFigure = figure,
+      logged = const {};
   final DemoFigure? figure;
   bool get guidance => figure != null;
   final List<Exercise> choices;
@@ -108,6 +121,14 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
   );
   @override
   Widget build(BuildContext context) {
+    if (widget.planned case final plan?) {
+      return PlannedExercisePicker(
+        choices: widget.choices,
+        planned: plan,
+        logged: widget.logged,
+        figure: widget.planFigure,
+      );
+    }
     final rows = widget.choices
         .where(
           (e) =>

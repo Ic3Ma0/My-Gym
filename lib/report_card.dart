@@ -1,3 +1,6 @@
+import 'workout_duration.dart';
+import 'exercise_catalog.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'brand_theme.dart';
@@ -12,7 +15,7 @@ class ReportCard extends StatelessWidget {
   const ReportCard({
     super.key,
     required this.date,
-    required this.minutes,
+    required this.timing,
     required this.reports,
     required this.sets,
     required this.options,
@@ -20,7 +23,7 @@ class ReportCard extends StatelessWidget {
     this.export = false,
   });
   final DateTime date;
-  final int minutes;
+  final WorkoutDuration timing;
   final List<LiftReport> reports;
   final List<TrainingSet> sets;
   final GymOptions options;
@@ -120,7 +123,11 @@ class ReportCard extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    record == null ? '次' : options.unit,
+                                    record == null
+                                        ? '次'
+                                        : perDumbbell(record.name)
+                                        ? '${options.unit}/只'
+                                        : options.unit,
                                     style: const TextStyle(
                                       color: mutedText,
                                       fontSize: 16,
@@ -167,7 +174,7 @@ class ReportCard extends StatelessWidget {
                 Row(
                   children: [
                     for (final item in [
-                      (minutes, '分钟'),
+                      (timing.text, timing.label),
                       (sets.length, '组'),
                       (reports.length, '个动作'),
                     ])
