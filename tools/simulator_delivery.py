@@ -56,6 +56,30 @@ def binding(task):
                 review_id=task.get('review_id', task.get('review_revision', 'legacy')))
 
 
+def ios_snapshot(sim, device):
+    # simctl may assign a new container UUID during an in-place update.
+    # Compare app-owned persistent files per bundle, excluding OS caches.
+    roots = []
+    snapshot = {}
+    for package in (IOS, IOS + '.tryprogress'):
+        raw = command(*sim, 'get_app_container', device, package, 'data').strip()
+        check(raw, '未找到 iOS 数据容器 ' + package)
+        root = Path(os.fsdecode(raw)).resolve(strict=True)
+        check(root.is_dir() and not any(root.samefile(other) for other in roots),
+              '请核实普通和体验版独立数据容器')
+        roots.append(root)
+        support = root / 'Library/Application Support'
+        files = [support / name for name in (
+            'training-sets-v1.json', 'gym-options-v1.json', 'gym-equipment.json', 'demo-figure.txt',
+            'bench-collapsed.txt', 'today-plan.json')]
+        files.extend((support / 'lock-sets').glob('*.json'))
+        snapshot[package] = {
+            str(path.relative_to(support)): hashlib.sha256(path.read_bytes()).digest()
+            for path in files if path.exists()
+        }
+    return snapshot
+
+
 def run(task, common):
     root = common / '45lb-simulators'
     root.mkdir(exist_ok=True)
@@ -75,15 +99,8 @@ def run(task, common):
         adb = (sdk / 'platform-tools/adb', '-s', pixel)
         sim = ('xcrun', 'simctl')
 
-        def containers():
-            paths = [command(*sim, 'get_app_container', ios, package, 'data').strip()
-                     for package in (IOS, IOS + '.tryprogress')]
-            if not all(paths) or paths[0] == paths[1]:
-                raise ValueError('请核实普通和体验版独立数据容器')
-            return paths
-
         stage = 'iOS 普通 / 体验数据检查'
-        original = containers()
+        original = ios_snapshot(sim, ios)
         stage = 'iOS 普通 / 体验构建'
         command('flutter', 'build', 'ios', '--simulator', '--debug', '--no-pub')
         app = Path('build/ios/iphonesimulator/Runner.app')
@@ -116,8 +133,9 @@ def run(task, common):
                 command(*sim, 'io', ios, 'screenshot', path)
                 receipt['captures'][key] = dict(screenshot(path), device=ios, package=package)
         stage = 'iOS 普通 / 体验数据检查'
-        if containers() != original:
-            raise ValueError('数据容器已变化，请核实数据')
+        current = ios_snapshot(sim, ios)
+        for package, files in original.items():
+            check(current[package] == files, package + ' 训练记录或偏好已变化，请核实数据')
         stage = 'Android'
         if command(*adb, 'emu', 'avd', 'name').splitlines()[0] != b'Pixel_API_36_ARM64':
             raise ValueError('Pixel 设备已变化')
