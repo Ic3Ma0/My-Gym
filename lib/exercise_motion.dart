@@ -20,4 +20,6 @@ const exerciseMotions = {
   '上斜杠铃卧推': MotionSpec('press', 'bar', 30),
   '曲杆弯举': MotionSpec('curl', 'ez', null),
   '哑铃侧平举': MotionSpec('raise', 'db', null),
+  '杠铃罗马尼亚硬拉': MotionSpec('rdl', 'bar', null),
+  '杠铃俯身划船': MotionSpec('row', 'bar', null),
 };

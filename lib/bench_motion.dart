@@ -36,7 +36,11 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
   bool get running => !covered && playing == true;
   bool slow = false;
   MotionSpec get motion => exerciseMotions[widget.name]!;
-  double get initialYaw => motion.family == 'pull' ? 2.28 : .56;
+  double get initialYaw => switch (motion.family) {
+    'pull' || 'row' => 2.28,
+    'rdl' => 1.02,
+    _ => .56,
+  };
   late double degrees = (benchAngle(widget.name) ?? 0).toDouble();
   Color? surface;
   bool light = false;

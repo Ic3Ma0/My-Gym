@@ -34,7 +34,8 @@ function updateBench(degrees,play,azimuth,pitch,scale,light,slow){
 }
 function startBench(vertices,indices,degrees,play,light,family,equipment){
   if(closed)return;
-  if(family==="pull")yaw=2.28;
+  if(family==="pull"||family==="row")yaw=2.28;
+  if(family==="rdl")yaw=1.02;
   model=createPress(canvas,vertices,indices,family,equipment);
   model.theme(light);
   angle=target=degrees;

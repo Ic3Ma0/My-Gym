@@ -8,6 +8,7 @@ function createMotionRig(family,equipment,fit=maleFit) {
   const V=T.Vector3,Q=T.Quaternion,pi=Math.PI;
   const {upper,fore,hip,knee,ankle}=fit;
   const bench=family==='press',pull=family==='pull',squat=family==='squat';
+  const row=family==='row',hinge=row||family==='rdl';
   const origin=new V(),shin=new Q(),thigh=new Q(),spine=new Q();
   const anklePt=new V(),kneePt=new V(),axis=new V(1,0,0);
   const vertical=new V(0,1,0);
@@ -22,9 +23,10 @@ function createMotionRig(family,equipment,fit=maleFit) {
   }
   function solve(t){
     // Work upwards from the planted ankle. Both leg segment lengths stay fixed.
-    const flex=pull?1.54:squat?.08+1.52*t:.035;
-    let lean=pull?-.18:squat?.045+.58*t:0;
-    const shinAngle=pull?0:squat?.06+.48*t:.035;
+    const fold=row?1:t;
+    const flex=hinge?.035+(row?.435:.35)*fold:pull?1.54:squat?.08+1.52*t:.035;
+    let lean=hinge?(row?1.12:1.30*t):pull?-.18:squat?.045+.58*t:0;
+    const shinAngle=hinge?(row?.06:.035-.08*t):pull?0:squat?.06+.48*t:.035;
     anklePt.set(0,ankle-fit.sole,pull?.09:.012);
     shin.setFromAxisAngle(axis,shinAngle);
     thigh.setFromAxisAngle(axis,-flex);
@@ -71,6 +73,19 @@ function createMotionRig(family,equipment,fit=maleFit) {
       const z=normal*Math.sin(a)+along*Math.cos(a);
       target.set(s*.25,S.y+y*(1-t)+Math.sqrt((upper+fore-.002)**2-.14**2)*t,S.z+z*(1-t));
     }
+    if(hinge){
+      // Follow the shin and thigh with long arms. For rows keep the hip
+      // fixed and retract the shoulder as the shaft approaches the ribs.
+      if(row){
+        torso(S,s*(.11+.006*t),.777,.026-.033*t);
+        torso(target,s*.168,.683,.093);
+        const drop=Math.sqrt((upper+fore-.001)**2-(target.x-S.x)**2);
+        target.lerp(tmp.set(target.x,S.y-drop,S.z),1-t);
+      }else{
+        target.set(s*.148,0,.102-.05*t-.004*Math.sin(Math.PI*t)**4);
+        target.y=S.y-Math.sqrt((upper+fore-.0005)**2-(target.x-S.x)**2-(target.z-S.z)**2);
+      }
+    }
     if(pull)target.set(s*.242,pullFit.start-pullFit.travel*t,pullFit.line);
     if(squat) {
       if(equipment==='bar')torso(target,s*.229,.790,-.061);
@@ -94,6 +109,7 @@ function createMotionRig(family,equipment,fit=maleFit) {
       d.normalize();
       const along=(upper*upper-fore*fore+len*len)/(2*len);
       if(bench)bend.set(s,-.7,.45);
+      else if(hinge)bend.set(s*.32,.2,-1);
       else if(pull)bend.set(s,-1,-.22);
       else bend.set(s*.35,-1,-.65);
       bend.addScaledVector(d,-bend.dot(d)).normalize();
@@ -117,11 +133,17 @@ function createMotionRig(family,equipment,fit=maleFit) {
 
 // Sweep elbow cross-sections around an arc tangent to both bones. Linear
 // blending of the two poses cancels opposing radii in a deep curl.
-function createElbowSweep(){
+function createElbowSweep(transport){
   const V=T.Vector3;
   const u=new V(),v=new V(),normal=new V(),across=new V(),middle=new V();
   const point=new V(),radiusVector=new V();
-  let angle,trim,radius,elastic;
+  let angle,trim,radius,elastic,roll=0,twist=0;
+  // In presses and overhead grips the bind width is no longer aligned
+  // with the hinge. Transport it along the bend before blending roll.
+  function rotation(q,end){
+    point.set(1,0,0).applyQuaternion(q);
+    return Math.atan2(point.dot(end),point.dot(across));
+  }
   function fit(b){
     u.subVectors(b.elbow,b.shoulder).normalize();
     v.subVectors(b.grip.position,b.elbow).normalize();
@@ -129,6 +151,12 @@ function createElbowSweep(){
     normal.copy(v).addScaledVector(u,-u.dot(v)).normalize();
     across.crossVectors(normal,u).normalize();
     middle.subVectors(v,u).normalize();
+    if(transport){
+      roll=rotation(b.upper,normal);
+      radiusVector.copy(normal).multiplyScalar(Math.cos(angle)).addScaledVector(u,-Math.sin(angle));
+      const delta=rotation(b.lower,radiusVector)-roll;
+      twist=Math.atan2(Math.sin(delta),Math.cos(delta));
+    }
     elastic=Math.sin(angle/2)**2;
     trim=.032+.028*elastic;
     radius=trim/Math.tan(angle/2);
@@ -141,8 +169,10 @@ function createElbowSweep(){
     const s=Math.max(-1,Math.min(1,d/trim));
     const eased=s-.22*elastic*s*(1-s*s);
     const a=(eased+1)*.5*angle,sa=Math.sin(a),ca=Math.cos(a);
-    const depth=z-(.022+.067*offset);
-    const width=x-b.side*(.149+.29*offset);
+    const dz=z-(.022+.067*offset),dx=x-b.side*(.149+.29*offset);
+    const phi=roll+twist*(s+1)*.5;
+    const width=dx*Math.cos(phi)-dz*Math.sin(phi);
+    const depth=dz*Math.cos(phi)+dx*Math.sin(phi);
     radiusVector.copy(normal).multiplyScalar(ca).addScaledVector(u,-sa);
     point.copy(b.elbow).addScaledVector(u,-trim+radius*sa)
       .addScaledVector(normal,radius*(1-ca))

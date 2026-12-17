@@ -1,6 +1,7 @@
 // Coordinates in body heights. +Y up, +Z toward feet, X across bench.
 function createPress(canvas,vertices,indices,family='press',equipment='db') {
   const bench=family==='press',pull=family==='pull',curl=family==='curl';
+  const sweep=curl||family==='row'||bench||pull||(family==='squat'&&equipment==='bar');
   const motion=createMotionRig(family,equipment);
   const V = T.Vector3, pi = Math.PI;
   const scene = new T.Scene(), camera = new T.OrthographicCamera(-1,1,1,-1,.01,10);
@@ -86,7 +87,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
     if(curl)palm.rotation.y=pi;
     grip.add(palm);
     wrapGrip(palm,side,glove,equipment==='free');
-    return {side,grip,sweep:curl?createElbowSweep():null,shoulder:new V(),elbow:new V(),upper:new T.Quaternion(),lower:new T.Quaternion()};
+    return {side,grip,sweep:sweep?createElbowSweep(bench||pull||family==='squat'):null,shoulder:new V(),elbow:new V(),upper:new T.Quaternion(),lower:new T.Quaternion()};
   });
 
   const bytes = data => Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer;
@@ -166,7 +167,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
     const lat=(1-arm)*smooth(-.005,-.032,z)*smooth(.015,.055,u)*smooth(.592,.666,y)*smooth(.775,.73,y);
     const quad=(1-arm)*smooth(.004,.042,z)*smooth(.28,.331,y)*smooth(.474,.414,y);
     const glute=(1-arm)*smooth(.01,-.025,z)*smooth(.389,.441,y)*smooth(.565,.515,y);
-    const main=family==='neutral'?0:bench?pec:curl?biceps:pull?lat:family==='raise'?delt:Math.max(glute,quad);
+    const main=family==='neutral'?0:bench?pec:curl?biceps:pull||family==='row'?lat:family==='rdl'?glute:family==='raise'?delt:Math.max(glute,quad);
     return {x,y,z,side,arm,base,pec:main,delt:bench?delt:0,tri:bench?tri:pull?biceps:0,ao:shade*Math.pow(Math.max(.16,raw[7*i+6]/30000),1.18),
       elbow:smooth(.652,.585,y),cut:limb && y<.504};
   });
@@ -241,7 +242,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
     const a=angle*pi/180, c=Math.cos(a), s=Math.sin(a);
     if(!bench){
       motion.solve(lift);
-      centerY=.50;
+      centerY=family==='row'?.38:.50;
     }else{
       centerY=.30+(equipment==='bar'?.102:.04)*angle/45;
       legs.solve(a);
@@ -259,7 +260,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
       if(bench)torso(bone.shoulder,.11*bone.side,.777,.012);
       if(bench && equipment==='db')pressRig.solve(angle,lift,bone);
       else motion.arm(bone,lift,angle);
-      if(curl)bone.sweep.fit(bone);
+      if(sweep)bone.sweep.fit(bone);
     }
     const cable=place(arms);
     for(let i=0;i<count;i++){
@@ -279,7 +280,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
         const distal=(.62-y)*(maleFit.fore-.022)/.116;
         r.set(x-side*.149,z-.022,distal).applyQuaternion(bone.lower).add(bone.elbow);
         q.lerp(r,v.elbow);
-        if(curl)bone.sweep.deform(q,bone,x,y,z);
+        if(sweep)bone.sweep.deform(q,bone,x,y,z);
         // Tuck the irregular cut ring into the palm, matching the lifted wrist axis.
         if(y<.543){
           const depth=smooth(.528,.505,y);

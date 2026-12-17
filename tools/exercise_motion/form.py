@@ -17,11 +17,14 @@ SETUP = """() => {
       super(options);
       const render=this.render;
       this.render=function(scene,camera){
-        if(window.focusElbow){
+        if(window.joint){
           const {elbow}=model.arms[1];
-          const view=camera.position.clone().sub(new T.Vector3(0,.5,0)).normalize();
-          camera.position.copy(elbow).addScaledVector(view,2);
-          camera.lookAt(elbow);
+          const {origin,kneePt}=model.motion;
+          const focus={elbow,hip:origin,knee:kneePt,shoulder:model.arms[1].shoulder,
+            grip:model.arms[1].grip.position}[window.joint];
+          const view=camera.getWorldDirection(new T.Vector3());
+          camera.position.copy(focus).addScaledVector(view,-2);
+          camera.lookAt(focus);
         }
         render.call(this,scene,camera);
       };
@@ -29,7 +32,7 @@ SETUP = """() => {
   };
 }"""
 POSE = """([index,close])=>{
-  window.focusElbow=close;
+  window.joint=close;
   if(index>=0){choose(index); return}
   // Neutral reference only. Same skin and standing legs, empty relaxed hands.
   model.dispose();
@@ -52,7 +55,7 @@ POSE = """([index,close])=>{
   }
 }"""
 FRAME = """([t,views,zoom])=>{
-  model.pose(0,t);
+  model.pose(+angle.value,t);
   return views.map(([yaw,pitch])=>{
     model.render(yaw,pitch,zoom);
     return document.querySelector('canvas').toDataURL();
@@ -81,7 +84,8 @@ def main():
     parser.add_argument('--base',type=Path)
     parser.add_argument('--size',type=int,default=360)
     parser.add_argument('--motion',default='neutral')
-    parser.add_argument('--close',action='store_true')
+    parser.add_argument('--close',nargs='?',const='elbow',
+                        choices=['elbow','hip','knee','shoulder','grip'])
     parser.add_argument('--frames',type=int,default=1)
     args=parser.parse_args()
     index=-1 if args.motion=='neutral' else selected([args.motion])[0][0]
@@ -98,7 +102,7 @@ def main():
             t=.5-.5*math.cos(n*math.tau/args.frames) if args.frames>1 else 1
             composed=Image.new('RGB',(3*args.size,len(pages)*args.size))
             for i,page in enumerate(pages):
-                composed.paste(frame(page,t,views,4.8 if args.close else 1,args.size),(0,i*args.size))
+                composed.paste(frame(page,t,views,(4.8 if args.close=='elbow' else 2.55) if args.close else 1,args.size),(0,i*args.size))
             composed.save(args.output/f'{n:03d}.png')
         browser.close()
 

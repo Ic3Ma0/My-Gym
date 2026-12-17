@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import sys
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
 # name, family, implement, adjustable pad default (fixed benches use None)
@@ -17,6 +18,8 @@ ROWS = [
     ('上斜杠铃卧推', 'press', 'bar', 30),
     ('曲杆弯举', 'curl', 'ez', None),
     ('哑铃侧平举', 'raise', 'db', None),
+    ('杠铃罗马尼亚硬拉', 'rdl', 'bar', None),
+    ('杠铃俯身划船', 'row', 'bar', None),
 ]
 
 
@@ -52,6 +55,13 @@ const exerciseMotions = {
 
 
 def verify(write=False):
+    # Reject uncalibrated entries before generating either runtime table.
+    result = subprocess.run(['node', '-e',
+                    "const {profile}=require('./form-check.js');"
+                    "for(const row of JSON.parse(process.argv[1]))profile(...row)",
+                    json.dumps(ROWS)], cwd=Path(__file__).parent, text=True, capture_output=True)
+    if result.returncode:
+        raise ValueError(result.stderr)
     target = ROOT/'lib/exercise_motion.dart'
     preview = ROOT/'design/exercise-motion/rows.js'
     rows = 'const rows=' + json.dumps(ROWS, ensure_ascii=False) + ';\n'

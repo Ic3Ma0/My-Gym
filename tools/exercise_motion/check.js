@@ -16,13 +16,15 @@ for(const key of filters)if(!rows.some(([n,f])=>n===key||f===key)){
   console.error('Unknown motion or family:',key);
   process.exit(1);
 }
+const formCheck=require('./form-check.js');
+
 let sample;
 for(const [name,family,gear,degrees] of rows){
   if(filters.length&&!filters.includes(name)&&!filters.includes(family))continue;
   try {
   const model=createPress({},vertices,indices,family,gear);
   model.theme(false);
-  const form=require('./form-check.js')(model,family);
+  const form=formCheck(model,name,family,gear);
   let gap=1,plate=1,range=0,last,foot,first,rope;
   const {arms,rig,pos}=model;
   for(let j=0;j<=64;j++){
@@ -68,7 +70,20 @@ for(const [name,family,gear,degrees] of rows){
         near(Math.abs(axis.dot(handle[1].clone().normalize())),1);
       }
     }
-    if(j%4)continue;
+    if(gear==='bar'||gear==='cable'){
+      const shaft=model.bar.children[0];
+      model.bar.updateMatrixWorld(true);
+      const axis=new T.Vector3(0,1,0).transformDirection(shaft.matrixWorld);
+      const center=new T.Vector3().setFromMatrixPosition(shaft.matrixWorld);
+      for(const {grip} of arms){
+        const d=grip.position.clone().sub(center);
+        near(d.clone().cross(axis).length(),0);
+        assert(d.length()<shaft.geometry.parameters.height/2);
+        near(Math.abs(axis.dot(new T.Vector3(1,0,0).applyQuaternion(grip.quaternion))),1);
+      }
+    }
+    if(j%4 && family!=='rdl' && family!=='row')continue;
+    let frameGap=1;
     if(gear!=='free'){
       for(const arm of arms){
         const palm=arm.grip.children.at(-1);
@@ -105,7 +120,7 @@ for(const [name,family,gear,degrees] of rows){
         if(v.y<.48 && v.y>.21)pad=Math.min(pad,Math.hypot(p.z-.004,p.y-pullFit.pad));
       }
       const radius=Math.hypot(p.y-h.y,p.z-h.z);
-      if(gear==='bar'||gear==='cable')gap=Math.min(gap,radius-.009);
+      if(gear==='bar'||gear==='cable')frameGap=Math.min(frameGap,radius-.009);
       for(const [a,d] of segments){
         delta.subVectors(p,a);
         delta.addScaledVector(d,-Math.max(0,Math.min(1,delta.dot(d)/d.lengthSq())));
@@ -125,6 +140,12 @@ for(const [name,family,gear,degrees] of rows){
       near(pad,.034,.002);
     }
     if(family==='raise')assert(cuff>.011 && cuff<.026,'wrist radius '+cuff);
+    gap=Math.min(gap,frameGap);
+    if(family==='rdl'||family==='row'){
+
+      assert(frameGap>.001 && (family==='row'&&j!==32 || frameGap<.016),'shaft clearance '+frameGap);
+      assert(h.y>.112,'plate hits floor');
+    }
     range=Math.max(range,Math.abs(floor));
   }
   near(range,0);
