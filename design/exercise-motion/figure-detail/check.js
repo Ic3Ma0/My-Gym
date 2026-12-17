@@ -62,8 +62,32 @@ function elbowVolume({geo,rest,pos}){
     return Math.abs(total)/6;
   };
 }
+const profile=require('./contour.js');
+function checkDent({dent},t){
+  // The forearm compresses the inner crease late in the curl.
+  assert(Number.isFinite(dent)&&dent<(t<.55?.001:.0027),'biceps double peak: '+dent);
+}
+function replayCurl(studio){
+  const base='76e8cfc40be6bc7309c9da255c9d04c1cf853894:design/exercise-motion/figure-detail/';
+  const source=['anatomy.js','studio.js'].map(file=>
+    require('node:child_process').execFileSync('git',['show',base+file],
+      {cwd:__dirname,encoding:'utf8'})).join('\n');
+  const historical=vm.runInThisContext('(()=>{'+source+'\nreturn studioModel})()')('curl','ez');
+  const measure=profile(historical.skin,historical.model.arms[1]);
+  for(const t of [0,.5-.5*Math.cos(.115*2*Math.PI),.5,1]){
+    historical.pose(t,true,true,true);
+    studio.pose(t,true,true,true,true);
+    assert.deepEqual(studio.skin.pos,historical.skin.pos,'修前 geometry drift');
+    const old=measure();
+    assert.throws(()=>checkDent(old,t),/biceps double peak/);
+    console.log('76e8cfc rejected',t,old.dent);
+  }
+}
 function check(name,family,gear){
   const studio=studioModel(family,gear),m=studio.model,{pos,rest,geo}=studio.skin;
+  const measure=family==='curl'?profile(studio.skin,m.arms[1]):null;
+  if(measure)replayCurl(studio);
+  let extended;
   const volume=elbowVolume(studio.skin);
   // Use the same topology and exactly the same rim for the old version.
   const plain=new Float32Array(pos.length),pairs=studio.skin.pairs;
@@ -81,6 +105,14 @@ function check(name,family,gear){
     const t=.5-.5*Math.cos(j*Math.PI/32);
     studio.pose(t,true,true,true);
     checkForm(j);
+    if(measure){
+      const shape=measure();
+      checkDent(shape,t);
+      sample('dent',shape.dent);
+      sample('peak',shape.peak);
+      if(!j)extended=shape.peak;
+      if(j===32)assert(shape.peak-extended>.008,'missing biceps contraction');
+    }
     plain.set(m.pos);
     for(let n=0,k=m.pos.length;n<pairs.length;n+=2)
       for(let d=0;d<3;d++)plain[k++]=.5*(m.pos[3*pairs[n]+d]+m.pos[3*pairs[n+1]+d]);

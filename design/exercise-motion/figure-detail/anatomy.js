@@ -87,9 +87,15 @@ function refine(model, source, family) {
     pigment[i]=(.88+.12*sat(ao))*(1-.087*sternum-.09*edge-.06*lumbar*g(u/5)-
       .07*front*g((h-pecLine)/5)*smooth(94,65,u));
   });
-  function tint(light,active){
+  const spindleMask=target.slice();
+  if(curl)rest.forEach(({x,y,z,arm},i)=>{
+    const width=Math.abs(x)-(.149-(y-.620)*.25);
+    spindleMask[i]=arm*smooth(.008,.035,z)*smooth(.643,.684,y)*
+      smooth(.760,.711,y)*g(width/.032);
+  });
+  function tint(light,active,previous){
     for(let i=0;i<count;i++){
-      const a=active?target[i]:0, k=i*3;
+      const a=active?(previous?target:spindleMask)[i]:0, k=i*3;
       const tone=light?.895:.54, fabric=light?.30:.265;
       const v=(tone+(fabric-tone)*cloth[i])*pigment[i];
       colors[k]=v*(1-a)+a*(light?.88:.80);
@@ -111,7 +117,44 @@ function refine(model, source, family) {
   const cuff=[];
   rest.forEach((v,i)=>{if(!v.cut&&v.arm===1&&v.y<.534)cuff.push(i)});
   const wrist=new T.Vector3();
-  function pose(t){
+  // Shape the anterior skin once in the upper-arm frame. Projecting the
+  // old normal-offset bulge would retain its longitudinal fold, so start
+  // with the undecorated solver surface, including the elbow sweep.
+  const bellyIds=[];
+  if(curl)rest.forEach((p,i)=>{
+    if(!p.cut&&p.arm>.45&&p.y>.633&&p.y<.767)bellyIds.push(i);
+  });
+  const pa=new T.Vector3(),pb=new T.Vector3(),point=new T.Vector3();
+  function reshape(flex){
+    const axes=model.arms.map(({elbow,shoulder})=>{
+      const along=shoulder.clone().sub(elbow).normalize();
+      const front=new T.Vector3(0,0,1).projectOnPlane(along).normalize();
+      return {along,front,side:along.clone().cross(front),elbow};
+    });
+    for(const i of bellyIds){
+      const p=rest[i],k=3*i,m=2*(i-N);
+      const {along,front,side,elbow}=axes[+(p.x>0)];
+      pa.fromArray(model.pos,i<N?k:pairs[m]*3);
+      pb.fromArray(model.pos,i<N?k:pairs[m+1]*3);
+      point.lerpVectors(pa,pb,.5).sub(elbow);
+      const h=point.dot(along),x=point.dot(side),z=point.dot(front);
+      const r=Math.hypot(x,z);
+      const mix=smooth(.633,.640,p.y)*smooth(.019,.041,h)*smooth(.767,.730,p.y)*
+        smooth(.45,.94,p.arm)*smooth(-.68,.39,z/r);
+      if(!mix)continue;
+      const u=sat((h-.014)/.144);
+      const spindle=Math.sin(Math.PI*u)**(1.5+1.3*flex);
+      // At deep flexion the inner elbow arc occupies more of this span.
+      // Start narrower there and let the tendon flow into the muscle.
+      const tendon=.002*flex*flex*(1-smooth(.022,.060,h));
+      const radius=.0215+.007*u+(.014+.010*flex)*spindle-tendon;
+      const width=.024+.009*Math.sin(Math.PI*u);
+      point.copy(elbow).addScaledVector(along,h)
+        .addScaledVector(side,width*x/r).addScaledVector(front,radius*z/r);
+      pa.fromArray(pos,k).lerp(point,mix).toArray(pos,k);
+    }
+  }
+  function pose(t,previous){
     const raw=model.pos,n=source.attributes.normal.array;
     for(let i=0;i<count;i++){
       const k=i*3,dist=relaxed[i]+t*(contracted[i]-relaxed[i]);
@@ -126,6 +169,7 @@ function refine(model, source, family) {
       if(press&&rest[i].arm<.1&&Math.abs(pos[k])<.081&&pos[k+2]<-.024&&pos[k+2]>-.52)
         pos[k+1]=Math.max(.215,pos[k+1]);
     }
+    if(curl&&!previous)reshape(t);
     // Round the narrowing cut in handle space. The final ring stays
     // inside the heel while the exposed radius matches the palm arch.
     const inverses=model.arms.map(b=>b.grip.quaternion.clone().invert());

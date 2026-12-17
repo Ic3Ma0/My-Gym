@@ -5,7 +5,7 @@ const motions=[
   ['press','db','胸大肌',[[.80,.57],[.18,1.06],[.52,.34]]],
   ['row','bar','背阔肌',[[2.37,.30],[2.86,.95],[.45,.16]]]
 ];
-const state={action:0,view:0,detail:true,light:true,active:true,phase:.29,slow:false,
+const state={action:0,view:0,detail:true,previous:false,light:true,active:true,phase:.29,slow:false,
   playing:!matchMedia('(prefers-reduced-motion: reduce)').matches};
 let renderer,model,last=0,pending=false;
 function reset(){
@@ -19,7 +19,7 @@ function draw(){
   if(!w||!h)return;
   const ratio=renderer.getPixelRatio();
   if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(w,h,false);
-  model.pose(.5-.5*Math.cos(phase*2*Math.PI),detail,light,active);
+  model.pose(.5-.5*Math.cos(phase*2*Math.PI),detail,light,active,state.previous);
   model.frame(view,yaw,pitch,zoom,w/h);
   renderer.render(model.scene,model.camera);
   $('#time').value=Math.round(phase*1000);
@@ -35,8 +35,10 @@ function schedule(){
   if(!pending){pending=true;requestAnimationFrame(tick)}
 }
 function sync(){
-  for(const [id,index] of [['moves',state.action],['versions',+state.detail],['shots',state.view]])
+  for(const [id,index] of [['moves',state.action],['versions',state.detail?(state.previous?1:2):0],['shots',state.view]])
     [...$('#'+id).children].forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+  $('#before').hidden=$('#contour').hidden=state.action!==0;
+  $('#after').textContent=state.action===0?'修后':'精细版';
   $('#gold span').textContent=motions[state.action][2];
   $('#gold').setAttribute('aria-pressed',state.active);
   $('#speed').setAttribute('aria-pressed',state.slow);
@@ -50,11 +52,19 @@ function sync(){
 for(const [id,key] of [['moves','action'],['versions','detail'],['shots','view']])
   [...$('#'+id).children].forEach((b,i)=>b.onclick=()=>{
     state[key]=key==='detail'?!!i:i;
-    if(key!=='detail')reset();
+    if(key==='detail')state.previous=i===1;
+    else {
+      if(state.action!==0)state.previous=false;
+      reset();
+    }
     sync();
   });
 for(const [id,key] of [['play','playing'],['gold','active'],['theme','light'],['speed','slow']])
   $('#'+id).onclick=()=>{state[key]=!state[key];sync()};
+$('#contour').onclick=()=>{
+  Object.assign(state,{playing:false,view:1,phase:.115,yaw:1.32,pitch:.19,zoom:2.05});
+  sync();
+};
 $('#reset').onclick=()=>{reset();schedule()};
 $('#time').oninput=e=>{state.playing=false;state.phase=e.target.value/1000;sync()};
 window.onkeydown=e=>{

@@ -41,3 +41,7 @@ small{text-align:center;color:var(--hint);font-size:12px}
  footer{gap:12px}#speed{min-width:56px}
 }
 @media(max-width:360px){header span{display:none}button{padding:0 7px}nav button{font-size:12px}}
+
+button[hidden]{display:none}
+#contour{margin-left:auto;margin-right:6px;color:var(--accent)}
+@media(max-width:360px){#contour{margin-right:0}#versions button{padding-inline:9px}}

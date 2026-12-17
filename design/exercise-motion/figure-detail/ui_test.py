@@ -17,6 +17,13 @@ with sync_playwright() as runtime:
         def click(selector):
             (p.tap if w<500 else p.click)(selector)
             p.wait_for_function('!pending')
+        click('#contour')
+        still=p.evaluate('[state.yaw,state.pitch,state.zoom,state.phase]')
+        click('#before')
+        assert p.evaluate('state.previous && state.detail && !state.playing')
+        click('#after')
+        assert p.evaluate('!state.previous && state.detail')
+        assert p.evaluate('[state.yaw,state.pitch,state.zoom,state.phase]')==still
         for n in range(3):
             click(f'#moves button:nth-child({n+1})')
             assert p.evaluate('state.action')==n

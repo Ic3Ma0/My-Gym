@@ -65,8 +65,8 @@ function studioModel(family,gear){
     });
   }
   let lastMode,lastPhase;
-  function pose(t,detail=true,light=true,gold=true){
-    const mode=[detail,light,gold].join('/');
+  function pose(t,detail=true,light=true,gold=true,previous=false){
+    const mode=[detail,light,gold,previous].join('/');
     if(lastMode===mode&&lastPhase===t)return;
     lastPhase=t;
     // Never let the production theme cache read a preview hand buffer.
@@ -74,7 +74,7 @@ function studioModel(family,gear){
     model.theme(light);
     if(detail)for(const f of fingers)f.mesh.geometry=f.detail;
     model.pose(0,t);
-    if(detail)skin.pose(t);
+    if(detail)skin.pose(t,previous);
     else if(!gold){
       const attr=source.attributes.color;
       model.rig.forEach((v,i)=>{
@@ -86,7 +86,7 @@ function studioModel(family,gear){
       lastMode=mode;
       body.geometry=detail?skin.geo:source;
       body.material=detail?matte:base;
-      skin.tint(light,gold);
+      skin.tint(light,gold,previous);
       for(const f of fingers){
         f.mesh.material=body.material;
         f.mesh.geometry=detail?f.detail:f.original;
