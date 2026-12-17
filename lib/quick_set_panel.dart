@@ -90,7 +90,8 @@ class QuickSetPanel extends StatelessWidget {
     }.toList()..sort();
     final value = await showModalBottomSheet<double>(
       context: context,
-      showDragHandle: true,
+      backgroundColor: Colors.transparent,
+      showDragHandle: false,
       isScrollControlled: true,
       builder: floorSheet(
         (ctx) => SafeArea(

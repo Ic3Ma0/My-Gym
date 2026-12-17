@@ -76,7 +76,8 @@ class _NavigationHomeState extends State<NavigationHome>
     Set<TrainingFocus> previous = const {},
   }) => showModalBottomSheet<void>(
     context: sheetContext ?? context,
-    showDragHandle: true,
+    backgroundColor: Colors.transparent,
+    showDragHandle: false,
     isScrollControlled: true,
     useSafeArea: true,
     builder: floorSheet(
@@ -813,6 +814,7 @@ class _NavigationHomeState extends State<NavigationHome>
                             excluded != null)
                           TextButton.icon(
                             onPressed: () => showModalBottomSheet(
+                              backgroundColor: Colors.transparent,
                               context: context,
                               builder: floorSheet(
                                 (_) => WarmUp(items: options.cardio),

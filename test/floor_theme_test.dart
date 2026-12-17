@@ -77,6 +77,15 @@ void main() {
       await tap(find.byKey(const ValueKey('set-goal-4')));
       await change(other);
       check(find.text('目标组数'), other);
+      final sheet = find.byKey(const ValueKey('floor-sheet'));
+      expect(
+        t.widget<Material>(sheet).color,
+        Theme.of(t.element(sheet)).colorScheme.surfaceContainer,
+      );
+      expect(
+        t.widget<BottomSheet>(find.byType(BottomSheet)).backgroundColor,
+        Colors.transparent,
+      );
       await tap(find.text('确定 · 4 组'));
       check(motion, other);
       expect(t.state(motion), same(state));

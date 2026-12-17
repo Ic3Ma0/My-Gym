@@ -94,7 +94,8 @@ class _TodayTrainingCardState extends State<TodayTrainingCard>
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        showDragHandle: true,
+        backgroundColor: Colors.transparent,
+        showDragHandle: false,
         sheetAnimationStyle: GymDesign.sheetMotion(context),
         builder: floorSheet((_) => _Sheet(card: widget)),
       );
@@ -287,7 +288,8 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      showDragHandle: true,
+      backgroundColor: Colors.transparent,
+      showDragHandle: false,
       sheetAnimationStyle: GymDesign.sheetMotion(context),
       builder: floorSheet(
         (_) => TodaySetEditor(

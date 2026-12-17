@@ -23,7 +23,8 @@ class SetGoalPicker extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      showDragHandle: true,
+      backgroundColor: Colors.transparent,
+      showDragHandle: false,
       sheetAnimationStyle: GymDesign.sheetMotion(context),
       builder: floorSheet(
         (sheet) => StatefulBuilder(

@@ -130,9 +130,28 @@ extension FloorColors on BuildContext {
 WidgetBuilder floorRoute(WidgetBuilder builder) =>
     (_) => FloorTheme(child: Builder(builder: builder));
 
+// A modal route captures the opening Theme. Keep its own Material transparent
+// so the handle and the content repaint together on an appearance change.
 WidgetBuilder floorSheet(WidgetBuilder builder) => floorRoute(
   (context) => Material(
+    key: const ValueKey('floor-sheet'),
     color: context.floorColors.surfaceContainer,
-    child: Builder(builder: builder),
+    borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 32,
+          height: 4,
+          margin: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            color: context.floorColors.onSurfaceVariant.withValues(alpha: .55),
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        Flexible(child: Builder(builder: builder)),
+      ],
+    ),
   ),
 );
