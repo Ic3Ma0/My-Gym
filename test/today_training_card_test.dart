@@ -59,7 +59,13 @@ void main() {
   }
 
   Future<void> tap(WidgetTester t, String text) async {
-    final target = find.text(text).last;
+    final target =
+        (text.startsWith('记下 ')
+                ? find.bySemanticsLabel(
+                    RegExp('记下第 [0-9]+ 组 · ${text.substring(3)}'),
+                  )
+                : find.text(text))
+            .last;
     await t.ensureVisible(target);
     await t.tap(target);
     await t.pumpAndSettle();
@@ -84,7 +90,7 @@ void main() {
 
   testWidgets('预排多项，临时添加，按行切换，变重、撤销、超目标继续记', (t) async {
     await start(t);
-    expect(find.text('已练 0 项 · 0 组 · —'), findsOneWidget);
+    expect(find.text('已练 0 项 · 0 组 · —'), findsNothing);
     await t.drag(find.text('今日训练'), const Offset(0, -75));
     await t.pumpAndSettle();
     await tap(t, '安排动作');
@@ -104,27 +110,28 @@ void main() {
     expect(find.text('已选 3 项'), findsOneWidget);
     await tap(t, '保存安排');
     await tap(t, a);
-    expect(find.text('第 1 组 · '), findsOneWidget);
+    expect(find.text('第 1 组'), findsOneWidget);
     await tap(t, '记下 20 kg × 8 次');
     await tap(t, '今日训练');
     await tap(t, b);
-    expect(find.text('第 2 组 · '), findsOneWidget);
+    expect(find.text('第 2 组'), findsOneWidget);
     await t.tap(find.byTooltip('增加重量'));
     await t.pumpAndSettle();
     for (int i = 0; i < 2; i++) {
       await tap(t, '记下 25 kg × 8 次');
     }
-    await tap(t, '＋ 加练一组');
-    expect(find.text('3/3 组 · 加练 1 组'), findsOneWidget);
+    await tap(t, '加练一组');
+    expect(find.bySemanticsLabel('本场已完成 4 组，目标 3 组'), findsOneWidget);
     await tap(t, '今日训练');
     expect(find.text('3 组完成 · 加练 1 组').hitTestable(), findsOneWidget);
     expect(find.byIcon(Icons.check_rounded), findsWidgets);
     expect(find.bySemanticsLabel(RegExp('第2组，25 kg × 8 次')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('第1组，20 kg × 8 次')), findsNWidgets(2));
     await tap(t, b);
-    await tap(t, '撤销');
+    await t.tap(find.byTooltip('撤销上一组'));
+    await t.pumpAndSettle();
     expect(log.rows.length, 4);
-    expect(find.textContaining('已练 2 项 · 4 组'), findsOneWidget);
+    expect(find.textContaining('已练 2 项 · 4 组'), findsNothing);
   });
   testWidgets('同日上一场不影响本场组号，失败不计，窄屏大字仍可操作', (t) async {
     await t.binding.setSurfaceSize(const Size(320, 640));
@@ -133,10 +140,10 @@ void main() {
     log.rows = [TrainingSet(a, 20, 8, now, workout: 'done', finished: now)];
     log.fail = true;
     await start(t, scale: 1.5);
-    expect(find.text('第 1 组 · '), findsOneWidget);
+    expect(find.text('第 1 组'), findsOneWidget);
     await tap(t, '记下 20 kg × 8 次');
     expect(find.textContaining('未能保存'), findsOneWidget);
-    expect(find.text('已练 1 项 · 1 组 · —'), findsOneWidget);
+    expect(find.text('已练 1 项 · 1 组 · —'), findsNothing);
     await tap(t, '今日训练');
     expect(find.text('1/3 组'), findsOneWidget);
     plan.fail = true;

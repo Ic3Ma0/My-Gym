@@ -15,7 +15,6 @@ import 'lift_progress.dart';
 import 'next_exercise.dart';
 import 'quick_set_panel.dart';
 import 'rest_notification.dart';
-import 'session_report.dart';
 import 'system_workout.dart';
 import 'today_set_editor.dart';
 import 'today_training_card.dart';
@@ -34,12 +33,12 @@ class TrainingPage extends StatefulWidget {
     this.showNavigation = false,
     this.profileBuilder,
     this.options = const GymOptions(),
-    this.gymStore = const GymStore(),
+    // Kept for existing callers. Training only reads the supplied options.
+    GymStore? gymStore,
   });
   final bool showNavigation;
   final WidgetBuilder? profileBuilder;
   final GymOptions options;
-  final GymStore gymStore;
   final DemoFigure figure;
   final String? initialExercise;
   final TrainingLog log;
@@ -56,7 +55,7 @@ class _TrainingPageState extends State<TrainingPage>
     duration: const Duration(milliseconds: 300),
     animationBehavior: AnimationBehavior.preserve,
   );
-  late GymOptions options = widget.options;
+  late final GymOptions options = widget.options;
   String? workoutId;
   RestClock? clock;
   Set<String> planned = {};
@@ -167,6 +166,7 @@ class _TrainingPageState extends State<TrainingPage>
         latest != null &&
         restSource(latest) == value.source &&
         !value.expired(DateTime.now());
+    if (!valid && clock != null) feedback.value = 1;
     setState(() => clock = valid ? value : null);
     if (method == 'read' &&
         clock != null &&
@@ -267,69 +267,6 @@ class _TrainingPageState extends State<TrainingPage>
       }
     } catch (_) {
       if (mounted) setState(() => error = '锁屏记录读取失败，请重新进入动作');
-    }
-  }
-
-  Future<void> adjustMachine() async {
-    final name = exercise!;
-    String note = options.notes[name] ?? '',
-        step = options.weight(options.stepFor(name));
-    final result = await showDialog<(String, double)>(
-      context: context,
-      builder: floorRoute(
-        (ctx) => AlertDialog(
-          title: const Text('器械设置'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  initialValue: note,
-                  maxLength: 100,
-                  decoration: const InputDecoration(labelText: '座椅、靠垫或器械备注'),
-                  onChanged: (v) => note = v,
-                ),
-                TextFormField(
-                  initialValue: step,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: '重量步长（${options.unit}）',
-                  ),
-                  onChanged: (v) => step = v,
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final n = double.tryParse(step);
-                if (n != null && n.isFinite && n > 0) {
-                  Navigator.pop(ctx, (note.trim(), options.toKg(n)));
-                }
-              },
-              child: const Text('保存'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (result == null || !mounted) return;
-    final next = options.withChanges({
-      'notes': {...options.notes, name: result.$1},
-      'steps': {...options.steps, name: result.$2},
-    });
-    try {
-      await widget.gymStore.saveOptions(next);
-      if (mounted) setState(() => options = next);
-    } catch (_) {
-      if (mounted) setState(() => error = '器械设置未能保存');
     }
   }
 
@@ -452,7 +389,8 @@ class _TrainingPageState extends State<TrainingPage>
       }
       if (mounted) {
         setState(() {
-          clock = null;
+          // Keep the current rest visible until its replacement arrives.
+          if (nextUndo == null) clock = null;
           best = nextUndo == null ? null : weightBest(nextUndo, sets);
           sets = next;
           if (nextUndo == null) {
@@ -644,11 +582,23 @@ class _TrainingPageState extends State<TrainingPage>
     final active = clock;
     final saved = identical(lastInSession, undoTarget) ? undoTarget : null;
     final goal = goals[name] ?? 3;
-    final comparison = saved?.kg == kg && previous != null && best == null
-        ? repFeedback(previous.sets, current, goal, options)
-        : null;
+    String? insight;
+    final personalBest = best;
+    if (personalBest != null && saved != null) {
+      insight =
+          '第 ${personalBest.visit} 次练这个动作，创下个人重量新高！\n'
+          '${options.weight(personalBest.previous)} → ${options.weight(saved.kg)} ${options.unit}';
+    } else if (previous != null && current.isEmpty) {
+      insight = openingHint(
+        adviceForVisits(name, visits, options),
+        previous.sets.last.kg,
+        kg,
+        options,
+      );
+    } else if (previous != null && saved?.kg == kg) {
+      insight = repFeedback(previous.sets, current, goal, options);
+    }
     return QuickSetPanel(
-      showNavigation: widget.showNavigation,
       feedback: feedback,
       bodyweight: entry?.equipment == '自重',
       today: TodayTrainingCard(
@@ -656,7 +606,13 @@ class _TrainingPageState extends State<TrainingPage>
         correct: correct,
         latest: () => sets,
         figure: widget.figure,
-        records: sets,
+        saved: saved,
+        onUndo: writing || saved == null
+            ? null
+            : () {
+                if (identical(saved, undoTarget)) undo();
+              },
+        insight: insight,
         current: name,
         options: options,
         goals: goals,
@@ -675,21 +631,6 @@ class _TrainingPageState extends State<TrainingPage>
           ? null
           : BenchPreferences(directory: widget.log.directory),
       figure: widget.figure,
-      benchHistory: previous == null ? null : setLine(previous.sets, options),
-      hint: current.isEmpty && previous != null
-          ? openingHint(
-              adviceForVisits(name, visits, options),
-              previous.sets.last.kg,
-              kg,
-              options,
-            )
-          : null,
-      comparison: comparison,
-      previousVisit: current.isNotEmpty
-          ? '本场  ${setLine(current, options)}'
-          : previous == null
-          ? null
-          : '上次  ${setLine(previous.sets, options)}',
       restClock: active,
       onRest: (action) {
         if (active == null || !identical(active, clock) || writing) return;
@@ -700,20 +641,19 @@ class _TrainingPageState extends State<TrainingPage>
         });
       },
       onExpired: () {
-        if (identical(clock, active)) setState(() => clock = null);
+        if (identical(clock, active)) {
+          feedback.value = 1;
+          setState(() => clock = null);
+        }
       },
       name: name,
-      detail: entry == null ? '' : '${entry.region} · ${entry.equipment}',
       kg: kg,
       reps: reps,
       goal: goal,
       completed: current.length,
       options: options,
-      target: sessionTarget(previous?.sets ?? [], options, kg, goal),
       step: options.stepFor(name),
       note: options.notes[name] ?? '',
-      best: saved == null ? null : best,
-      last: history.firstOrNull,
       justSaved: saved,
       writing: writing,
       error: error,
@@ -724,7 +664,6 @@ class _TrainingPageState extends State<TrainingPage>
         syncHint();
       },
       onSave: record,
-      onUndo: undo,
       onNext: advance,
     );
   }
@@ -826,11 +765,6 @@ class _TrainingPageState extends State<TrainingPage>
                               openExerciseGuide(context, entry, widget.figure),
                     child: const Text('看指导'),
                   ),
-                IconButton(
-                  tooltip: '器械设置',
-                  icon: const Icon(Icons.more_horiz_rounded),
-                  onPressed: writing ? null : adjustMachine,
-                ),
               ],
               toolbarHeight: 48,
               automaticallyImplyLeading: widget.initialExercise != null,

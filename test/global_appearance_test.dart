@@ -100,14 +100,14 @@ void main() {
     await tap(t, find.text('继续训练'));
     final page = t.state(find.byType(TrainingPage));
     await tap(t, find.byTooltip('增加重量'));
-    final label = t.widget<Text>(find.textContaining('记下 ')).data!;
-    expect(label, isNot('记下 25 kg × 9 次'));
+    final save = find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 30 kg × 9 次'));
+    expect(save, findsOneWidget);
     for (final name in ['Me', '深色', 'Floor']) {
       await tap(t, find.text(name));
     }
     expect(t.state(find.byType(TrainingPage)), same(page));
-    expect(Theme.of(t.element(find.text(label))).brightness, Brightness.dark);
-    await tap(t, find.text(label));
+    expect(Theme.of(t.element(save)).brightness, Brightness.dark);
+    await tap(t, save);
     expect(log.rows, hasLength(2));
     expect(log.rows, contains(row));
     expect(log.rows.first.kg, greaterThan(25));

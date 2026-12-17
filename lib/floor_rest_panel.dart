@@ -86,26 +86,6 @@ class _FloorRestPanelState extends State<FloorRestPanel> {
     );
     return Column(
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Flexible(
-              child: Text(
-                paused ? '休息已暂停' : '组间休息',
-                style: TextStyle(
-                  color: context.floorColors.tertiary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: widget.onAction == null
-                  ? null
-                  : () => widget.onAction!('skip'),
-              child: const Text('结束休息'),
-            ),
-          ],
-        ),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
@@ -128,6 +108,15 @@ class _FloorRestPanelState extends State<FloorRestPanel> {
             control(paused ? '继续' : '暂停', paused ? 'resume' : 'pause'),
             const SizedBox(width: 8),
             control('+15 秒', 'add'),
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: '跳过休息',
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              onPressed: widget.onAction == null
+                  ? null
+                  : () => widget.onAction!('skip'),
+              icon: const Icon(Icons.skip_next_rounded),
+            ),
           ],
         ),
       ],

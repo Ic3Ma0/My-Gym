@@ -26,7 +26,9 @@ void main() {
   }
 
   Future<void> tap(WidgetTester t, String label) async {
-    final target = find.text(label);
+    final target = (label.startsWith('记下 ')
+        ? find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · ${label.substring(3)}'))
+        : find.text(label));
     await t.ensureVisible(target);
     await t.tap(target);
     await t.pumpAndSettle();
@@ -50,15 +52,20 @@ void main() {
       await t.tap(target);
       await t.pumpAndSettle();
     }
-    await tap(t, '结束休息');
+    await t.tap(find.byTooltip('跳过休息'));
+    await t.pumpAndSettle();
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await t.pumpAndSettle();
     expect(rest, findsNothing);
     expect(log.rows, hasLength(1));
     expect(log.rows.single.kg, 0);
-    expect(find.text('记下 5 kg × 9 次'), findsOneWidget);
-    await tap(t, '撤销');
+    expect(
+      find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 5 kg × 9 次')),
+      findsOneWidget,
+    );
+    await t.tap(find.byTooltip('撤销上一组'));
+    await t.pumpAndSettle();
     expect(log.rows, isEmpty);
   });
   testWidgets('提前记组替换计时，撤销不恢复上一个倒计时，减到零仅结束休息', (t) async {
@@ -68,7 +75,8 @@ void main() {
     await tap(t, save);
     expect(find.text('暂停'), findsOneWidget);
     expect(log.rows, hasLength(2));
-    await tap(t, '撤销');
+    await t.tap(find.byTooltip('撤销上一组'));
+    await t.pumpAndSettle();
     expect(rest, findsNothing);
     expect(log.rows, hasLength(1));
     await tap(t, save);

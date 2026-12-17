@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'appearance.dart';
+import 'app_update.dart';
 import 'figure_picker.dart';
 import 'training_effects.dart';
 
@@ -86,6 +87,10 @@ class ProfilePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 ...gymControls,
+                if (UpdateCard.supported) ...[
+                  const SizedBox(height: 8),
+                  UpdateCard(appUpdate),
+                ],
                 const SizedBox(height: 16),
                 Text(
                   '资料只保存在这台设备上。',

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'design_system.dart';
+import 'pose_demo.dart';
 import 'exercise_catalog.dart';
 import 'exercise_guide.dart';
 import 'equipment_guide.dart';
@@ -35,65 +37,307 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
   String? region, equipment;
   GuideCategory? category;
 
-  Widget categoryRail(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final present = widget.choices.map(guideCategory).toSet();
-    return SizedBox(
-      width: 72,
-      child: Material(
-        color: colors.surfaceContainerLow,
-        child: ListView(
-          primary: false,
-          padding: const EdgeInsets.symmetric(vertical: 8),
+  final categoryScroll = ScrollController();
+  final search = TextEditingController();
+
+  @override
+  void dispose() {
+    categoryScroll.dispose();
+    search.dispose();
+    super.dispose();
+  }
+
+  Widget categories(ColorScheme colors) => LayoutBuilder(
+    builder: (context, constraints) {
+      // Leave part of the next category visible on phones.
+      final width = ((constraints.maxWidth - 16) / 6.5).clamp(52.0, 62.0);
+      return SingleChildScrollView(
+        controller: categoryScroll,
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
           children: [
-            for (final item in <GuideCategory?>[
-              null,
-              ...GuideCategory.values.where(present.contains),
-            ])
-              Semantics(
-                selected: category == item,
-                button: true,
-                child: InkWell(
-                  onTap: () => setState(() => category = item),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        if (category == item)
-                          Positioned(
-                            left: 0,
-                            child: Container(
-                              width: 3,
-                              height: 22,
-                              decoration: BoxDecoration(
-                                color: colors.primary,
-                                borderRadius: BorderRadius.circular(2),
+            for (final item in <GuideCategory?>[null, ...GuideCategory.values])
+              Builder(
+                builder: (context) {
+                  final active = category == item;
+                  return Semantics(
+                    selected: active,
+                    button: true,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        FocusScope.of(context).unfocus();
+                        setState(() => category = item);
+                        Scrollable.ensureVisible(
+                          context,
+                          alignment: .5,
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : GymDesign.response,
+                        );
+                      },
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: width,
+                          minHeight: 48,
+                        ),
+                        child: Center(
+                          child: Ink(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: active
+                                  ? colors.onSurface
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Text(
+                              item?.label ?? '全部',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: active
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: active
+                                    ? colors.surface
+                                    : colors.onSurfaceVariant,
                               ),
                             ),
                           ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 8,
-                          ),
-                          child: Text(
-                            item?.label ?? '全部',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: category == item
-                                  ? colors.primary
-                                  : colors.onSurfaceVariant,
-                              fontWeight: category == item
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+          ],
+        ),
+      );
+    },
+  );
+
+  bool get compactControls =>
+      MediaQuery.sizeOf(context).width < 360 ||
+      MediaQuery.textScalerOf(context).scale(16) > 20;
+
+  void openEquipment() {
+    FocusScope.of(context).unfocus();
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const EquipmentGuide()));
+  }
+
+  Widget guidanceResults(List<Exercise> rows) {
+    final colors = Theme.of(context).colorScheme;
+    final compact = compactControls;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        categories(colors),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+          child: Material(
+            color: colors.surfaceContainerLow,
+            shape: GymDesign.shape,
+            clipBehavior: Clip.antiAlias,
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: search,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      filled: false,
+                      border: InputBorder.none,
+                      isDense: true,
+                      prefixIcon: compact && query.isNotEmpty
+                          ? null
+                          : const Icon(Icons.search_rounded, size: 22),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      hintText: compact ? '搜索' : '搜索动作',
+                      hintMaxLines: 1,
+                      suffixIcon: query.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: '清空搜索',
+                              icon: const Icon(Icons.cancel, size: 18),
+                              onPressed: () {
+                                search.clear();
+                                setState(() => query = '');
+                              },
                             ),
+                    ),
+                    onChanged: (v) => setState(() => query = v),
+                  ),
+                ),
+                SizedBox(
+                  height: 22,
+                  child: VerticalDivider(
+                    width: 1,
+                    color: colors.outlineVariant,
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: '筛选器械',
+                  initialValue: equipment ?? '',
+                  onSelected: (v) =>
+                      setState(() => equipment = v.isEmpty ? null : v),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: '', child: Text('全部器械')),
+                    for (final v
+                        in widget.choices.map((e) => e.equipment).toSet())
+                      PopupMenuItem(value: v, child: Text(v)),
+                  ],
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        children: [
+                          Text(
+                            equipment ?? (compact ? '器械' : '全部器械'),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: equipment == null
+                                  ? colors.onSurfaceVariant
+                                  : colors.tertiary,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.expand_more_rounded,
+                            size: 18,
+                            color: colors.tertiary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: rows.isEmpty
+              ? Center(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        const Text('没有匹配的动作'),
+                        TextButton(
+                          onPressed: () {
+                            categoryScroll.jumpTo(0);
+                            search.clear();
+                            FocusScope.of(context).unfocus();
+                            setState(() {
+                              query = '';
+                              category = null;
+                              equipment = null;
+                            });
+                          },
+                          child: const Text('清空筛选'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  key: ValueKey((query, equipment, category)),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  itemCount: rows.length,
+                  itemBuilder: (context, i) =>
+                      guideRow(rows[i], colors, i == 0, i == rows.length - 1),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget guideRow(Exercise e, ColorScheme colors, bool first, bool last) {
+    final asset = exerciseThumbnail(e.name, widget.figure!);
+    final fallback = Icon(
+      Icons.fitness_center_rounded,
+      color: colors.onSurfaceVariant,
+    );
+    const corner = Radius.circular(20);
+    return Material(
+      color: colors.surfaceContainerLow,
+      borderRadius: BorderRadius.vertical(
+        top: first ? corner : Radius.zero,
+        bottom: last ? corner : Radius.zero,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          FocusScope.of(context).unfocus();
+          openExerciseGuide(context, e, widget.figure!);
+        },
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 80,
+                    height: 68,
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: colors.brightness == Brightness.dark
+                          ? const Color(0xffaaaeb4)
+                          : colors.surface,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: asset == null
+                        ? fallback
+                        : Image.asset(
+                            asset,
+                            fit: BoxFit.contain,
+                            cacheWidth: 240,
+                            excludeFromSemantics: true,
+                            errorBuilder: (_, _, _) => fallback,
+                          ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(e.name, style: GymDesign.title),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${e.region} · ${e.equipment}',
+                          style: GymDesign.caption.copyWith(
+                            color: colors.onSurfaceVariant,
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+            if (!last)
+              Divider(
+                indent: 106,
+                endIndent: 16,
+                height: 1,
+                thickness: .5,
+                color: colors.outlineVariant,
               ),
           ],
         ),
@@ -140,11 +384,15 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
       appBar: AppBar(
         title: Text(widget.guidance ? '动作指导' : '中文动作库'),
         actions: [
-          if (widget.guidance)
+          if (widget.guidance && compactControls)
+            IconButton(
+              tooltip: '器械图鉴',
+              onPressed: openEquipment,
+              icon: const Icon(Icons.photo_library_outlined),
+            )
+          else if (widget.guidance)
             TextButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const EquipmentGuide()),
-              ),
+              onPressed: openEquipment,
               icon: const Icon(Icons.photo_library_outlined),
               label: const Text('器械图鉴'),
             ),
@@ -154,15 +402,7 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
-            child: widget.guidance
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      categoryRail(context),
-                      Expanded(child: results(rows)),
-                    ],
-                  )
-                : results(rows),
+            child: widget.guidance ? guidanceResults(rows) : results(rows),
           ),
         ),
       ),
@@ -187,13 +427,12 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
         child: Wrap(
           spacing: 8,
           children: [
-            if (!widget.guidance)
-              filter(
-                '部位',
-                region,
-                widget.choices.map((e) => e.region),
-                (v) => region = v,
-              ),
+            filter(
+              '部位',
+              region,
+              widget.choices.map((e) => e.region),
+              (v) => region = v,
+            ),
             filter(
               '器械',
               equipment,
@@ -221,13 +460,7 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
                           : '${e.region} · ${e.equipment}',
                     ),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      if (widget.guidance) {
-                        openExerciseGuide(context, e, widget.figure!);
-                      } else {
-                        Navigator.pop(context, e.name);
-                      }
-                    },
+                    onTap: () => Navigator.pop(context, e.name),
                   );
                 },
               ),

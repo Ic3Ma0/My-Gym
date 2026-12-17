@@ -24,4 +24,6 @@ const exerciseMotions = {
   '杠铃俯身划船': MotionSpec('row', 'bar', null),
   '站姿杠铃推举': MotionSpec('overhead', 'bar', null),
   '坐姿哑铃推举': MotionSpec('overhead', 'db', null),
+  '引体向上': MotionSpec('hang', 'fixed', null),
+  '辅助引体向上': MotionSpec('hang', 'assisted', null),
 };

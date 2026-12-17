@@ -63,12 +63,15 @@ void main() {
     await t.tap(find.text(name));
     await t.pumpAndSettle();
     expect(find.byTooltip('增加目标组数'), findsNothing);
-    await t.tap(find.text('目标 3 组'));
+    await t.tap(find.bySemanticsLabel(RegExp('本场已完成 [0-9]+ 组，目标 3 组')));
     await t.pumpAndSettle();
     expect(find.text('确定 · 3 组'), findsOneWidget);
     await t.tap(find.text('取消'));
     await t.pumpAndSettle();
-    expect(find.textContaining('记下 45 kg'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 45 kg')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('变重记录明确展示末组', (t) async {

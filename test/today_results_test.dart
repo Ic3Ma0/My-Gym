@@ -103,11 +103,11 @@ void main() {
     await tap(find.text('Floor'));
     await tap(find.text('手动选动作'));
     await tap(find.widgetWithText(ActionChip, '平板杠铃卧推'));
-    await tap(find.text('记下 80 kg × 8 次'));
-    await tap(find.text('记下 80 kg × 8 次'));
+    await tap(find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 80 kg × 8 次')));
+    await tap(find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 80 kg × 8 次')));
     await tap(find.byTooltip('增加重量'));
-    await tap(find.text('记下 85 kg × 8 次'));
-    await tap(find.text('撤销'));
+    await tap(find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 85 kg × 8 次')));
+    await tap(find.byTooltip('撤销上一组'));
     await tap(find.text('Floor'));
     final actual = find.widgetWithText(FloorSets, '平板杠铃卧推');
     expect(actual.hitTestable(), findsOneWidget);

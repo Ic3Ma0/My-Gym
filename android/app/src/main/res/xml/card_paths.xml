@@ -1,1 +1,4 @@
-<paths><cache-path name="workout_cards" path="workout-cards/"/></paths>
+<paths>
+    <cache-path name="workout_cards" path="workout-cards/"/>
+    <cache-path name="updates" path="verified-updates/"/>
+</paths>

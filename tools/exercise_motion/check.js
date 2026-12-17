@@ -46,6 +46,7 @@ let sample;
 for(const [name,family,gear,degrees] of rows){
   if(filters.length&&!filters.includes(name)&&!filters.includes(family))continue;
   try {
+  const hang=family==='hang';
   const overhead=family==='overhead';
   const model=createPress({clientWidth:280,clientHeight:260},vertices,indices,family,gear);
   model.theme(false);
@@ -57,7 +58,7 @@ for(const [name,family,gear,degrees] of rows){
     const t=.5-.5*Math.cos(j*Math.PI/32);
     const cable=model.pose(degrees||0,t);
     form(j);
-    if(overhead&&j<=32&&j%4===0)checkFraming(model);
+    if((overhead||hang)&&j<=32&&j%4===0)checkFraming(model);
     if(cable){
       rope??=cable.front+cable.rear;
       near(rope,cable.front+cable.rear);
@@ -76,7 +77,7 @@ for(const [name,family,gear,degrees] of rows){
       near(b.elbow.distanceTo(b.grip.position),maleFit.fore);
       near(h.y,b.grip.position.y);
       near(h.z,b.grip.position.z);
-      if(gear==='bar'||gear==='cable')near(b.grip.quaternion.z,0);
+      if(hang||gear==='bar'||gear==='cable')near(b.grip.quaternion.z,0);
     }
     // Inspect actual EZ handle meshes in world space, not just controller data.
     const segments=[];
@@ -96,7 +97,7 @@ for(const [name,family,gear,degrees] of rows){
         near(Math.abs(axis.dot(handle[1].clone().normalize())),1);
       }
     }
-    if(gear==='bar'||gear==='cable'){
+    if(hang||gear==='bar'||gear==='cable'){
       const shaft=model.bar.children[0];
       model.bar.updateMatrixWorld(true);
       const axis=new T.Vector3(0,1,0).transformDirection(shaft.matrixWorld);
@@ -108,7 +109,7 @@ for(const [name,family,gear,degrees] of rows){
         near(Math.abs(axis.dot(new T.Vector3(1,0,0).applyQuaternion(grip.quaternion))),1);
       }
     }
-    if(j%4 && !overhead && family!=='rdl' && family!=='row')continue;
+    if(j%4 && !hang && !overhead && family!=='rdl' && family!=='row')continue;
     let frameGap=1;
     const disks=[];
     if(overhead&&gear==='db'){
@@ -147,9 +148,13 @@ for(const [name,family,gear,degrees] of rows){
         floor=Math.min(floor,p.y);
         foot??=new Map();
         if(!foot.has(i))foot.set(i,p.clone());
+        if(hang){
+          assert(p.y>.06,'grounded foot');
+          p.y-=hangFit.travel*t;
+        }
         near(foot.get(i).distanceTo(p),0);
       }
-      if((overhead||family==='raise') && v.arm===1 && Math.abs(v.y-.53)<.003 && v.x>0){
+      if((hang||overhead||family==='raise') && v.arm===1 && Math.abs(v.y-.53)<.003 && v.x>0){
         const b=arms[1];
         const axis=b.grip.position.clone().sub(b.elbow).normalize();
         delta.subVectors(p,b.elbow);
@@ -161,7 +166,7 @@ for(const [name,family,gear,degrees] of rows){
         if(cable && v.y<.48 && v.y>.21)pad=Math.min(pad,Math.hypot(p.z-.004,p.y-pullFit.pad));
       }
       const radius=Math.hypot(p.y-h.y,p.z-h.z);
-      if(gear==='bar'||gear==='cable')frameGap=Math.min(frameGap,radius-.009);
+      if(hang||gear==='bar'||gear==='cable')frameGap=Math.min(frameGap,radius-.009);
       for(const [a,d] of segments){
         delta.subVectors(p,a);
         delta.addScaledVector(d,-Math.max(0,Math.min(1,delta.dot(d)/d.lengthSq())));
@@ -194,13 +199,30 @@ for(const [name,family,gear,degrees] of rows){
       assert(plate>.015,'dumbbell head clearance');
     }
     if(overhead && gear==='bar')assert(frameGap>.006,'bar face clearance');
-    if(overhead||family==='raise')assert(cuff>.011 && cuff<.026,'wrist radius '+cuff);
+    if(hang||overhead||family==='raise')assert(cuff>.011 && cuff<.026,'wrist radius '+cuff);
     gap=Math.min(gap,frameGap);
     if(family==='rdl'||family==='row'){
       assert(frameGap>.001 && (family==='row'&&j!==32 || frameGap<.016),'shaft clearance '+frameGap);
       assert(h.y>.112,'plate hits floor');
     }
-    range=Math.max(range,Math.abs(floor));
+    if(hang){
+      assert(h.distanceTo(first)<1e-6,'moving pull-up grip');
+      assert(frameGap>.006,'hang face clearance '+frameGap);
+      if(gear!=='assisted')continue;
+      const support=scene.getObjectByName('kneeSupport');
+      const padMesh=support.children[0];
+      padMesh.geometry.computeBoundingBox();
+      const top=padMesh.geometry.boundingBox.max.y+padMesh.position.y+support.position.y;
+      const bottom=[1,1];
+      for(let i=0;i<rig.length;i++){
+        p.fromArray(pos,i*3);
+        if(rig[i].y<.36&&Math.abs(p.z-support.position.z)<.063&&Math.abs(p.x)<.112){
+          const side=+(p.x>0);
+          bottom[side]=Math.min(bottom[side],p.y);
+        }
+      }
+      assert(bottom.every(y=>Math.abs(y-top)<.0005),'knee pad contact');
+    }else range=Math.max(range,Math.abs(floor));
   }
   near(range,0);
   assert(gap>=0 && plate>=0, name+" intersects torso or legs "+Math.min(gap,plate));

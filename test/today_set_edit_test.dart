@@ -133,19 +133,20 @@ void main() {
     expect(find.text('2 组完成'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('第2组，自重 × 6 次')), findsOneWidget);
     await tap(t, pull);
-    expect(find.text('目标已完成'), findsOneWidget);
-    expect(find.text('＋ 加练一组'), findsOneWidget);
+    expect(find.bySemanticsLabel('本场已完成 2 组，目标 2 组'), findsOneWidget);
+    expect(find.text('加练一组'), findsOneWidget);
   });
   testWidgets('修正刚记的一组不会留下旧撤销，删除再补记不触发新休息', (t) async {
     await start(t);
-    await tap(t, '记下 5 kg × 8 次');
+    await t.tap(find.bySemanticsLabel('记下第 1 组 · 5 kg × 8 次'));
+    await t.pumpAndSettle();
     await tap(t, '今日训练');
     await tap(t, '1 · 5 kg × 8 次');
     await exact(t, '重量', '7.5');
     await tap(t, '保存修改');
     await tap(t, down);
-    expect(find.text('撤销'), findsNothing);
-    expect(find.text('记下 7.5 kg × 8 次'), findsOneWidget);
+    expect(find.byTooltip('撤销上一组'), findsNothing);
+    expect(find.bySemanticsLabel('记下第 2 组 · 7.5 kg × 8 次'), findsOneWidget);
     await tap(t, '今日训练');
     await tap(t, '1 · 7.5 kg × 8 次');
     await tap(t, '删除此组');
@@ -156,8 +157,8 @@ void main() {
     await tap(t, '确认补记');
     await tap(t, down);
     expect(log.rows.single.supplemental, isTrue);
-    expect(find.textContaining('可提前记组'), findsNothing);
-    expect(find.text('第 2 组，共 3 组'), findsOneWidget);
+    expect(find.byTooltip('跳过休息'), findsNothing);
+    expect(find.bySemanticsLabel('本场已完成 1 组，目标 3 组'), findsOneWidget);
   });
   testWidgets('窄屏大字键盘输入，磅值只改次数不损精度，补记选原场', (t) async {
     t.view.devicePixelRatio = 1;

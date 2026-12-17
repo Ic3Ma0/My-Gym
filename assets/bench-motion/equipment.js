@@ -1,6 +1,31 @@
 // One transform for the implement, two independent hand frames.
 function createEquipment({scene,bar,box,axle,steel,rubber,leather,trim},equipment,family){
   scene.add(bar);
+  if(family==='hang'){
+    bar.position.y=hangFit.height;
+    axle(bar,steel,0,0,0,.009,.70);
+    for(const s of [-1,1]){
+      axle(bar,rubber,s*hangFit.half,0,0,.0092,.102);
+      axle(bar,trim,s*.345,0,0,.013,.012);
+    }
+    if(equipment!=='assisted')return ()=>{};
+    const pad=new T.Group();
+    pad.name='kneeSupport';
+    scene.add(pad);
+    box(pad,leather,0,-.019,0,.25,.038,.15,.012);
+    box(pad,steel,0,-.05,0,.115,.024,.11);
+    const piston=box(scene,steel,0,0,0,.035,.20,.035);
+    box(scene,rubber,0,.014,hangFit.hipZ-.012,.32,.028,.22);
+    box(scene,steel,0,.13,hangFit.hipZ-.012,.05,.23,.05);
+    return (_,motion)=>{
+      pad.position.copy(motion.kneePt);
+      pad.position.y-=.04034;
+      pad.position.z-=.03;
+      const top=pad.position.y-.057;
+      piston.position.set(0,(top+.23)/2,pad.position.z);
+      piston.scale.y=(top-.23)/.20;
+    };
+  }
   if(equipment==='bar'||equipment==='ez'){
     const curl=family==='curl',sleeve=curl?.255:.366,r=curl?.072:.107;
     if(equipment==='ez'){

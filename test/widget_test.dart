@@ -53,21 +53,27 @@ void main() {
     expect(find.widgetWithText(ActionChip, 'Bench press'), findsNothing);
     expect(find.widgetWithText(ActionChip, '卧推（未细分）'), findsOneWidget);
     await tap(find.widgetWithText(ActionChip, '卧推（未细分）'));
-    expect(find.text('记下 42.5 kg × 8 次'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 42.5 kg × 8 次')),
+      findsOneWidget,
+    );
     expect(find.text('看指导'), findsNothing);
     expect(find.byType(TextField), findsNothing);
     await tap(find.byTooltip('增加重量'));
     await tap(find.byTooltip('减少次数'));
-    final save = find.text('记下 47.5 kg × 7 次');
+    final save = find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 47.5 kg × 7 次'));
     await tap(save);
     final first = log.rows.first;
     await tap(save);
     expect(log.rows.length, 4);
-    await tap(find.text('撤销'));
+    await tap(find.byTooltip('撤销上一组'));
     expect(log.rows, [first, squat, bench]);
     await tap(find.text('换动作'));
     await tap(find.widgetWithText(ActionChip, '深蹲'));
-    expect(find.text('记下 80 kg × 5 次'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 80 kg × 5 次')),
+      findsOneWidget,
+    );
     await tap(find.text('换动作'));
     expect(find.text('历史记录'), findsNothing);
     expect(find.text('2026-01-02'), findsNothing);

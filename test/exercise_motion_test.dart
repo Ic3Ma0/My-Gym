@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'memory_training_stores.dart';
 
 void main() {
-  test('四批按器械区分，平板杠铃固定，三项可调凳角', () {
+  test('五批按器械区分，平板杠铃固定，三项可调凳角', () {
     expect(exerciseMotions.keys.toSet(), {
       '平板哑铃卧推',
       '上斜哑铃卧推',
@@ -27,6 +27,8 @@ void main() {
       '杠铃俯身划船',
       '站姿杠铃推举',
       '坐姿哑铃推举',
+      '引体向上',
+      '辅助引体向上',
     });
     expect(exerciseMotions.keys.where((n) => benchAngle(n) != null), [
       '平板哑铃卧推',
@@ -41,7 +43,7 @@ void main() {
     expect(exerciseMotions['徒手深蹲']!.equipment, 'free');
     expect(exerciseMotions['高位下拉']!.equipment, 'cable');
   });
-  testWidgets('十五项 Floor 窄屏大字、关闭动画和缺少 WebView 时按动作回退，不误记组', (t) async {
+  testWidgets('十七项 Floor 窄屏大字、关闭动画和缺少 WebView 时按动作回退，不误记组', (t) async {
     const storage = MethodChannel('45lb/storage');
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       storage,

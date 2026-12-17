@@ -243,7 +243,10 @@ void main() {
     expect(map.counts, {Muscle.back: 1, Muscle.biceps: .5});
     expect(find.textContaining('继续 ·'), findsNothing);
     await tap(t, '继续训练');
-    expect(find.text('记下 55.1 lb × 9 次'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 55.1 lb × 9 次')),
+      findsOneWidget,
+    );
     final weight = find.text('55.1');
     final style = t.widget<Text>(weight).style!;
     expect(style.fontFamily, 'Barlow');

@@ -184,7 +184,7 @@ void main() {
     expect(find.text('平板杠铃卧推'), findsNothing);
   });
 
-  testWidgets('男性指导页十五项均可收放，WebView 不可用时回退同名原演示', (t) async {
+  testWidgets('男性指导页十七项均可收放，WebView 不可用时回退同名原演示', (t) async {
     final bundle = _TextBundle(
       (await t.runAsync(() => rootBundle.load(guideAsset)))!,
     );

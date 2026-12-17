@@ -4,7 +4,6 @@ import '../bench_motion.dart';
 import '../bench_preferences.dart';
 import '../exercise_motion.dart';
 import '../figure_picker.dart';
-import '../floor_theme.dart';
 
 class BenchPanel extends StatefulWidget {
   const BenchPanel({
@@ -13,13 +12,13 @@ class BenchPanel extends StatefulWidget {
     required this.name,
     required this.figure,
     required this.controls,
-    required this.detail,
+    this.rest,
   });
   final BenchPreferences? preferences;
-  final String detail;
   final String name;
   final DemoFigure figure;
   final Widget controls;
+  final Widget? rest;
   @override
   State<BenchPanel> createState() => _BenchPanelState();
 }
@@ -49,47 +48,53 @@ class _BenchPanelState extends State<BenchPanel> {
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) {
+    final rest = widget.rest;
+    if (widget.preferences == null) return rest ?? ready();
+    // BenchMotion freezes when covered by a non-opaque route, but releases
+    // the WebView when its TickerMode is disabled. Keep the same route and
+    // player alive across rests, without exposing hidden controls or focus.
+    return Navigator(
+      requestFocus: false,
+      pages: [
+        _PanelPage(
+          'demo',
+          ExcludeFocus(
+            excluding: rest != null,
+            child: Offstage(offstage: rest != null, child: ready()),
+          ),
+        ),
+        if (rest != null) _PanelPage('rest', rest),
+      ],
+      onDidRemovePage: (_) {},
+    );
+  }
+
+  Widget ready() => LayoutBuilder(
     builder: (context, bounds) {
       final demo = widget.preferences != null;
-      // The adjustable barbell press has both the angle slider and the
-      // full target row. Reserve that row above the pinned save button.
+      // Reserve room for the angle slider on adjustable presses.
       final motion = exerciseMotions[widget.name];
       final extra = motion?.demoAngle != null && motion?.equipment == 'bar'
           ? MediaQuery.textScalerOf(context).scale(14) + 10
           : 0.0;
-      final height = (bounds.maxHeight - 316 - extra).clamp(146.0, 272.0);
+      final height = (bounds.maxHeight - 236 - extra).clamp(146.0, 320.0);
       return SingleChildScrollView(
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: bounds.maxHeight),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisAlignment: demo && collapsed == false
-                ? MainAxisAlignment.spaceBetween
-                : MainAxisAlignment.spaceEvenly,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.name,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (widget.detail.isNotEmpty)
-                          Text(
-                            widget.detail,
-                            style: TextStyle(
-                              color: context.floorColors.onSurfaceVariant,
-                              fontSize: 14,
-                            ),
-                          ),
-                      ],
+                    child: Text(
+                      widget.name,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   if (demo)
@@ -106,11 +111,15 @@ class _BenchPanelState extends State<BenchPanel> {
               ),
               if (saveFailed) const Text('演示偏好未能保存'),
               if (demo && collapsed == false)
-                BenchMotion(
-                  name: widget.name,
-                  figure: widget.figure,
-                  compact: true,
-                  canvasHeight: height,
+                TickerMode(
+                  enabled:
+                      widget.rest == null || widget.figure == DemoFigure.male,
+                  child: BenchMotion(
+                    name: widget.name,
+                    figure: widget.figure,
+                    compact: true,
+                    canvasHeight: height,
+                  ),
                 ),
               widget.controls,
             ],
@@ -118,5 +127,20 @@ class _BenchPanelState extends State<BenchPanel> {
         ),
       );
     },
+  );
+}
+
+class _PanelPage extends Page<void> {
+  _PanelPage(String id, this.child) : super(key: ValueKey(id), canPop: false);
+  final Widget child;
+
+  @override
+  Route<void> createRoute(BuildContext context) => PageRouteBuilder<void>(
+    settings: this,
+    opaque: false,
+    transitionDuration: Duration.zero,
+    reverseTransitionDuration: Duration.zero,
+    pageBuilder: (context, _, _) =>
+        (ModalRoute.settingsOf(context)! as _PanelPage).child,
   );
 }
