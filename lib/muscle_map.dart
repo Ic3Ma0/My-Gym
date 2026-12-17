@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
+import 'body_map_assets.dart';
 import 'exercise_catalog.dart';
 import 'figure_picker.dart';
 import 'training_log.dart';
@@ -137,6 +137,66 @@ Color balanceColor(Muscle m, num n) => n >= m.target
     ? nearly
     : due;
 
+// Paths come from the left half of the shader's orthographic ID pass.
+// The fallback hit test, Home highlights and Week use the same boundaries.
+Map<Muscle, Path> standingPaths(bool back) => {
+  for (final entry in standingContours[back ? 1 : 0].entries)
+    Muscle.values[entry.key]: Path()
+      ..addPolygon([
+        for (int i = 0; i < entry.value.length; i += 2)
+          Offset(entry.value[i].toDouble(), entry.value[i + 1].toDouble()),
+      ], true),
+};
+
+String standingImage(String mode, bool back) =>
+    'assets/demo-figures/standing-$mode-${back ? 'back' : 'front'}.webp';
+
+Widget standingTint(bool back, Color color) => ColorFiltered(
+  colorFilter: ColorFilter.matrix([
+    color.r,
+    0,
+    0,
+    0,
+    0,
+    0,
+    color.g,
+    0,
+    0,
+    0,
+    0,
+    0,
+    color.b,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+  ]),
+  child: Image.asset(standingImage('relief', back), fit: BoxFit.fill),
+);
+
+class _StandingClip extends CustomClipper<Path> {
+  const _StandingClip(this.half);
+  final Path half;
+  @override
+  Path getClip(Size size) {
+    final left = half.transform(
+      Matrix4.diagonal3Values(size.width / 552, size.height / 1320, 1).storage,
+    );
+    final mirror = Matrix4.identity()
+      ..translateByDouble(size.width, 0, 0, 1)
+      ..scaleByDouble(-1, 1, 1, 1);
+    return Path()
+      ..addPath(left, Offset.zero)
+      ..addPath(left.transform(mirror.storage), Offset.zero);
+  }
+
+  @override
+  bool shouldReclip(_StandingClip old) => old.half != half;
+}
+
 // Coordinates follow the transparent silhouette of the packaged front/back renders.
 class BodyMap extends StatelessWidget {
   const BodyMap({
@@ -148,12 +208,43 @@ class BodyMap extends StatelessWidget {
     this.brightBase = false,
     this.muscleOverlay,
     this.frontOnly = false,
+    this.onSelect,
   });
   final DemoFigure figure;
   final Map<Muscle, double> counts;
+  final ValueChanged<Muscle>? onSelect;
   final bool summary, brightBase, frontOnly;
   final Widget Function(bool back)? muscleOverlay;
   final double height;
+
+  // The exported summary keeps its original assets and precache contract.
+  Widget _standing(BuildContext context, bool back) => Stack(
+    fit: StackFit.expand,
+    children: [
+      Image.asset(
+        standingImage(Theme.of(context).brightness.name, back),
+        fit: BoxFit.fill,
+        gaplessPlayback: true,
+      ),
+      if (muscleOverlay != null)
+        muscleOverlay!(back)
+      else
+        for (final entry in standingPaths(back).entries)
+          ClipPath(
+            clipper: _StandingClip(entry.value),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: onSelect == null ? null : () => onSelect!(entry.key),
+              child: standingTint(
+                back,
+                balanceColor(entry.key, counts[entry.key] ?? 0),
+              ),
+            ),
+          ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) => SizedBox(
     height: height,
@@ -165,48 +256,52 @@ class BodyMap extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: AspectRatio(
               aspectRatio: .412,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (brightBase)
-                    ColorFiltered(
-                      colorFilter: const ColorFilter.matrix([
-                        2.1, 0, 0, 0, 0, // red
-                        0, 2.1, 0, 0, 0, // green
-                        0, 0, 2.1, 0, 0, // blue
-                        0, 0, 0, 1, 0, // alpha
-                      ]),
-                      child: Image.asset(
-                        back ? figure.back : figure.front,
-                        fit: BoxFit.fill,
-                      ),
-                    )
-                  else
-                    Image.asset(
-                      back ? figure.back : figure.front,
-                      fit: BoxFit.fill,
-                    ),
-                  if (muscleOverlay != null)
-                    muscleOverlay!(back)
-                  else
-                    for (final m in Muscle.values)
-                      if (!summary || (counts[m] ?? 0) > 0)
-                        ClipPath(
-                          clipper: _MuscleClip(m, back, figure),
-                          child: ColorFiltered(
-                            colorFilter: _light(
-                              summary
-                                  ? controlFill
-                                  : balanceColor(m, counts[m] ?? 0),
-                            ),
+              child:
+                  figure == DemoFigure.male &&
+                      (!summary || muscleOverlay != null)
+                  ? _standing(context, back)
+                  : Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (brightBase)
+                          ColorFiltered(
+                            colorFilter: const ColorFilter.matrix([
+                              2.1, 0, 0, 0, 0, // red
+                              0, 2.1, 0, 0, 0, // green
+                              0, 0, 2.1, 0, 0, // blue
+                              0, 0, 0, 1, 0, // alpha
+                            ]),
                             child: Image.asset(
                               back ? figure.back : figure.front,
                               fit: BoxFit.fill,
                             ),
+                          )
+                        else
+                          Image.asset(
+                            back ? figure.back : figure.front,
+                            fit: BoxFit.fill,
                           ),
-                        ),
-                ],
-              ),
+                        if (muscleOverlay != null)
+                          muscleOverlay!(back)
+                        else
+                          for (final m in Muscle.values)
+                            if (!summary || (counts[m] ?? 0) > 0)
+                              ClipPath(
+                                clipper: _MuscleClip(m, back, figure),
+                                child: ColorFiltered(
+                                  colorFilter: _light(
+                                    summary
+                                        ? Theme.of(context).colorScheme.primary
+                                        : balanceColor(m, counts[m] ?? 0),
+                                  ),
+                                  child: Image.asset(
+                                    back ? figure.back : figure.front,
+                                    fit: BoxFit.fill,
+                                  ),
+                                ),
+                              ),
+                      ],
+                    ),
             ),
           ),
       ],

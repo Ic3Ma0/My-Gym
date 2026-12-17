@@ -2,7 +2,6 @@ import 'workout_duration.dart';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
 import 'design_system.dart';
 import 'training_effects.dart';
 
@@ -228,9 +227,12 @@ class _WeekViewState extends State<WeekView>
                 child: const Text('回今天'),
               )
             else
-              const Text(
+              Text(
                 '左右滑动切周',
-                style: TextStyle(color: mutedText, fontSize: 12),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
               ),
           ],
         ),
@@ -239,9 +241,9 @@ class _WeekViewState extends State<WeekView>
           style: SegmentedButton.styleFrom(
             shape: GymDesign.shape,
             textStyle: GymDesign.action,
-            selectedBackgroundColor: controlFill,
-            selectedForegroundColor: inkBlack,
-            foregroundColor: mutedText,
+            selectedBackgroundColor: Theme.of(context).colorScheme.primary,
+            selectedForegroundColor: Theme.of(context).colorScheme.surface,
+            foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
           segments: const [
             ButtonSegment(value: false, label: Text('肌群')),
@@ -268,9 +270,11 @@ class _WeekViewState extends State<WeekView>
                         children: [
                           Text(
                             '一二三四五六日'[day.weekday - 1],
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: mutedText,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                           FittedBox(
@@ -280,8 +284,8 @@ class _WeekViewState extends State<WeekView>
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 color: data.setsPerDay.containsKey(day)
-                                    ? gold
-                                    : bodyWhite,
+                                    ? Theme.of(context).colorScheme.tertiary
+                                    : Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                           ),
@@ -309,8 +313,10 @@ class _WeekViewState extends State<WeekView>
                                 : Icons.remove,
                             size: 18,
                             color: data.setsPerDay.containsKey(day)
-                                ? gold
-                                : mutedText,
+                                ? Theme.of(context).colorScheme.tertiary
+                                : Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
                           ),
                           FittedBox(
                             fit: BoxFit.scaleDown,
@@ -337,6 +343,7 @@ class _WeekViewState extends State<WeekView>
                   Expanded(
                     child: LayoutBuilder(
                       builder: (_, box) => BodyMap(
+                        onSelect: widget.onTrainMuscle,
                         figure: widget.figure,
                         counts: counts,
                         height: ((box.maxWidth - 8) / .824).clamp(0.0, 156.0),

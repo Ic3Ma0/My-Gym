@@ -1,4 +1,4 @@
-import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -6,7 +6,12 @@ import 'package:flutter/widgets.dart';
 import 'brand_theme.dart';
 
 class BrandIntro extends StatefulWidget {
-  const BrandIntro({super.key, required this.child});
+  const BrandIntro({
+    super.key,
+    this.background = inkBlack,
+    required this.child,
+  });
+  final Color background;
   final Widget child;
 
   @override
@@ -15,21 +20,28 @@ class BrandIntro extends StatefulWidget {
 
 class _BrandIntroState extends State<BrandIntro>
     with SingleTickerProviderStateMixin {
-  Timer? _hold;
-  late final _shine = AnimationController(
+  // One timeline keeps the fade from racing the first animation frame.
+  static const sweepMs = 280;
+  static const fadeMs = 120;
+  static const split = sweepMs / (sweepMs + fadeMs);
+  late final _intro = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 650),
+    duration: const Duration(milliseconds: sweepMs + fadeMs),
   );
+  late final _shine = _intro.drive(CurveTween(curve: const Interval(0, split)));
+  late final _opacity = _intro
+      .drive(
+        CurveTween(curve: const Interval(split, 1, curve: Curves.easeInOut)),
+      )
+      .drive(Tween<double>(begin: 1, end: 0));
   bool _started = false;
-  bool _fading = false;
   bool _done = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (MediaQuery.disableAnimationsOf(context)) {
-      _hold?.cancel();
-      _shine.stop();
+      _intro.stop();
       _done = true;
     }
     if (!_started && !_done) {
@@ -48,12 +60,14 @@ class _BrandIntroState extends State<BrandIntro>
       binding.allowFirstFrame();
     }
     if (!mounted || _done) return;
-    _shine.forward();
-    // Keep the original fade deadline even if the first ticker frame is late.
-    _hold = Timer(_shine.duration!, () {
-      _shine.value = 1;
-      setState(() => _fading = true);
-    });
+    // Android keeps the system splash over Flutter until its first frame.
+    // Avoid spending the short sweep while that frame is still rasterizing.
+    if (Platform.isAndroid) {
+      await binding.waitUntilFirstFrameRasterized;
+      if (!mounted || _done) return;
+    }
+    await _intro.forward();
+    if (mounted) setState(() => _done = true);
   }
 
   // Project the diagonal band onto the transparent logo's alpha only.
@@ -78,8 +92,7 @@ class _BrandIntroState extends State<BrandIntro>
 
   @override
   void dispose() {
-    _hold?.cancel();
-    _shine.dispose();
+    _intro.dispose();
     super.dispose();
   }
 
@@ -91,13 +104,10 @@ class _BrandIntroState extends State<BrandIntro>
       widget.child,
       if (!_done)
         IgnorePointer(
-          child: AnimatedOpacity(
-            opacity: _fading ? 0 : 1,
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeInOut,
-            onEnd: () => setState(() => _done = true),
+          child: FadeTransition(
+            opacity: _opacity,
             child: ColoredBox(
-              color: inkBlack,
+              color: widget.background,
               child: Center(
                 child: AnimatedBuilder(
                   animation: _shine,

@@ -32,6 +32,7 @@ class ReportCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = export ? brandColors : Theme.of(context).colorScheme;
     final record = reports.where((r) => r.best).firstOrNull;
     final gain = reports.where((r) => (r.change ?? 0) > 0).firstOrNull;
     final lift = record ?? gain;
@@ -64,13 +65,16 @@ class ReportCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   '${date.year} 年 ${date.month} 月 ${date.day} 日',
-                  style: const TextStyle(color: mutedText),
+                  style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
               ),
               const Image(image: brandLogo, width: 36, height: 36),
-              const Text(
+              Text(
                 'My Gym',
-                style: TextStyle(color: bodyWhite, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),
@@ -100,8 +104,8 @@ class ReportCard extends StatelessWidget {
                           children: [
                             Text(
                               title,
-                              style: const TextStyle(
-                                color: gold,
+                              style: TextStyle(
+                                color: (export ? gold : scheme.tertiary),
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -114,8 +118,8 @@ class ReportCard extends StatelessWidget {
                                 children: [
                                   Text(
                                     value,
-                                    style: const TextStyle(
-                                      color: bodyWhite,
+                                    style: TextStyle(
+                                      color: scheme.onSurface,
                                       fontSize: 46,
                                       height: 1.15,
                                       fontWeight: FontWeight.bold,
@@ -128,8 +132,8 @@ class ReportCard extends StatelessWidget {
                                         : perDumbbell(record.name)
                                         ? '${options.unit}/只'
                                         : options.unit,
-                                    style: const TextStyle(
-                                      color: mutedText,
+                                    style: TextStyle(
+                                      color: scheme.onSurfaceVariant,
                                       fontSize: 16,
                                     ),
                                   ),
@@ -147,8 +151,8 @@ class ReportCard extends StatelessWidget {
                               ),
                             Text(
                               detail,
-                              style: const TextStyle(
-                                color: mutedText,
+                              style: TextStyle(
+                                color: scheme.onSurfaceVariant,
                                 height: 1.5,
                               ),
                             ),
@@ -169,7 +173,7 @@ class ReportCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const Divider(height: 30, color: panelLine),
+                  Divider(height: 30, color: scheme.outlineVariant),
                 ],
                 Row(
                   children: [
@@ -193,8 +197,8 @@ class ReportCard extends StatelessWidget {
                             ),
                             Text(
                               item.$2,
-                              style: const TextStyle(
-                                color: mutedText,
+                              style: TextStyle(
+                                color: scheme.onSurfaceVariant,
                                 fontSize: 13,
                               ),
                             ),
@@ -211,7 +215,7 @@ class ReportCard extends StatelessWidget {
     );
     if (!export) return content;
     return ColoredBox(
-      color: inkBlack,
+      color: scheme.surface,
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: FittedBox(

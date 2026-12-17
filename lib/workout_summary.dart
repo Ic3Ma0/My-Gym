@@ -119,7 +119,9 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(foregroundColor: bodyWhite),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.onSurface,
+                  ),
                   onPressed: sharing || sets.isEmpty ? null : share,
                   icon: const Icon(Icons.ios_share),
                   label: const Text('分享训练卡'),
@@ -161,7 +163,7 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
               ),
             ),
           Material(
-            color: inkBlack,
+            color: Theme.of(context).colorScheme.surface,
             child: SafeArea(
               child: Align(
                 alignment: Alignment.topCenter,
@@ -196,7 +198,11 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
                                     ))
                                   Text(
                                     '负重总量 ${widget.options.weight(volume)} ${widget.options.unit}',
-                                    style: const TextStyle(color: mutedText),
+                                    style: TextStyle(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
                                   ),
                               ],
                             ),
@@ -274,42 +280,57 @@ class _LiftDetail extends StatelessWidget {
                 ),
                 Text(
                   '${report.sets.length} 组',
-                  style: const TextStyle(color: mutedText),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 13),
             Text(
               '本次     ${setLine(report.sets, options)}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: bodyWhite,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             if (report.previous.isNotEmpty) ...[
               const SizedBox(height: 5),
               Text(
                 '上次     ${setLine(report.previous, options)}',
-                style: const TextStyle(color: mutedText),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
             if (report.best || change != null) const SizedBox(height: 5),
             if (report.best)
               Text(
                 '个人重量新高 · ${options.weight(report.peak)} ${options.unit}',
-                style: const TextStyle(color: bodyWhite),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
               ),
             if (change != null)
               Text(
                 '同重量 ${same.length} 组 · ${change == 0 ? '次数持平' : '${signed(change)} 次'}',
-                style: TextStyle(color: change > 0 ? bodyWhite : mutedText),
+                style: TextStyle(
+                  color: change > 0
+                      ? Theme.of(context).colorScheme.onSurface
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             if (next != null) ...[
-              const Divider(height: 24, color: panelLine),
+              Divider(
+                height: 24,
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
               Text(
                 '下次     ${sessionTarget(report.sets, options, next.kg, report.sets.last.targetSets ?? 3)}',
-                style: const TextStyle(color: bodyWhite),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
               ),
             ],
           ],

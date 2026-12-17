@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
 import 'training_log.dart';
 import 'training_overview.dart';
 import 'workout.dart';
@@ -95,7 +94,10 @@ class _TrainingCalendarState extends State<TrainingCalendar> {
                     child: Center(
                       child: Text(
                         label,
-                        style: const TextStyle(fontSize: 12, color: mutedText),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
@@ -110,7 +112,13 @@ class _TrainingCalendarState extends State<TrainingCalendar> {
                 ],
               ),
             const SizedBox(height: 10),
-            const Text('●  训练日', style: TextStyle(color: gold, fontSize: 12)),
+            Text(
+              '●  训练日',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.tertiary,
+                fontSize: 12,
+              ),
+            ),
           ],
         ),
       ),
@@ -135,7 +143,9 @@ class _TrainingCalendarState extends State<TrainingCalendar> {
         child: Container(
           constraints: const BoxConstraints(minHeight: 46),
           decoration: BoxDecoration(
-            color: today ? raisedPanel : null,
+            color: today
+                ? Theme.of(context).colorScheme.surfaceContainerHigh
+                : null,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
@@ -144,7 +154,9 @@ class _TrainingCalendarState extends State<TrainingCalendar> {
               Text(
                 '$n',
                 style: TextStyle(
-                  color: enabled ? bodyWhite : graphite,
+                  color: enabled
+                      ? Theme.of(context).colorScheme.onSurface
+                      : Theme.of(context).colorScheme.outline,
                   fontSize: 14,
                 ),
               ),
@@ -152,7 +164,9 @@ class _TrainingCalendarState extends State<TrainingCalendar> {
               Icon(
                 Icons.circle,
                 size: 5,
-                color: trained ? gold : Colors.transparent,
+                color: trained
+                    ? Theme.of(context).colorScheme.tertiary
+                    : Colors.transparent,
               ),
             ],
           ),
@@ -193,12 +207,19 @@ Future<void> showTrainingDay(
               ],
             ),
             if (visits.isEmpty)
-              const Text('当天没有训练记录', style: TextStyle(color: mutedText)),
+              Text(
+                '当天没有训练记录',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
             for (final (index, visit) in visits.indexed) ...[
               const Divider(height: 24),
               Text(
                 '第 ${visits.length - index} 场 · ${TimeOfDay.fromDateTime(visit.sets.first.time.toLocal()).format(context)} · ${visit.sets.length} 组',
-                style: const TextStyle(color: mutedText),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
               for (final exercise in visit.counts.keys) ...[
                 const SizedBox(height: 12),

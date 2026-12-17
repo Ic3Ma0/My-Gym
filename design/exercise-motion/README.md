@@ -55,7 +55,7 @@ python3 -B tools/exercise_motion/preview.py /tmp/shoulder.png raise
 
 ```sh
 base=$(mktemp -d)
-git archive 572c192 assets/bench-motion | tar -xf - -C "$base"
+git archive 27184e0 assets/bench-motion | tar -xf - -C "$base"
 python3 -B tools/exercise_motion/form.py /tmp/elbow-preview --base "$base" --motion 曲杆弯举 --close --frames 80 --size 420
 ```
 
@@ -71,8 +71,8 @@ python3 -B tools/exercise_motion/form.py /tmp/elbow-preview --base "$base" --mot
 
 | 曲杆弯举 | 平滑后最薄肘截面 / 体高 | 最小面积 / 最大面积 | 肘相对肩最大位移 / 体高 | 结果 |
 | --- | ---: | ---: | ---: | --- |
-| 572c192 | 0.01757 | 47.07% | 0 | 纸片肘、上臂锁死均拦截 |
-| 6cbf434 | 0.04590 | 72.32% | 0.02139 | 通过 |
+| 27184e0 | 0.01757 | 47.07% | 0 | 纸片肘、上臂锁死均拦截 |
+| c7fba7b | 0.04590 | 72.32% | 0.02139 | 通过 |
 
 线性混合在深屈时让两侧半径相消。弯举和划船沿屈肘弧扫掠截面，卧推、杠铃深蹲、高位下拉还需在弧两端按骨骼坐标系插值旋转。杠铃深蹲最薄肘截面从 0.00631 到 0.03507，下拉从 0.01323 到 0.03794。不能只看骨长和双手是否握杆。
 

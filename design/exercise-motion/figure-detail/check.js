@@ -68,7 +68,7 @@ function checkDent({dent},t){
   assert(Number.isFinite(dent)&&dent<(t<.55?.001:.0027),'biceps double peak: '+dent);
 }
 function replayCurl(studio){
-  const base='76e8cfc40be6bc7309c9da255c9d04c1cf853894:design/exercise-motion/figure-detail/';
+  const base='6a1b771af25a6dcf5eedcd9bfc95fe2d69550401:design/exercise-motion/figure-detail/';
   const source=['anatomy.js','studio.js'].map(file=>
     require('node:child_process').execFileSync('git',['show',base+file],
       {cwd:__dirname,encoding:'utf8'})).join('\n');
@@ -80,7 +80,7 @@ function replayCurl(studio){
     assert.deepEqual(studio.skin.pos,historical.skin.pos,'修前 geometry drift');
     const old=measure();
     assert.throws(()=>checkDent(old,t),/biceps double peak/);
-    console.log('76e8cfc rejected',t,old.dent);
+    console.log('6a1b771 rejected',t,old.dent);
   }
 }
 function check(name,family,gear){

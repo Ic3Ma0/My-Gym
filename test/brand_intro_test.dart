@@ -31,22 +31,29 @@ void main() {
     (w) => w is Image && w.image == brandLogo && w.width == 176,
   );
 
-  testWidgets('开场时已加载训练首页，淡出后切换标签和回到前台不重播', (t) async {
+  testWidgets('扫光 280ms 后淡出 120ms，首页已加载，切换标签和回到前台不重播', (t) async {
     await t.pumpWidget(const SizedBox());
     final context = t.element(find.byType(SizedBox));
     await t.runAsync(() => precacheImage(brandLogo, context));
     await t.pumpWidget(_app(MemoryFigureStore()));
     await t.pump();
-    await t.pump(const Duration(milliseconds: 600));
+    await t.pump(const Duration(milliseconds: 279));
     expect(find.text('My Gym'), findsOneWidget);
     expect(logo, findsOneWidget);
     expect(t.getCenter(logo), t.getCenter(find.byType(BrandIntro)));
-    await t.pump(const Duration(milliseconds: 50));
-    await t.pump(const Duration(milliseconds: 110));
     final fade = find.ancestor(of: logo, matching: find.byType(FadeTransition));
-    expect(t.widget<FadeTransition>(fade).opacity.value, closeTo(0.5, 0.02));
-    await t.pumpAndSettle();
+    final opacity = t.widget<FadeTransition>(fade).opacity;
+    expect(opacity.value, 1);
+    await t.pump(const Duration(milliseconds: 1));
+    expect(opacity.value, closeTo(1, 1e-6));
+    await t.pump(const Duration(milliseconds: 60));
+    expect(opacity.value, closeTo(0.5, 0.02));
+    await t.pump(const Duration(milliseconds: 60));
+    expect(opacity.value, 0);
+    // The animation controller reports completion on the next tick.
+    await t.pump(const Duration(milliseconds: 1));
     expect(logo, findsNothing);
+    expect(find.text('My Gym'), findsOneWidget);
     await t.tap(find.text('Week'));
     await t.pumpAndSettle();
     expect(find.text('一周训练'), findsOneWidget);

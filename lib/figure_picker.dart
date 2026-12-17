@@ -1,7 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
-
 enum DemoFigure {
   male('男性形象', 'body'),
   female('女性形象', 'female-body');
@@ -49,12 +47,16 @@ class _FigurePickerState extends State<FigurePicker> {
         selected: active,
         button: true,
         child: Material(
-          color: active ? raisedPanel : panel,
+          color: active
+              ? Theme.of(context).colorScheme.surfaceContainerHigh
+              : Theme.of(context).colorScheme.surfaceContainer,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
             side: BorderSide(
               width: 2,
-              color: active ? colors.primary : panelLine,
+              color: active
+                  ? colors.primary
+                  : Theme.of(context).colorScheme.outlineVariant,
             ),
           ),
           clipBehavior: Clip.antiAlias,
@@ -71,8 +73,8 @@ class _FigurePickerState extends State<FigurePicker> {
                     ),
                     width: double.infinity,
                     child: DecoratedBox(
-                      decoration: const BoxDecoration(
-                        color: Color(0xff41454d),
+                      decoration: BoxDecoration(
+                        color: colors.outlineVariant,
                         borderRadius: BorderRadius.all(Radius.circular(10)),
                       ),
                       child: Padding(

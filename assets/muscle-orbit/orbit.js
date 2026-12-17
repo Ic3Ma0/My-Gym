@@ -1,12 +1,13 @@
 "use strict";
 const $ = (s) => document.querySelector(s);
 const canvas = $("canvas"),
-  gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
+  gl = canvas.getContext("webgl2", { antialias: true, alpha: true });
 const vs = `#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
-layout(location=2) in float visibility;
-out float ao;
+layout(location=2) in vec2 tones;
+uniform bool lightMode;
+out float tone;
 uniform vec4 camera;
 uniform vec2 pan;
 out vec3 p,n;
@@ -17,7 +18,7 @@ vec3 rotate(vec3 v){
  return vec3(t.x,c*t.y-s*t.z,c*t.z+s*t.y);
 }
 void main(){
- ao=visibility/30000.;
+ tone=(lightMode ? tones.x : tones.y)/30000.;
  p=position/30000.;
  n=rotate(normal/30000.);
  vec3 v=rotate(p-vec3(0,.5,.025));
@@ -26,7 +27,7 @@ void main(){
 const fs = `#version 300 es
 precision highp float;
 in vec3 p,n;
-in float ao;
+in float tone;
 uniform int picking;
 uniform int tier[11];
 out vec4 frag;
@@ -65,9 +66,10 @@ void main(){
      d=min(d,.115-.51*(y-.748)-x);
    }else if(y>.71){
      id=1;
-     float top=.794-1.9*sq(x-.031);
-     float base=.716+6.8*sq(x-.054);
-     d=rounded(band(y,base,top),band(x,.001,.095-10.*sq(y-.747)),.020);
+     // Taper the lower border toward the anterior shoulder.
+     float top=.795-.08*x-2.9*sq(x-.047);
+     float base=.716+.007*exp(-sq(x/.018))+.030*smoothstep(.035,.108,x);
+     d=rounded(band(y,base,top),band(x,.0017,rounded(.099-17.*sq(y-.761),armLine-.0005,.008)),.013);
      d=min(d,z-.025);
    }else{
      id=6;
@@ -84,30 +86,22 @@ void main(){
    float base=.296+.006*cos(125.*axis);
    d=rounded(band(y,base,top),.051-abs(axis)-1.55*sq(y-.418),.026);
    d=rounded(d,abs(z-.017),.016);
- }else if(y>.088){
+ }else if(y>.088 && z<.005){
    id=10;
    d=min(band(y,.123,.268),.033-abs(x-.074)-2.2*sq(y-.206));
  }
  if(picking==1){frag=vec4(d>-.012?float(id)/255.:0.,0,0,1);return;}
  vec3 N=normalize(n);
- float key=max(0.,dot(N,normalize(vec3(-.36,.92,.38))));
- float edge=max(0.,dot(N,normalize(vec3(.62,.73,-.42))));
- float rim=pow(max(0.,1.-abs(N.z)),2.4);
- float light=(.365+.27*key+.41*edge+.58*rim)*pow(max(.08,ao),1.28);
- float cloth=1.;
- if(y>=.573 && y<.841 && (x<.112 || y>.755) && y<.815+.42*x)cloth=.93;
- // Blend the shorts into the leg and shirt without a separate trim color.
- if(x<=armLine && y<.589){
-   float shorts=mix(1.,.89,smoothstep(.380,.412,y));
-   cloth=mix(shorts,.93,smoothstep(.557,.589,y));
- }
- if(y<.072)cloth=y<.009?.87:.74;
- vec3 color=vec3(.48,.477,.47)*light*cloth;
+ float key=dot(N,normalize(vec3(-.58,.81,.58)));
+ float sky=dot(N,normalize(vec3(.54,.77,-.48)));
+ float rim=pow(1.-abs(N.z),3.);
+ float light=.55+.36*smoothstep(-.53,.95,key)+.19*max(0.,sky)+.13*rim;
+ light+=.065*pow(max(0.,dot(N,normalize(vec3(-.34,.46,.82)))),12.);
+ vec3 color=vec3(1.,1.006,1.02)*tone*light;
  int t=tier[id];
  if(t>0){
-   vec3 gold=t==3?vec3(1.,.89,.67):t==2?vec3(.96,.73,.37):vec3(.72,.49,.24);
-   float coverage=.94*smoothstep(-.002,.006,d);
-   color=mix(color,gold*min(1.05,.11+1.18*light),coverage);
+   vec3 gold=t==3?vec3(1.,.89,.67):t==2?vec3(.96,.73,.37):vec3(.79,.52,.25);
+   color=mix(color,gold*min(1.05,.11+light),smoothstep(-.001,.003,d));
  }
  frag=vec4(color,1.);
 }`;
@@ -128,19 +122,21 @@ if (!gl.getProgramParameter(program, gl.LINK_STATUS))
   throw Error(gl.getProgramInfoLog(program));
 gl.useProgram(program);
 function buffer(type, encoded) {
-  const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+  const raw = atob(encoded);
+  const bytes = new Uint8Array(raw.length);
+  for (let i=0; i<raw.length; i++) bytes[i]=raw.charCodeAt(i);
   gl.bindBuffer(type, gl.createBuffer());
   gl.bufferData(type, bytes, gl.STATIC_DRAW);
-  return bytes.length / 2;
+  return bytes.length / 4;
 }
 buffer(gl.ARRAY_BUFFER, vertices);
 const count = buffer(gl.ELEMENT_ARRAY_BUFFER, indices);
 for (let i = 0; i < 2; i++) {
   gl.enableVertexAttribArray(i);
-  gl.vertexAttribPointer(i, 3, gl.SHORT, false, 14, i * 6);
+  gl.vertexAttribPointer(i, 3, gl.SHORT, false, 16, i * 6);
 }
 gl.enableVertexAttribArray(2);
-gl.vertexAttribPointer(2, 1, gl.SHORT, false, 14, 12);
+gl.vertexAttribPointer(2, 2, gl.SHORT, false, 16, 12);
 gl.enable(gl.DEPTH_TEST);
 gl.disable(gl.DITHER);
 const uniform = (k) => gl.getUniformLocation(program, k);
@@ -150,10 +146,10 @@ const camera = uniform("camera"),
 const pan = uniform("pan");
 let frame = 0;
 function draw(pick) {
-  gl.clearColor(...(pick ? [0,0,0,1] : [9/255,10/255,12/255,1]));
+  gl.clearColor(...(pick ? [0,0,0,1] : [0,0,0,0]));
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.uniform1i(picking, Number(pick));
-  gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+  gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
 }
 function view(yaw, pitch, zoom, dx, dy) {
   const w = canvas.width, h = canvas.height;
@@ -174,7 +170,16 @@ function pick(x, y) {
   draw(false);
   if (pixel[0]) Orbit.postMessage(String(pixel[0]));
 }
-function start(tiers, angle) {
+function coverage(tiers) {
+  gl.uniform1iv(tier,tiers);
+  draw(false);
+}
+function appearance(light) {
+  gl.uniform1i(uniform("lightMode"), Number(light));
+  draw(false);
+}
+function start(tiers, angle, light) {
+  gl.uniform1i(uniform("lightMode"), Number(light));
   gl.uniform1iv(tier, tiers);
   view(angle, 0, 1, 0, 0);
 }

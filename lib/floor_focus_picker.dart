@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
 import 'workout.dart';
 
 class FloorFocusPicker extends StatefulWidget {
@@ -115,15 +114,19 @@ class _FloorFocusPickerState extends State<FloorFocusPicker> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             foregroundColor: draft.contains(f)
-                                ? inkBlack
-                                : bodyWhite,
+                                ? Theme.of(context).colorScheme.surface
+                                : Theme.of(context).colorScheme.onSurface,
                             backgroundColor: draft.contains(f)
-                                ? controlFill
-                                : panel,
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainer,
                             side: BorderSide(
                               color: draft.contains(f)
-                                  ? controlFill
-                                  : panelLine,
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .outlineVariant,
                             ),
                           ),
                           onPressed: saving

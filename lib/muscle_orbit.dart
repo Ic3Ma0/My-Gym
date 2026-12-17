@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-import 'brand_theme.dart';
 import 'muscle_map.dart';
 
 // IDs in the shader are one-based. Zero is background.
@@ -53,6 +52,24 @@ class _MuscleOrbitState extends State<MuscleOrbit> {
   WebViewController? controller;
   Timer? timeout;
   bool ready = false;
+  bool light = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = Theme.of(context).brightness == Brightness.light;
+    if (light != next && ready && !flat) send('appearance($next)');
+    light = next;
+  }
+
+  @override
+  void didUpdateWidget(MuscleOrbit oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (ready && !flat && oldWidget.counts != widget.counts) {
+      send('coverage(${orbitTiers(widget.counts)})');
+    }
+  }
+
   late bool flat = !widget.hasModel || WebViewPlatform.instance == null;
   final transform = TransformationController();
   final cameraKey = GlobalKey<OrbitSurfaceState>();
@@ -88,7 +105,7 @@ class _MuscleOrbitState extends State<MuscleOrbit> {
     timeout = Timer(const Duration(seconds: 8), fallback);
     try {
       final web = WebViewController();
-      await web.setBackgroundColor(inkBlack);
+      await web.setBackgroundColor(Colors.transparent);
       await web.setJavaScriptMode(JavaScriptMode.unrestricted);
       await web.addJavaScriptChannel(
         'Orbit',
@@ -98,7 +115,7 @@ class _MuscleOrbitState extends State<MuscleOrbit> {
           if (value == 'failed') return fallback();
           if (value == 'ready') {
             timeout?.cancel();
-            send('start(${orbitTiers(widget.counts)},0)');
+            send('start(${orbitTiers(widget.counts)},0,$light)');
             cameraKey.currentState?.reset(0);
             setState(() => ready = true);
             return;
@@ -138,32 +155,54 @@ class _MuscleOrbitState extends State<MuscleOrbit> {
       child: Column(
         children: [
           if (flat)
-            const Wrap(
+            Wrap(
               spacing: 6,
               children: [
                 Text('主练'),
-                Text('计 1 组', style: TextStyle(color: mutedText)),
+                Text(
+                  '计 1 组',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
                 SizedBox(width: 8),
                 Text('协同'),
-                Text('计半组', style: TextStyle(color: mutedText)),
+                Text(
+                  '计半组',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
           if (ready && !flat)
-            const Wrap(
+            Wrap(
               spacing: 14,
               children: [
-                Text(
-                  '● 不足一半',
-                  style: TextStyle(color: Color(0xffcb955e), fontSize: 12),
-                ),
-                Text(
-                  '● 至少一半',
-                  style: TextStyle(color: Color(0xfff5ba5e), fontSize: 12),
-                ),
-                Text(
-                  '● 达标',
-                  style: TextStyle(color: Color(0xffffe3ab), fontSize: 12),
-                ),
+                for (final entry in const {
+                  '不足一半': Color(0xffcb955e),
+                  '至少一半': Color(0xfff5ba5e),
+                  '达标': Color(0xffffe3ab),
+                }.entries)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: entry.value,
+                          border: Border.all(
+                            color: Theme.of(context).colorScheme.outline,
+                            width: .5,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(entry.key, style: const TextStyle(fontSize: 12)),
+                    ],
+                  ),
               ],
             ),
           Expanded(
@@ -209,7 +248,10 @@ class _MuscleOrbitState extends State<MuscleOrbit> {
                   ? '${widget.hasModel ? "3D 不可用，已显示正反面图" : "女性形象 · 正反面图"}\n双指缩放 · 点肌群看明细'
                   : '单指环绕或俯仰 · 双指缩放和平移\n点肌群看明细',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: mutedText),
+              style: TextStyle(
+                fontSize: 13,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ],

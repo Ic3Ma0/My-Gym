@@ -33,63 +33,8 @@ class WorkoutNavigation extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    child: index == 0
-        ? _floor(context)
-        : Padding(
-            padding: const EdgeInsets.fromLTRB(12, 3, 12, 4),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(26),
-                border: Border.all(color: panelLine),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(1),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(26),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => NavigationBar(
-                      height: 64,
-                      indicatorColor: index == 2
-                          ? Colors.transparent
-                          : controlFill,
-                      labelPadding: const EdgeInsets.only(top: 2),
-                      labelTextStyle: _labels(context, constraints.maxWidth),
-                      animationDuration: Duration.zero,
-                      selectedIndex: index,
-                      onDestinationSelected: onSelect,
-                      destinations: const [
-                        NavigationDestination(
-                          icon: Icon(Icons.fitness_center),
-                          label: 'Floor',
-                        ),
-                        NavigationDestination(
-                          icon: Icon(Icons.calendar_month_outlined),
-                          label: 'Week',
-                        ),
-                        NavigationDestination(
-                          icon: _HomeIcon(selected: false),
-                          selectedIcon: _HomeIcon(selected: true),
-                          label: 'Home',
-                        ),
-                        NavigationDestination(
-                          icon: Icon(Icons.show_chart),
-                          label: 'Progress',
-                        ),
-                        NavigationDestination(
-                          icon: Icon(Icons.person_outline_rounded),
-                          selectedIcon: Icon(Icons.person_rounded),
-                          label: 'Me',
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-  );
+  Widget build(BuildContext context) =>
+      SafeArea(top: false, child: _floor(context));
   Widget _floor(BuildContext context) {
     final colors = context.floorColors;
     return Container(
@@ -104,7 +49,7 @@ class WorkoutNavigation extends StatelessWidget {
         builder: (context, box) => Stack(
           children: [
             PositionedDirectional(
-              start: 0,
+              start: index * box.maxWidth / 5,
               top: 0,
               bottom: 0,
               width: box.maxWidth / 5,
@@ -116,6 +61,7 @@ class WorkoutNavigation extends StatelessWidget {
               ),
             ),
             NavigationBar(
+              selectedIndex: index,
               height: 55,
               elevation: 0,
               labelPadding: EdgeInsets.zero,
@@ -124,13 +70,15 @@ class WorkoutNavigation extends StatelessWidget {
               onDestinationSelected: onSelect,
               destinations: [
                 NavigationDestination(
-                  icon: Image(
-                    image: brandLogo,
-                    color: context.accentGold,
-                    width: 32,
-                    height: 30,
-                    excludeFromSemantics: true,
-                  ),
+                  icon: index != 0
+                      ? const Icon(Icons.fitness_center)
+                      : Image(
+                          image: brandLogo,
+                          color: context.accentGold,
+                          width: 32,
+                          height: 30,
+                          excludeFromSemantics: true,
+                        ),
                   label: 'Floor',
                 ),
                 const NavigationDestination(
@@ -139,6 +87,7 @@ class WorkoutNavigation extends StatelessWidget {
                 ),
                 const NavigationDestination(
                   icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
                   label: 'Home',
                 ),
                 const NavigationDestination(
@@ -147,6 +96,7 @@ class WorkoutNavigation extends StatelessWidget {
                 ),
                 const NavigationDestination(
                   icon: Icon(Icons.person_outline_rounded),
+                  selectedIcon: Icon(Icons.person_rounded),
                   label: 'Me',
                 ),
               ],
@@ -156,25 +106,4 @@ class WorkoutNavigation extends StatelessWidget {
       ),
     );
   }
-}
-
-class _HomeIcon extends StatelessWidget {
-  const _HomeIcon({required this.selected});
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 50,
-    height: 38,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(19),
-      border: Border.all(color: selected ? controlFill : panelLine),
-      color: selected ? controlFill : inkBlack,
-    ),
-    child: Icon(
-      selected ? Icons.home_rounded : Icons.home_outlined,
-      size: 29,
-      color: selected ? inkBlack : mutedText,
-    ),
-  );
 }

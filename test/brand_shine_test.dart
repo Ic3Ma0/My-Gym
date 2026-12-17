@@ -40,11 +40,11 @@ void main() {
     }
 
     final start = await frame(0);
-    final left = await frame(165);
-    final bar = await frame(139);
-    final right = await frame(134);
-    final flash = await frame(82);
-    final end = await frame(130);
+    final left = await frame(71);
+    final bar = await frame(60);
+    final right = await frame(58);
+    final flash = await frame(35);
+    final end = await frame(56);
     int blue(ByteData data, int x, int y) =>
         data.getUint8((176 * y + x) * 4 + 2);
     for (final (data, x, y) in [
@@ -61,7 +61,7 @@ void main() {
     }
     expect(blue(left, 133, 88), blue(start, 133, 88));
     expect(blue(right, 41, 88), blue(start, 41, 88));
-    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 121));
     expect(find.byType(ShaderMask), findsNothing);
   });
 }

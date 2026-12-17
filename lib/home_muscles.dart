@@ -1,7 +1,6 @@
 import 'package:flutter/semantics.dart' show SemanticsProperties;
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
 import 'figure_picker.dart';
 import 'muscle_map.dart';
 import 'muscle_orbit.dart';
@@ -53,11 +52,10 @@ class HomeMuscles extends StatelessWidget {
           void select(Muscle muscle) {
             showModalBottomSheet<void>(
               context: context,
-              backgroundColor: panel,
               showDragHandle: true,
               isScrollControlled: true,
               useSafeArea: true,
-              builder: (_) => _details(muscle),
+              builder: (context) => _details(context, muscle),
             );
           }
 
@@ -103,13 +101,15 @@ class HomeMuscles extends StatelessWidget {
                     IgnorePointer(
                       child: ClipPath(
                         clipper: _TierClip(layer.value),
-                        child: ColorFiltered(
-                          colorFilter: _tint(layer.key),
-                          child: Image.asset(
-                            back ? figure.back : figure.front,
-                            fit: BoxFit.fill,
-                          ),
-                        ),
+                        child: figure == DemoFigure.male
+                            ? standingTint(back, layer.key)
+                            : ColorFiltered(
+                                colorFilter: _tint(layer.key),
+                                child: Image.asset(
+                                  back ? figure.back : figure.front,
+                                  fit: BoxFit.fill,
+                                ),
+                              ),
                       ),
                     ),
                   CustomPaint(painter: overlay),
@@ -120,7 +120,7 @@ class HomeMuscles extends StatelessWidget {
         },
       );
 
-  Widget _details(Muscle muscle) {
+  Widget _details(BuildContext context, Muscle muscle) {
     // Use the overview's exact cutoff for today, including in-progress sets.
     final recent = [
       ...data.todayExercises.values.expand((sets) => sets),
@@ -155,10 +155,10 @@ class HomeMuscles extends StatelessWidget {
                 Expanded(
                   child: Text(
                     '${muscle.label} · 近 7 天',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: bodyWhite,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 ),
@@ -166,15 +166,25 @@ class HomeMuscles extends StatelessWidget {
               ],
             ),
             if (groups.isEmpty)
-              const Text('近 7 天还没有练到这里', style: TextStyle(color: mutedText))
+              Text(
+                '近 7 天还没有练到这里',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              )
             else ...[
               Text(
                 '覆盖 $count 组 · 目标 ${muscle.target} 组',
-                style: const TextStyle(color: bodyWhite),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
               ),
-              const Text(
+              Text(
                 '主练每组计 1 组，协同每组计 0.5 组',
-                style: TextStyle(color: mutedText, fontSize: 13),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 13,
+                ),
               ),
               for (final group in groups.entries) ...[
                 const Divider(height: 24),
@@ -191,14 +201,19 @@ class HomeMuscles extends StatelessWidget {
                     ),
                     Text(
                       group.key.primary ? '主练' : '协同',
-                      style: const TextStyle(color: bodyWhite),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '${group.key.day.month} 月 ${group.key.day.day} 日 · ${group.value.length} 组',
-                  style: const TextStyle(color: mutedText, fontSize: 13),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
@@ -225,8 +240,8 @@ class HomeMuscles extends StatelessWidget {
 // Coordinates are in the original 552 × 1320 front/back renders.
 // Each path describes the left half. Keep the midline free for definition.
 Map<Muscle, Path> _contours(DemoFigure figure, bool back) {
-  final female = figure == DemoFigure.female;
-  final arm = female ? 19.0 : 0.0;
+  if (figure == DemoFigure.male) return standingPaths(back);
+  const arm = 19.0;
   return {
     Muscle.shoulders: Path()
       ..moveTo(171 + arm, 259)
@@ -239,7 +254,7 @@ Map<Muscle, Path> _contours(DemoFigure figure, bool back) {
         ..moveTo(271, 278)
         ..quadraticBezierTo(235, 266, 191, 275)
         ..quadraticBezierTo(165, 297, 161 + arm, 332)
-        ..cubicTo(173 + arm, 383, 219, female ? 415 : 391, 270, 361)
+        ..cubicTo(173 + arm, 383, 219, 415, 270, 361)
         ..close(),
       Muscle.biceps: Path()
         ..moveTo(149 + arm, 333)
@@ -349,7 +364,7 @@ class _Coverage extends CustomPainter {
       final color = n >= muscle.target
           ? const Color(0xffffe8c1)
           : n >= muscle.target / 2
-          ? gold
+          ? const Color(0xffd6bb87)
           : const Color(0xffac875a);
       final path = entry.value;
       (result[color] ??= Path())

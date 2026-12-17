@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:forty_five_lb/design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/bench_motion.dart';
 import 'package:forty_five_lb/bench_motion/wheel.dart';
@@ -28,7 +29,9 @@ void main() {
       final log = MemoryLog();
       await t.pumpWidget(
         MaterialApp(
-          theme: ThemeData.dark(),
+          theme: GymDesign.theme(),
+          darkTheme: GymDesign.theme(Brightness.dark),
+          themeMode: ThemeMode.system,
           home: TrainingPage(
             initialExercise: '上斜哑铃卧推',
             figure: DemoFigure.male,

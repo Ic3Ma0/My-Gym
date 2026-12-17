@@ -1,5 +1,7 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'appearance.dart';
 import 'brand_intro.dart';
 import 'design_system.dart';
 import 'figure_picker.dart';
@@ -11,15 +13,30 @@ import 'workout.dart';
 import 'training_log.dart';
 import 'gym_equipment.dart';
 
-void main() => runApp(const BrandIntro(child: TrainingApp()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  var initial = ThemeMode.light;
+  try {
+    initial = await const AppearanceStore().read();
+  } catch (_) {
+    // A missing platform directory must not block training.
+  }
+  runApp(TrainingApp(initialMode: initial, showIntro: true));
+}
 
 class TrainingApp extends StatefulWidget {
   const TrainingApp({
     super.key,
+    this.initialMode = ThemeMode.light,
+    this.appearanceStore = const AppearanceStore(),
+    this.showIntro = false,
     this.log = const TrainingLog(),
     this.figureStore = const FigureStore(),
     this.gymStore = const GymStore(),
   });
+  final ThemeMode initialMode;
+  final AppearanceStore appearanceStore;
+  final bool showIntro;
   final TrainingLog log;
   final FigureStore figureStore;
   final GymStore gymStore;
@@ -29,6 +46,26 @@ class TrainingApp extends StatefulWidget {
 }
 
 class _TrainingAppState extends State<TrainingApp> {
+  late ThemeMode mode = widget.initialMode;
+  final messenger = GlobalKey<ScaffoldMessengerState>();
+  Future<void> pending = Future.value();
+
+  void select(ThemeMode next) {
+    if (mode == next) return;
+    setState(() => mode = next);
+    pending = pending.then((_) async {
+      try {
+        await widget.appearanceStore.save(next);
+      } catch (_) {
+        if (mounted && next == mode) {
+          messenger.currentState?.showSnackBar(
+            const SnackBar(content: Text('外观未能保存，仅本次生效')),
+          );
+        }
+      }
+    });
+  }
+
   final navigator = GlobalKey<NavigatorState>();
   int homeVersion = 0;
   DemoFigure? _figure;
@@ -140,11 +177,28 @@ class _TrainingAppState extends State<TrainingApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    navigatorKey: navigator,
-    debugShowCheckedModeBanner: false,
-    title: 'My Gym',
-    theme: GymDesign.theme(),
-    home: _home(),
+  Widget build(BuildContext context) => Appearance(
+    mode: mode,
+    select: select,
+    child: MaterialApp(
+      scaffoldMessengerKey: messenger,
+      navigatorKey: navigator,
+      debugShowCheckedModeBanner: false,
+      title: 'My Gym',
+      theme: GymDesign.theme(),
+      darkTheme: GymDesign.theme(Brightness.dark),
+      themeMode: mode,
+      themeAnimationDuration: Duration.zero,
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: Theme.of(context).appBarTheme.systemOverlayStyle!,
+        child: widget.showIntro
+            ? BrandIntro(
+                background: Theme.of(context).scaffoldBackgroundColor,
+                child: child!,
+              )
+            : child!,
+      ),
+      home: _home(),
+    ),
   );
 }

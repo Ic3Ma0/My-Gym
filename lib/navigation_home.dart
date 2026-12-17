@@ -34,9 +34,11 @@ class NavigationHome extends StatefulWidget {
     super.key,
     required this.figure,
     required this.onSaveFigure,
+    this.fromTraining = false,
     this.log = const TrainingLog(),
     this.gymStore = const GymStore(),
   });
+  final bool fromTraining;
   final DemoFigure figure;
   final Future<void> Function(DemoFigure) onSaveFigure;
   final TrainingLog log;
@@ -48,7 +50,8 @@ class NavigationHome extends StatefulWidget {
 
 class _NavigationHomeState extends State<NavigationHome>
     with WidgetsBindingObserver {
-  int tab = 2;
+  DemoFigure? editedFigure;
+  late int tab = widget.fromTraining ? 4 : 2;
   final floorScroll = ScrollController(keepScrollOffset: false);
   @override
   void dispose() {
@@ -163,6 +166,13 @@ class _NavigationHomeState extends State<NavigationHome>
           figure: widget.figure,
           initialExercise: name,
           showNavigation: true,
+          profileBuilder: (_) => NavigationHome(
+            fromTraining: true,
+            figure: widget.figure,
+            onSaveFigure: widget.onSaveFigure,
+            log: widget.log,
+            gymStore: widget.gymStore,
+          ),
           options: options,
           gymStore: widget.gymStore,
         ),
@@ -692,8 +702,13 @@ class _NavigationHomeState extends State<NavigationHome>
     );
     final body = tab == 4
         ? ProfilePage(
-            figure: widget.figure,
-            onSaveFigure: widget.onSaveFigure,
+            figure: editedFigure ?? widget.figure,
+            onSaveFigure: (figure) async {
+              await widget.onSaveFigure(figure);
+              if (mounted && widget.fromTraining) {
+                setState(() => editedFigure = figure);
+              }
+            },
             gymControls: [
               if (excluded == null)
                 gymStatus
@@ -718,7 +733,11 @@ class _NavigationHomeState extends State<NavigationHome>
                               ),
                               Text(
                                 '${[...gymItems, ...options.custom.keys].where((i) => !excluded!.contains(i)).length} 项',
-                                style: const TextStyle(color: bodyWhite),
+                                style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
+                                ),
                               ),
                               const Icon(Icons.chevron_right),
                             ],
@@ -768,8 +787,9 @@ class _NavigationHomeState extends State<NavigationHome>
                 onTap: () => Navigator.push<void>(
                   context,
                   MaterialPageRoute(
-                    builder: (_) =>
-                        ExerciseLibrary.guides(figure: widget.figure),
+                    builder: (_) => ExerciseLibrary.guides(
+                      figure: editedFigure ?? widget.figure,
+                    ),
                   ),
                 ),
               ),
@@ -902,31 +922,37 @@ class _NavigationHomeState extends State<NavigationHome>
                 if (visit == null) return const SizedBox.shrink();
                 final last = visit.sets.last;
                 return Material(
-                  color: tab == 0
-                      ? context.floorColors.surfaceContainer
-                      : panel,
+                  color: Theme.of(context).colorScheme.surfaceContainer,
                   child: ListTile(
                     dense: true,
                     visualDensity: VisualDensity.compact,
                     leading: Icon(
                       Icons.play_circle_outline,
-                      color: tab == 0
-                          ? context.floorColors.onSurface
-                          : bodyWhite,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                     title: Text('继续 · ${last.exercise}'),
                     subtitle: Text(
                       '${perDumbbell(last.exercise) ? '单只 ' : ''}${options.weight(last.kg)} ${options.unit} × ${last.reps} 次',
                     ),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: finishing ? null : () => train(last.exercise),
+                    onTap: finishing
+                        ? null
+                        : widget.fromTraining
+                        ? () => Navigator.pop(context, 0)
+                        : () => train(last.exercise),
                   ),
                 );
               },
             ),
           WorkoutNavigation(
             index: tab,
-            onSelect: (i) => setState(() => tab = i),
+            onSelect: (i) {
+              if (widget.fromTraining) {
+                if (i != tab) Navigator.pop(context, i);
+              } else {
+                setState(() => tab = i);
+              }
+            },
           ),
         ],
       ),
@@ -956,24 +982,27 @@ class HomeDate extends StatelessWidget {
             children: [
               Text(
                 '${date.month}月${date.day}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
-                  color: bodyWhite,
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              const SizedBox.square(
+              SizedBox.square(
                 dimension: 4,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: gold,
+                    color: Theme.of(context).colorScheme.tertiary,
                   ),
                 ),
               ),
               Text(
                 weekday,
-                style: const TextStyle(fontSize: 15, color: mutedText),
+                style: TextStyle(
+                  fontSize: 15,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),

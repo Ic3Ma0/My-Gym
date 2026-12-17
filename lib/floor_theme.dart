@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'brand_theme.dart';
 
-/// Only the Floor route and its sheets use the system palette.
+/// Floor routes share the application palette, including open sheets.
 class FloorTheme extends StatelessWidget {
   const FloorTheme({super.key, required this.child});
   final Widget child;
@@ -57,6 +57,7 @@ class FloorTheme extends StatelessWidget {
     return ThemeData(
       colorScheme: scheme,
       scaffoldBackgroundColor: surface,
+      cardTheme: CardThemeData(color: card, elevation: 0),
       appBarTheme: AppBarThemeData(
         backgroundColor: surface,
         foregroundColor: text,
@@ -66,8 +67,8 @@ class FloorTheme extends StatelessWidget {
       dividerColor: line,
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: text,
-          foregroundColor: surface,
+          backgroundColor: graphite,
+          foregroundColor: bodyWhite,
           minimumSize: const Size(48, 48),
           shape: shape,
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
@@ -98,7 +99,7 @@ class FloorTheme extends StatelessWidget {
             fontFamily: brandFont,
             color: text,
             fontSize: 12,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -107,16 +108,11 @@ class FloorTheme extends StatelessWidget {
 
   static final _light = _theme(Brightness.light);
   static final _dark = _theme(Brightness.dark);
+  static ThemeData theme(Brightness brightness) =>
+      brightness == Brightness.light ? _light : _dark;
+
   @override
-  Widget build(BuildContext context) {
-    final theme = MediaQuery.platformBrightnessOf(context) == Brightness.light
-        ? _light
-        : _dark;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: theme.appBarTheme.systemOverlayStyle!,
-      child: Theme(data: theme, child: child),
-    );
-  }
+  Widget build(BuildContext context) => child;
 }
 
 extension FloorColors on BuildContext {
@@ -126,7 +122,6 @@ extension FloorColors on BuildContext {
       : const Color(0xffdfbe65);
 }
 
-// Routes live above the local Theme. Read brightness again while a sheet is open.
 WidgetBuilder floorRoute(WidgetBuilder builder) =>
     (_) => FloorTheme(child: Builder(builder: builder));
 

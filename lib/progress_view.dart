@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
 import 'design_system.dart';
 import 'training_effects.dart';
 
@@ -130,7 +129,7 @@ class _ProgressViewState extends State<ProgressView> {
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                   leading: Builder(
-                    builder: (_) {
+                    builder: (context) {
                       final entry = catalog
                           .where((x) => x.name == e.name)
                           .firstOrNull;
@@ -158,7 +157,12 @@ class _ProgressViewState extends State<ProgressView> {
                       SizedBox(
                         width: 36,
                         height: 18,
-                        child: CustomPaint(painter: _Chart(e.values)),
+                        child: CustomPaint(
+                          painter: _Chart(
+                            Theme.of(context).colorScheme,
+                            e.values,
+                          ),
+                        ),
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -169,7 +173,9 @@ class _ProgressViewState extends State<ProgressView> {
                             : e.values.first == 0
                             ? e.state
                             : '${e.values.last > e.values.first ? '+' : ''}${((e.values.last / e.values.first - 1) * 100).round()}%',
-                        style: const TextStyle(color: gold),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.tertiary,
+                        ),
                       ),
                     ],
                   ),
@@ -184,7 +190,7 @@ class _ProgressViewState extends State<ProgressView> {
                       children: [
                         Text('${e.days.length} 次训练 · 每场最后一组的工作重量'),
                         Builder(
-                          builder: (_) {
+                          builder: (context) {
                             final active = Workout.active(
                               rows,
                               widget.data.now,
@@ -203,6 +209,7 @@ class _ProgressViewState extends State<ProgressView> {
                           height: 82,
                           child: CustomPaint(
                             painter: _Chart(
+                              Theme.of(context).colorScheme,
                               e.values,
                               grid: true,
                               dates: e.days,
@@ -252,7 +259,8 @@ class _ProgressViewState extends State<ProgressView> {
 }
 
 class _Chart extends CustomPainter {
-  const _Chart(this.values, {this.grid = false, this.dates});
+  final ColorScheme scheme;
+  const _Chart(this.scheme, this.values, {this.grid = false, this.dates});
   final List<double> values;
   final bool grid;
   final List<DateTime>? dates;
@@ -260,7 +268,7 @@ class _Chart extends CustomPainter {
   void paint(Canvas c, Size s) {
     final low = values.reduce(math.min), high = values.reduce(math.max);
     if (grid) {
-      final rule = Paint()..color = Colors.white12;
+      final rule = Paint()..color = scheme.outlineVariant;
       for (var i = 0; i <= 3; i++) {
         c.drawLine(
           Offset(0, i * (s.height - 1) / 3),
@@ -270,7 +278,7 @@ class _Chart extends CustomPainter {
       }
     }
     final p = Paint()
-      ..color = controlFill
+      ..color = scheme.primary
       ..strokeWidth = grid ? 2 : 1.4;
     final path = Path();
     final points = <Offset>[];
@@ -308,11 +316,14 @@ class _Chart extends CustomPainter {
       c.drawCircle(point, grid ? 2.4 : 1.2, p);
     }
     if (grid) {
-      c.drawCircle(points.last, 3, Paint()..color = gold);
+      c.drawCircle(points.last, 3, Paint()..color = scheme.tertiary);
     }
   }
 
   @override
   bool shouldRepaint(_Chart old) =>
-      old.values != values || old.grid != grid || old.dates != dates;
+      old.scheme != scheme ||
+      old.values != values ||
+      old.grid != grid ||
+      old.dates != dates;
 }

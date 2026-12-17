@@ -32,10 +32,12 @@ class TrainingPage extends StatefulWidget {
     this.initialExercise,
     this.plan,
     this.showNavigation = false,
+    this.profileBuilder,
     this.options = const GymOptions(),
     this.gymStore = const GymStore(),
   });
   final bool showNavigation;
+  final WidgetBuilder? profileBuilder;
   final GymOptions options;
   final GymStore gymStore;
   final DemoFigure figure;
@@ -763,8 +765,20 @@ class _TrainingPageState extends State<TrainingPage>
       bottomNavigationBar: widget.showNavigation
           ? WorkoutNavigation(
               index: 0,
-              onSelect: (i) {
-                if (!writing) Navigator.pop(context, i);
+              onSelect: (i) async {
+                if (writing) return;
+                final profile = widget.profileBuilder;
+                if (i == 4 && profile != null) {
+                  // Keep the current exercise, wheel positions and rest clock mounted.
+                  final next = await Navigator.push<int>(
+                    context,
+                    MaterialPageRoute(builder: profile),
+                  );
+                  if (!context.mounted || next == null || next == 0) return;
+                  Navigator.pop(context, next);
+                  return;
+                }
+                Navigator.pop(context, i);
               },
             )
           : null,

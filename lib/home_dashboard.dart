@@ -48,10 +48,10 @@ class HomeDashboard extends StatelessWidget {
       ?status,
     ].join('，');
     final metrics = home.metrics;
-    const rule = VerticalDivider(
+    final rule = VerticalDivider(
       width: 1,
       thickness: 1,
-      color: panelLine,
+      color: Theme.of(context).colorScheme.outlineVariant,
       indent: 4,
       endIndent: 4,
     );
@@ -83,15 +83,17 @@ class HomeDashboard extends StatelessWidget {
                   child: Row(
                     children: [
                       metric(
+                        context,
                         '近 7 天',
                         '${home.sessions}',
                         unit: '次训练',
                         size: 27,
                       ),
                       rule,
-                      metric(metrics.timeLabel, metrics.timeText),
+                      metric(context, metrics.timeLabel, metrics.timeText),
                       rule,
                       metric(
+                        context,
                         '容量',
                         metrics.volumeText(options),
                         unit: options.unit,
@@ -176,62 +178,70 @@ class HomeDashboard extends StatelessWidget {
     );
   }
 
-  Widget metric(String label, String value, {String? unit, double size = 23}) =>
-      Expanded(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 7),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    style: const TextStyle(color: bodyWhite, fontSize: 14),
-                  ),
+  Widget metric(
+    BuildContext context,
+    String label,
+    String value, {
+    String? unit,
+    double size = 23,
+  }) => Expanded(
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 7),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                  fontSize: 14,
                 ),
-                const SizedBox(height: 3),
-                SizedBox(
-                  height: 31,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          value,
-                          style: TextStyle(
-                            fontFamily: trainingNumberFont,
-                            fontWeight: FontWeight.w800,
-                            fontSize: size,
-                            height: 1.1,
-                            color: bodyWhite,
-                          ),
-                        ),
-                        if (unit != null)
-                          Text(
-                            ' $unit',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              height: 1.1,
-                              color: bodyWhite,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+            const SizedBox(height: 3),
+            SizedBox(
+              height: 31,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      value,
+                      style: TextStyle(
+                        fontFamily: trainingNumberFont,
+                        fontWeight: FontWeight.w800,
+                        fontSize: size,
+                        height: 1.1,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
+                    if (unit != null)
+                      Text(
+                        ' $unit',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          height: 1.1,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 
   void openDay(BuildContext context, DateTime date) {
     final valid = rows.where((s) => !s.time.isAfter(home.now)).toList();
@@ -242,7 +252,7 @@ class HomeDashboard extends StatelessWidget {
       showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
-        builder: (_) => SafeArea(
+        builder: (context) => SafeArea(
           child: ListTile(
             title: Text('${date.month} 月 ${date.day} 日'),
             subtitle: const Text('当天没有训练记录'),
@@ -287,7 +297,9 @@ class HomeDashboard extends StatelessWidget {
               child: Text(
                 today ? '今天' : weekday,
                 style: TextStyle(
-                  color: today ? bodyWhite : mutedText,
+                  color: today
+                      ? Theme.of(context).colorScheme.onSurface
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 13,
                 ),
               ),
@@ -296,7 +308,7 @@ class HomeDashboard extends StatelessWidget {
               margin: const EdgeInsets.symmetric(vertical: 3),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: today ? controlFill : null,
+                color: today ? Theme.of(context).colorScheme.primary : null,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: FittedBox(
@@ -306,10 +318,10 @@ class HomeDashboard extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     color: today
-                        ? inkBlack
+                        ? Theme.of(context).colorScheme.surface
                         : count > 0
-                        ? bodyWhite
-                        : mutedText,
+                        ? Theme.of(context).colorScheme.onSurface
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -325,7 +337,11 @@ class HomeDashboard extends StatelessWidget {
                         margin: const EdgeInsets.symmetric(horizontal: 1),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(4),
-                          color: count > 0 ? gold : raisedPanel,
+                          color: count > 0
+                              ? Theme.of(context).colorScheme.tertiary
+                              : Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHigh,
                         ),
                       ),
                     ),

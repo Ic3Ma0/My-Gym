@@ -35,7 +35,7 @@ else:
 finally:
     ROWS.pop()
 
-for commit in ('572c192', '6cbf434'):
+for commit in ('27184e0', 'c7fba7b'):
     with TemporaryDirectory() as directory:
         root = Path(directory)
         tools, models = prepare(root)
@@ -44,7 +44,7 @@ for commit in ('572c192', '6cbf434'):
             path.write_bytes(subprocess.check_output(
                 ['git', 'show', f'{commit}:{path.relative_to(root)}'], cwd=ROOT))
         result = run('node', tools/'check.js', '曲杆弯举', cwd=root)
-        if commit == '572c192':
+        if commit == '27184e0':
             assert result.returncode == 1 and all(reason in result.stderr for reason in (
                 'collapsed elbow section', 'upper arm excursion')), result.stderr
         else:
