@@ -44,6 +44,7 @@ class MainActivity : FlutterActivity() {
                 "start" -> {
                     RestActions.start(this, org.json.JSONObject(call.arguments as Map<*, *>))
                 }
+                "control" -> RestActions.control(this, org.json.JSONObject(call.arguments as Map<*, *>))
                 "sync" -> RestActions.sync(this, org.json.JSONObject(call.arguments as Map<*, *>))
                 "read" -> Unit
                 "open" -> {

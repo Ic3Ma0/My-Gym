@@ -1,4 +1,5 @@
-import 'dart:async';
+import 'floor_rest_panel.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -34,7 +35,8 @@ class QuickSetPanel extends StatelessWidget {
     required this.goal,
     required this.last,
     required this.justSaved,
-    required this.restSince,
+    required this.onRest,
+    required this.onExpired,
     this.restClock,
     required this.previousVisit,
     this.comparison,
@@ -66,7 +68,8 @@ class QuickSetPanel extends StatelessWidget {
   final double kg;
   final int reps, completed, goal;
   final TrainingSet? last, justSaved;
-  final DateTime? restSince;
+  final ValueChanged<String> onRest;
+  final VoidCallback onExpired;
   final RestClock? restClock;
   final String? previousVisit, comparison;
   final bool writing;
@@ -183,21 +186,23 @@ class QuickSetPanel extends StatelessWidget {
           ],
         );
 
-  Widget benchControls(BuildContext context) {
+  Widget benchControls(BuildContext context, {bool resting = false}) {
     const muted = TextStyle(color: mutedText, fontSize: 13);
     String count(double value) => value.round().toString();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('主练 胸大肌  ·  协同 前三角肌、肱三头肌', style: muted),
-        const SizedBox(height: 5),
-        Text(
-          benchHistory == null ? '暂无上次成绩' : '上次  $benchHistory',
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        if (note.isNotEmpty) Text(note, style: muted),
-        if (hint != null) Text(hint!, style: muted),
-        const SizedBox(height: 12),
+        if (!resting) ...[
+          const Text('主练 胸大肌  ·  协同 前三角肌、肱三头肌', style: muted),
+          const SizedBox(height: 5),
+          Text(
+            benchHistory == null ? '暂无上次成绩' : '上次  $benchHistory',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          if (note.isNotEmpty) Text(note, style: muted),
+          if (hint != null) Text(hint!, style: muted),
+          const SizedBox(height: 12),
+        ],
         Text(
           '$weightTitle · ${options.unit}    每档 ${options.weight(step)} ${options.unit}',
           style: muted,
@@ -236,36 +241,181 @@ class QuickSetPanel extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 22),
-                child: goalPicker,
+            if (!resting)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 22),
+                  child: goalPicker,
+                ),
               ),
-            ),
           ],
         ),
         const SizedBox(height: 6),
-        if (completed >= goal)
-          status
-        else
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 8,
-            children: [
-              Text(
-                '本场已记 $completed 组',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              status,
-            ],
-          ),
-        if (completed > 0)
-          SetProgress(completed: completed, goal: goal, feedback: feedback),
-        if (completed > 0 && previousVisit != null)
-          Text(previousVisit!, style: muted),
-        Text('目标  $target', style: muted),
+        if (!resting) ...[
+          if (completed >= goal)
+            status
+          else
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
+              children: [
+                Text(
+                  '本场已记 $completed 组',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                status,
+              ],
+            ),
+          if (completed > 0)
+            SetProgress(completed: completed, goal: goal, feedback: feedback),
+          if (completed > 0 && previousVisit != null)
+            Text(previousVisit!, style: muted),
+          Text('目标  $target', style: muted),
+        ],
         const SizedBox(height: 8),
       ],
+    );
+  }
+
+  Widget adjust(String label, IconData icon, VoidCallback? fn) =>
+      IconButton.filledTonal(
+        style: IconButton.styleFrom(
+          backgroundColor: raisedPanel,
+          foregroundColor: bodyWhite,
+        ),
+        tooltip: label,
+        onPressed: writing ? null : fn,
+        icon: Icon(icon),
+      );
+  Widget restBody(BuildContext context) {
+    final weight = options.weight(kg);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.7, end: 1),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 140),
+      builder: (_, value, child) => Opacity(opacity: value, child: child),
+      child: LayoutBuilder(
+        builder: (context, bounds) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: bounds.maxHeight),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (bench != null) Text('本场已记 $completed 组'),
+                    Row(
+                      children: [
+                        Expanded(child: status),
+                        Flexible(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: goalPicker,
+                          ),
+                        ),
+                      ],
+                    ),
+                    SetProgress(
+                      completed: completed,
+                      goal: goal,
+                      feedback: feedback,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                FloorRestPanel(
+                  clock: restClock!,
+                  compact: bounds.maxHeight < 480,
+                  onAction: writing ? null : onRest,
+                  onExpired: onExpired,
+                ),
+                const SizedBox(height: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      completed >= goal ? '加练 · 可提前记组' : '下一组 · 可提前记组',
+                      style: const TextStyle(color: mutedText),
+                    ),
+                    const SizedBox(height: 6),
+                    if (bench != null)
+                      benchControls(context, resting: true)
+                    else ...[
+                      Row(
+                        children: [
+                          adjust(
+                            '减少重量',
+                            Icons.remove,
+                            kg > 0
+                                ? () => onWeight(math.max(0, kg - step))
+                                : null,
+                          ),
+                          Expanded(
+                            child: Tooltip(
+                              message: '选择重量档位',
+                              child: TextButton(
+                                onPressed: writing
+                                    ? null
+                                    : () => chooseWeight(context),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    bodyweight && kg == 0
+                                        ? '自重'
+                                        : '${perDumbbell(name) ? "单只 " : ""}$weight ${options.unit}',
+                                    style: const TextStyle(
+                                      fontSize: 26,
+                                      color: bodyWhite,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          adjust('增加重量', Icons.add, () => onWeight(kg + step)),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          adjust(
+                            '减少次数',
+                            Icons.remove,
+                            reps > 1 ? () => onReps(reps - 1) : null,
+                          ),
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '$reps 次',
+                                style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                          adjust('增加次数', Icons.add, () => onReps(reps + 1)),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -274,16 +424,6 @@ class QuickSetPanel extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final weight = options.weight(kg);
     final firstRep = math.max(1, reps - 2);
-    Widget adjust(String label, IconData icon, VoidCallback? fn) =>
-        IconButton.filledTonal(
-          style: IconButton.styleFrom(
-            backgroundColor: raisedPanel,
-            foregroundColor: bodyWhite,
-          ),
-          tooltip: label,
-          onPressed: writing ? null : fn,
-          icon: Icon(icon),
-        );
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
@@ -292,7 +432,9 @@ class QuickSetPanel extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (bench case final prefs?)
+              if (restClock != null && feedback.value == 1)
+                Expanded(child: restBody(context))
+              else if (bench case final prefs?)
                 Expanded(
                   child: BenchPanel(
                     key: ValueKey(name),
@@ -545,14 +687,6 @@ class QuickSetPanel extends StatelessWidget {
                 bodyweight: bodyweight,
                 next: setResult(kg, reps, options, bodyweight),
                 onSave: writing ? null : onSave,
-                rest: restClock == null && restSince == null
-                    ? null
-                    : _RestSince(
-                        key: ValueKey<Object?>(restClock ?? restSince),
-                        clock: restClock,
-                        time: restSince,
-                        rest: options.rest,
-                      ),
               ),
               if (today != null) today! else const SizedBox(height: 12),
             ],
@@ -584,74 +718,6 @@ class _BestNotice extends StatelessWidget {
               fontSize: 20,
               fontWeight: FontWeight.w800,
             ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _RestSince extends StatefulWidget {
-  const _RestSince({super.key, this.clock, this.time, required this.rest});
-  final int rest;
-  final RestClock? clock;
-  final DateTime? time;
-  @override
-  State<_RestSince> createState() => _RestSinceState();
-}
-
-class _RestSinceState extends State<_RestSince> {
-  Timer? timer;
-  int get remaining =>
-      widget.clock?.seconds(DateTime.now()) ??
-      math.max(
-        0,
-        widget.rest - DateTime.now().difference(widget.time!).inSeconds,
-      );
-  @override
-  void initState() {
-    super.initState();
-    if (widget.clock?.paused != null) return;
-    timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (remaining == 0) {
-        t.cancel();
-      }
-      setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final seconds = remaining;
-    final label = widget.clock?.paused != null ? '休息已暂停' : '休息';
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          seconds == 0
-              ? Icons.check_rounded
-              : widget.clock?.paused != null
-              ? Icons.pause_rounded
-              : Icons.timer_outlined,
-          size: 18,
-          color: seconds == 0 ? gold : mutedText,
-        ),
-        const SizedBox(width: 6),
-        Text(
-          seconds == 0
-              ? '休息结束'
-              : '$label ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')} · 可提前记组',
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: bodyWhite,
-            fontFeatures: [FontFeature.tabularFigures()],
           ),
         ),
       ],

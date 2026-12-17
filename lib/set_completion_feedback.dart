@@ -53,7 +53,10 @@ class SetProgress extends StatelessWidget {
                                   final fraction = reduced || i + 1 != completed
                                       ? 1.0
                                       : Curves.easeOutCubic.transform(
-                                          (feedback.value * 4).clamp(0.0, 1.0),
+                                          (feedback.value * 1.5).clamp(
+                                            0.0,
+                                            1.0,
+                                          ),
                                         );
                                   return FractionallySizedBox(
                                     widthFactor: fraction,
@@ -90,7 +93,6 @@ class SetCompletionButton extends StatelessWidget {
     required this.bodyweight,
     required this.onSave,
     required this.onNext,
-    required this.rest,
   });
   final Animation<double> feedback;
   final TrainingSet? saved;
@@ -99,7 +101,6 @@ class SetCompletionButton extends StatelessWidget {
   final GymOptions options;
   final bool bodyweight;
   final VoidCallback? onSave, onNext;
-  final Widget? rest;
 
   @override
   Widget build(BuildContext context) {
@@ -113,11 +114,6 @@ class SetCompletionButton extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (rest != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: FittedBox(fit: BoxFit.scaleDown, child: rest),
-          ),
         AnimatedBuilder(
           animation: feedback,
           builder: (context, _) {

@@ -50,7 +50,7 @@ class _TrainingPageState extends State<TrainingPage>
   late final feedback = AnimationController(
     vsync: this,
     value: 1,
-    duration: const Duration(milliseconds: 1050),
+    duration: const Duration(milliseconds: 300),
     animationBehavior: AnimationBehavior.preserve,
   );
   late GymOptions options = widget.options;
@@ -152,11 +152,19 @@ class _TrainingPageState extends State<TrainingPage>
   }
 
   Future<void> rest(String method, [Map<String, Object?>? args]) async {
-    if (!RestNotification.enabled) return;
     final request = ++restRequest;
     final value = await RestNotification.request(method, args);
     if (!mounted || request != restRequest) return;
-    setState(() => clock = value?.workout == workoutId ? value : null);
+    final latest = sets
+        .where((r) => r.workout == workoutId && !r.supplemental)
+        .firstOrNull;
+    final valid =
+        value != null &&
+        value.workout == workoutId &&
+        latest != null &&
+        restSource(latest) == value.source &&
+        !value.expired(DateTime.now());
+    setState(() => clock = valid ? value : null);
     if (method == 'read' &&
         clock != null &&
         sets.any((r) => restSource(r) == clock!.source)) {
@@ -240,8 +248,7 @@ class _TrainingPageState extends State<TrainingPage>
       final next = await widget.log.read();
       if (mounted && !writing && identical(before, sets)) {
         // Merely opening the notification shade must not invalidate Undo.
-        if (RestNotification.enabled &&
-            before.length == next.length &&
+        if (before.length == next.length &&
             before.asMap().entries.every(
               (e) => mapEquals(e.value.toJson(), next[e.key].toJson()),
             )) {
@@ -253,7 +260,7 @@ class _TrainingPageState extends State<TrainingPage>
           _saved.clear();
           best = null;
         });
-        syncHint();
+        readRest();
       }
     } catch (_) {
       if (mounted) setState(() => error = '锁屏记录读取失败，请重新进入动作');
@@ -416,7 +423,7 @@ class _TrainingPageState extends State<TrainingPage>
             'removed': true,
           });
         }
-      } else if (RestNotification.enabled) {
+      } else {
         final now = DateTime.now();
         rest('start', {
           'workout': nextUndo.workout,
@@ -436,6 +443,7 @@ class _TrainingPageState extends State<TrainingPage>
       }
       if (mounted) {
         setState(() {
+          clock = null;
           best = nextUndo == null ? null : weightBest(nextUndo, sets);
           sets = next;
           if (nextUndo == null) {
@@ -447,7 +455,9 @@ class _TrainingPageState extends State<TrainingPage>
         if (nextUndo == null) {
           feedback.value = 1;
         } else {
-          feedback.forward(from: 0);
+          feedback.forward(from: 0).whenCompleteOrCancel(() {
+            if (mounted && feedback.isCompleted) setState(() {});
+          });
           final reached =
               next
                   .where(
@@ -620,7 +630,7 @@ class _TrainingPageState extends State<TrainingPage>
         .reversed
         .toList();
     final lastInSession = current.lastOrNull;
-    final restSet = current.where((s) => !s.supplemental).lastOrNull;
+    final active = clock;
     final saved = identical(lastInSession, undoTarget) ? undoTarget : null;
     final goal = goals[name] ?? 3;
     final comparison = saved?.kg == kg && previous != null && best == null
@@ -668,13 +678,18 @@ class _TrainingPageState extends State<TrainingPage>
           : previous == null
           ? null
           : '上次  ${setLine(previous.sets, options)}',
-      restClock: clock,
-      restSince:
-          !RestNotification.enabled &&
-              restSet != null &&
-              DateTime.now().difference(restSet.time).inSeconds < options.rest
-          ? restSet.time
-          : null,
+      restClock: active,
+      onRest: (action) {
+        if (active == null || !identical(active, clock) || writing) return;
+        rest('control', {
+          'workout': active.workout,
+          'source': active.source,
+          'action': action,
+        });
+      },
+      onExpired: () {
+        if (identical(clock, active)) setState(() => clock = null);
+      },
       name: name,
       detail: entry == null ? '' : '${entry.region} · ${entry.equipment} · ',
       kg: kg,

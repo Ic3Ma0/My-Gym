@@ -87,9 +87,11 @@ void main() {
     await save(t);
     expect(log.rows, hasLength(1));
     await t.tap(find.byTooltip('增加重量'));
-    await t.pump(const Duration(milliseconds: 420));
+    await t.pump(const Duration(milliseconds: 80));
     expect(t.widget<FractionallySizedBox>(fill).widthFactor, 1);
     expect(find.text('第 1 组完成 · 自重 × 8 次'), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 40));
+    expect(find.textContaining('第 1 组完成'), findsNothing);
     await t.pumpAndSettle();
     expect(find.text('第 2 组 · '), findsOneWidget);
     expect(find.text('记下 5 kg × 8 次'), findsOneWidget);

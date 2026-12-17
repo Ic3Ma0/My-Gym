@@ -14,27 +14,7 @@ class RestActions : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val state = current(context) ?: return
         if (intent.data?.lastPathSegment != state.getString("revision")) return
-        val now = System.currentTimeMillis()
-        when (intent.action) {
-            "skip" -> clear(context)
-            "pause" -> {
-                state.put("paused", (state.getLong("end") - now).coerceAtLeast(0))
-                save(context, state)
-            }
-            "resume" -> {
-                state.put("end", now + state.getLong("paused"))
-                state.remove("paused")
-                save(context, state)
-            }
-            "add" -> {
-                val key = if (state.has("paused")) "paused" else "end"
-                state.put(key, state.getLong(key) + 15000)
-                state.put("duration", state.getLong("duration") + 15000)
-                save(context, state)
-            }
-            "expiry" -> render(context)
-            else -> return
-        }
+        control(context, state, intent.action ?: return)
         changed?.invoke()
     }
 
@@ -55,6 +35,37 @@ class RestActions : BroadcastReceiver() {
             if (remaining(s) > 0 && System.currentTimeMillis() < s.getLong("expires")) return s
             clear(c)
             return null
+        }
+
+        fun control(c: Context, args: JSONObject) {
+            val state = current(c) ?: return
+            if (args.optString("workout") != state.getString("workout") ||
+                args.optString("source") != state.getString("source")) return
+            control(c, state, args.getString("action"))
+        }
+
+        private fun control(c: Context, state: JSONObject, action: String) {
+            val now = System.currentTimeMillis()
+            val left = state.optLong("paused", state.getLong("end") - now)
+            if (left <= 0) return clear(c)
+            when (action) {
+                "skip" -> return clear(c)
+                "pause" -> state.put("paused", left)
+                "resume" -> {
+                    state.put("end", now + left)
+                    state.remove("paused")
+                }
+                "add", "subtract" -> {
+                    val delta = if (action == "add") 15000L else -15000L
+                    if (left + delta <= 0) return clear(c)
+                    val key = if (state.has("paused")) "paused" else "end"
+                    state.put(key, state.getLong(key) + delta)
+                    state.put("duration", (state.getLong("duration") + delta).coerceAtLeast(1L))
+                }
+                "expiry" -> return render(c)
+                else -> return
+            }
+            save(c, state)
         }
 
         fun start(c: Context, data: JSONObject) {
