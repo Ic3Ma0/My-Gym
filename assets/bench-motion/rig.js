@@ -9,6 +9,9 @@ function createMotionRig(family,equipment,fit=maleFit) {
   const {upper,fore,hip,knee,ankle}=fit;
   const bench=family==='press',pull=family==='pull',squat=family==='squat';
   const row=family==='row',hinge=row||family==='rdl';
+  const overhead=family==='overhead',seated=overhead&&equipment==='db';
+  const sitting=pull||seated;
+  let tuck=0;
   const origin=new V(),shin=new Q(),thigh=new Q(),spine=new Q();
   const anklePt=new V(),kneePt=new V(),axis=new V(1,0,0);
   const vertical=new V(0,1,0);
@@ -24,10 +27,10 @@ function createMotionRig(family,equipment,fit=maleFit) {
   function solve(t){
     // Work upwards from the planted ankle. Both leg segment lengths stay fixed.
     const fold=row?1:t;
-    const flex=hinge?.035+(row?.435:.35)*fold:pull?1.54:squat?.08+1.52*t:.035;
+    const flex=hinge?.035+(row?.435:.35)*fold:sitting?1.54:squat?.08+1.52*t:.035;
     let lean=hinge?(row?1.12:1.30*t):pull?-.18:squat?.045+.58*t:0;
-    const shinAngle=hinge?(row?.06:.035-.08*t):pull?0:squat?.06+.48*t:.035;
-    anklePt.set(0,ankle-fit.sole,pull?.09:.012);
+    const shinAngle=hinge?(row?.06:.035-.08*t):sitting?0:squat?.06+.48*t:.035;
+    anklePt.set(0,ankle-fit.sole,sitting?.09:.012);
     shin.setFromAxisAngle(axis,shinAngle);
     thigh.setFromAxisAngle(axis,-flex);
     kneePt.set(0,knee-ankle,0).applyQuaternion(shin).add(anklePt);
@@ -38,9 +41,11 @@ function createMotionRig(family,equipment,fit=maleFit) {
       lean=Math.atan2(.061,back)+Math.asin((.008+.019*t-origin.z)/Math.hypot(back,.061));
     }
     spine.setFromAxisAngle(axis,lean);
+    if(overhead&&!seated)tuck=(.010+.019*smooth(0,.19,t))*(1-smooth(.54,.84,t));
   }
   function skin(p,x,y,z,side){
     torso(p,x,y,z);
+    if(tuck)p.z-=tuck*smooth(.79,.884,y);
     if(y>.55)return;
     const spread=(squat?.031:.014)*side*smooth(.48,.29,y)*smooth(0,.03,Math.abs(x));
     tmp.set(x+spread,y-hip,z).applyQuaternion(thigh).add(origin);
@@ -97,6 +102,22 @@ function createMotionRig(family,equipment,fit=maleFit) {
       E.copy(S).add(tmp.set(s*Math.sin(a),-Math.cos(a),.115).setLength(upper));
       g.rotation.set(flex,s*pi/2,roll,'ZXY');
       target.copy(E).add(tmp.set(0,fore,0).applyQuaternion(g.quaternion));
+    }else if(overhead){
+      // Elevate the shoulder girdle and guide the upper arm in the scapular
+      // plane. Solve the vertical wrist component from the fixed forearm.
+      const rise=smooth(.03,1,t);
+      // Rotate the lateral shoulder landmark about the clavicular base.
+      const rotation=.62*rise;
+      S.y+=.048*Math.sin(rotation);
+      S.x-=s*.048*(1-Math.cos(rotation));
+      S.z+=.006*rise;
+      const a=(seated?-.61:-.68)+(seated?1.96:1.88)*t;
+      const plane=(seated?.37:.74)*(1-.87*rise);
+      E.copy(S).add(tmp.set(s*Math.cos(plane)*Math.cos(a),Math.sin(a),
+        Math.sin(plane)*Math.cos(a)).multiplyScalar(upper));
+      const x=s*(seated?.245-.111*rise:.209);
+      const z=seated?origin.z+.062-.045*rise:.098-.086*smooth(.52,.91,t);
+      target.set(x,E.y+Math.sqrt(fore**2-(x-E.x)**2-(z-E.z)**2),z);
     }else if(family==='curl'){
       const start=equipment==="db"?.535:.43;
       const a=start+(2.45-start)*t;
@@ -117,7 +138,13 @@ function createMotionRig(family,equipment,fit=maleFit) {
     }
     g.position.copy(target);
     const u=tmp.subVectors(E,S).normalize(),v=aux.subVectors(target,E).normalize();
-    if(bench){
+    if(overhead){
+      // Going from bind-down to overhead crosses the antipode. Carry one
+      // frame from the shoulder down the chain instead of rolling each
+      // bone independently through a half-turn at lockout.
+      b.upper.setFromUnitVectors(bend.set(s*.039,-.157,.01).normalize(),u).multiply(bind);
+      b.lower.setFromUnitVectors(u,v).multiply(b.upper);
+    }else if(bench){
       b.upper.setFromUnitVectors(bend.set(s*.039,.01,.157).normalize(),u);
       b.lower.setFromUnitVectors(bend.set(s*.022,.006,.11).normalize(),v);
     } else {

@@ -8,7 +8,31 @@ global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>(
 for(const path of ['assets/muscle-orbit/mesh','design/exercise-motion/rows',
     ...['three','motion','legs','grip','equipment','rig','scene'].map(f=>'assets/bench-motion/'+f)])
   vm.runInThisContext(fs.readFileSync(root+path+'.js','utf8'));
-T.WebGLRenderer=class {setPixelRatio(){} dispose(){} forceContextLoss(){}};
+let scene,camera;
+T.WebGLRenderer=class {
+  setPixelRatio(){} dispose(){} forceContextLoss(){} setSize(){}
+  getPixelRatio(){return 1}
+  render(s,c){scene=s;camera=c;}
+};
+function checkFraming(model){
+  // Test the real projected rim, end caps, hands and feet at unit zoom.
+  const point=new T.Vector3(),matrix=model.bar.matrix.clone();
+  for(const [yaw,pitch] of [[0,.03],[Math.PI/2,.03],[.56,.30],[1.57,.66]]){
+    model.render(yaw,pitch,1);
+    scene.updateMatrixWorld(true);
+    camera.updateMatrixWorld(true);
+    const view=camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse);
+    scene.traverse(obj=>{
+      if(!obj.isMesh||obj.geometry.type==='PlaneGeometry')return;
+      const attr=obj.geometry.attributes.position;
+      matrix.multiplyMatrices(view,obj.matrixWorld);
+      for(let i=0;i<attr.count;i++){
+        point.fromBufferAttribute(attr,i).applyMatrix4(matrix);
+        if(Math.max(Math.abs(point.x),Math.abs(point.y))>.995)throw Error('clipped overhead view');
+      }
+    });
+  }
+}
 const near=(a,b,e=1e-6)=>assert(Math.abs(a-b)<e,a+' != '+b);
 const p=new T.Vector3();
 const filters=process.argv.slice(2);
@@ -22,7 +46,8 @@ let sample;
 for(const [name,family,gear,degrees] of rows){
   if(filters.length&&!filters.includes(name)&&!filters.includes(family))continue;
   try {
-  const model=createPress({},vertices,indices,family,gear);
+  const overhead=family==='overhead';
+  const model=createPress({clientWidth:280,clientHeight:260},vertices,indices,family,gear);
   model.theme(false);
   const form=formCheck(model,name,family,gear);
   let gap=1,plate=1,range=0,last,foot,first,rope;
@@ -32,6 +57,7 @@ for(const [name,family,gear,degrees] of rows){
     const t=.5-.5*Math.cos(j*Math.PI/32);
     const cable=model.pose(degrees||0,t);
     form(j);
+    if(overhead&&j<=32&&j%4===0)checkFraming(model);
     if(cable){
       rope??=cable.front+cable.rear;
       near(rope,cable.front+cable.rear);
@@ -82,8 +108,23 @@ for(const [name,family,gear,degrees] of rows){
         near(Math.abs(axis.dot(new T.Vector3(1,0,0).applyQuaternion(grip.quaternion))),1);
       }
     }
-    if(j%4 && family!=='rdl' && family!=='row')continue;
+    if(j%4 && !overhead && family!=='rdl' && family!=='row')continue;
     let frameGap=1;
+    const disks=[];
+    if(overhead&&gear==='db'){
+      for(const {grip} of arms){
+        const handle=grip.children[0];
+        grip.updateMatrixWorld(true);
+        near(new T.Vector3().setFromMatrixPosition(handle.matrixWorld).distanceTo(grip.position),0);
+        near(Math.abs(new T.Vector3(0,1,0).transformDirection(handle.matrixWorld).x),1);
+        const plates=grip.children.filter(c=>c.geometry?.parameters.radiusTop===.056);
+        assert.equal(plates.length,2);
+        disks.push(plates.map(c=>({
+          inverse:c.matrixWorld.clone().invert(),radius:c.geometry.parameters.radiusTop,
+          half:c.geometry.parameters.height/2
+        })));
+      }
+    }
     if(gear!=='free'){
       for(const arm of arms){
         const palm=arm.grip.children.at(-1);
@@ -108,16 +149,16 @@ for(const [name,family,gear,degrees] of rows){
         if(!foot.has(i))foot.set(i,p.clone());
         near(foot.get(i).distanceTo(p),0);
       }
-      if(family==='raise' && v.arm===1 && Math.abs(v.y-.53)<.003 && v.x>0){
+      if((overhead||family==='raise') && v.arm===1 && Math.abs(v.y-.53)<.003 && v.x>0){
         const b=arms[1];
         const axis=b.grip.position.clone().sub(b.elbow).normalize();
         delta.subVectors(p,b.elbow);
         cuff=Math.max(cuff,delta.cross(axis).length());
       }
       if(v.arm>.1)continue;
-      if(cable){
+      if(cable||overhead&&gear==='db'){
         if(Math.abs(p.x)<.082 && p.z>-.19 && p.z<-.01 && v.y<.57)seat=Math.min(seat,p.y);
-        if(v.y<.48 && v.y>.21)pad=Math.min(pad,Math.hypot(p.z-.004,p.y-pullFit.pad));
+        if(cable && v.y<.48 && v.y>.21)pad=Math.min(pad,Math.hypot(p.z-.004,p.y-pullFit.pad));
       }
       const radius=Math.hypot(p.y-h.y,p.z-h.z);
       if(gear==='bar'||gear==='cable')frameGap=Math.min(frameGap,radius-.009);
@@ -126,7 +167,13 @@ for(const [name,family,gear,degrees] of rows){
         delta.addScaledVector(d,-Math.max(0,Math.min(1,delta.dot(d)/d.lengthSq())));
         gap=Math.min(gap,delta.length()-.009);
       }
-      if(gear==='db'){
+      if(overhead&&gear==='db'){
+        for(const disk of disks[+(p.x>0)]){
+          delta.copy(p).applyMatrix4(disk.inverse);
+          plate=Math.min(plate,Math.max(Math.abs(delta.y)-disk.half,
+            Math.hypot(delta.x,delta.z)-disk.radius));
+        }
+      }else if(gear==='db'){
         // Compare the actual side to its bell (neutral grips are mirrored).
         const hand=arms[+(p.x>0)].grip;
         p.sub(hand.position).applyQuaternion(hand.quaternion.clone().invert());
@@ -139,10 +186,17 @@ for(const [name,family,gear,degrees] of rows){
       near(seat,pullFit.seat+.0225,.002);
       near(pad,.034,.002);
     }
-    if(family==='raise')assert(cuff>.011 && cuff<.026,'wrist radius '+cuff);
+    if(overhead && gear==='db'){
+      const pad=scene.getObjectByName('seat');
+      pad.geometry.computeBoundingBox();
+      const surface=pad.geometry.boundingBox.clone().applyMatrix4(pad.matrixWorld);
+      assert(Math.abs(seat-surface.max.y)<.0005,'seated support');
+      assert(plate>.015,'dumbbell head clearance');
+    }
+    if(overhead && gear==='bar')assert(frameGap>.006,'bar face clearance');
+    if(overhead||family==='raise')assert(cuff>.011 && cuff<.026,'wrist radius '+cuff);
     gap=Math.min(gap,frameGap);
     if(family==='rdl'||family==='row'){
-
       assert(frameGap>.001 && (family==='row'&&j!==32 || frameGap<.016),'shaft clearance '+frameGap);
       assert(h.y>.112,'plate hits floor');
     }

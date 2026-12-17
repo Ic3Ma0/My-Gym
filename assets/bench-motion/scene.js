@@ -1,7 +1,8 @@
 // Coordinates in body heights. +Y up, +Z toward feet, X across bench.
 function createPress(canvas,vertices,indices,family='press',equipment='db') {
   const bench=family==='press',pull=family==='pull',curl=family==='curl';
-  const sweep=curl||family==='row'||bench||pull||(family==='squat'&&equipment==='bar');
+  const overhead=family==='overhead',seated=overhead&&equipment==='db';
+  const sweep=overhead||curl||family==='row'||bench||pull||(family==='squat'&&equipment==='bar');
   const motion=createMotionRig(family,equipment);
   const V = T.Vector3, pi = Math.PI;
   const scene = new T.Scene(), camera = new T.OrthographicCamera(-1,1,1,-1,.01,10);
@@ -67,7 +68,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
   contact(0,0,.78,bench?1.34:.56);
   if(bench)for(const z of [-.41,.142]) contact(0,z,.51,.144);
   const arms=[-1,1].map(side=>{
-    contact(side*(bench?.135:.104),bench?.275:pull?.139:.055,.16,.29);
+    contact(side*(bench?.135:.104),bench?.275:pull||seated?.139:.055,.16,.29);
     const grip=new T.Group();
     scene.add(grip);
     if(equipment==="db"){
@@ -87,7 +88,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
     if(curl)palm.rotation.y=pi;
     grip.add(palm);
     wrapGrip(palm,side,glove,equipment==='free');
-    return {side,grip,sweep:sweep?createElbowSweep(bench||pull||family==='squat'):null,shoulder:new V(),elbow:new V(),upper:new T.Quaternion(),lower:new T.Quaternion()};
+    return {side,grip,sweep:sweep?createElbowSweep(overhead||bench||pull||family==='squat'):null,shoulder:new V(),elbow:new V(),upper:new T.Quaternion(),lower:new T.Quaternion()};
   });
 
   const bytes = data => Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer;
@@ -167,7 +168,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
     const lat=(1-arm)*smooth(-.005,-.032,z)*smooth(.015,.055,u)*smooth(.592,.666,y)*smooth(.775,.73,y);
     const quad=(1-arm)*smooth(.004,.042,z)*smooth(.28,.331,y)*smooth(.474,.414,y);
     const glute=(1-arm)*smooth(.01,-.025,z)*smooth(.389,.441,y)*smooth(.565,.515,y);
-    const main=family==='neutral'?0:bench?pec:curl?biceps:pull||family==='row'?lat:family==='rdl'?glute:family==='raise'?delt:Math.max(glute,quad);
+    const main=family==='neutral'?0:bench?pec:curl?biceps:pull||family==='row'?lat:family==='rdl'?glute:overhead||family==='raise'?delt:Math.max(glute,quad);
     return {x,y,z,side,arm,base,pec:main,delt:bench?delt:0,tri:bench?tri:pull?biceps:0,ao:shade*Math.pow(Math.max(.16,raw[7*i+6]/30000),1.18),
       elbow:smooth(.652,.585,y),cut:limb && y<.504};
   });
@@ -242,7 +243,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
     const a=angle*pi/180, c=Math.cos(a), s=Math.sin(a);
     if(!bench){
       motion.solve(lift);
-      centerY=family==='row'?.38:.50;
+      centerY=overhead?(seated?.48:.64):family==='row'?.38:.50;
     }else{
       centerY=.30+(equipment==='bar'?.102:.04)*angle/45;
       legs.solve(a);
@@ -291,7 +292,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
           // Preserve the forearm cross section through pronation. Mixing
           // vertices with opposing roll angles used to pinch the wrist.
           const along=distal-maleFit.fore;
-          if(family==='raise'){
+          if(overhead||family==='raise'){
             r.set(dx*taper,-dz*taper,0).applyQuaternion(bone.lower)
               .addScaledVector(bone.elbow,-along/maleFit.fore)
               .addScaledVector(bone.grip.position,1+along/maleFit.fore);
@@ -319,11 +320,11 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
       renderer.setSize(w,h,false);
     // Allow for the far plate at lockout, including oblique views.
     const wide=bench && equipment==='bar';
-    const size=Math.max(wide?1.24:bench?1.09:1.145,1.15*h/w)/zoom;
+    const size=Math.max(overhead?(seated?1.16:1.49):wide?1.24:bench?1.09:1.145,1.15*h/w)/zoom;
     camera.top=size/2; camera.bottom=-size/2;
     camera.right=size*w/h/2;camera.left=-camera.right;
     camera.updateProjectionMatrix();
-    const target=new V(0,centerY,bench?-.061:pull?.035:0);
+    const target=new V(0,centerY,bench?-.061:seated?-.045:pull?.035:0);
     camera.position.set(Math.sin(yaw)*Math.cos(elevation),Math.sin(elevation),Math.cos(yaw)*Math.cos(elevation)).multiplyScalar(2).add(target);
     camera.lookAt(target);
     renderer.render(scene,camera);

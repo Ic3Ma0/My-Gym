@@ -20,6 +20,8 @@ ROWS = [
     ('哑铃侧平举', 'raise', 'db', None),
     ('杠铃罗马尼亚硬拉', 'rdl', 'bar', None),
     ('杠铃俯身划船', 'row', 'bar', None),
+    ('站姿杠铃推举', 'overhead', 'bar', None),
+    ('坐姿哑铃推举', 'overhead', 'db', None),
 ]
 
 

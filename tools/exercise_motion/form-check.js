@@ -1,6 +1,8 @@
 // family, implement, minimum elbow depth and area retention, maximum
 // surface step, min/max half-grip, minimum shoulder-relative elbow travel.
 const limits={
+  站姿杠铃推举:['overhead','bar',.032,.65,.024,.209,.209,.22],
+  坐姿哑铃推举:['overhead','db',.034,.66,.023,.134,.245,.22],
   平板哑铃卧推:['press','db',.043,.62,.021,.110,.254,.25],
   上斜哑铃卧推:['press','db',.043,.60,.022,.110,.225,.26],
   平板杠铃卧推:['press','bar',.043,.62,.015,.250,.250,.21],
@@ -27,6 +29,12 @@ module.exports=function formCheck(model,name,family,gear){
   const V=T.Vector3;
   const curl=family==='curl';
   const legs=['squat','rdl','row'].includes(family);
+  const overhead=family==='overhead';
+  const shoulderBand=[],head=[];
+  if(overhead)model.rig.forEach((v,i)=>{
+    if(v.arm===1&&v.side===1&&Math.abs(v.y-.722)<.006)shoulderBand.push(i);
+    if(v.y>.89)head.push(i);
+  });
   const rings={};
   if(legs)for(const [key,y] of [['knee',.260],['hip',.488],['back',.657]]){
     const ids=[];
@@ -63,6 +71,25 @@ module.exports=function formCheck(model,name,family,gear){
     const inside=v.clone().sub(u).normalize(),side=u.clone().cross(v).normalize();
     store('grip',grip.position.x);
     const all=[shoulder.clone(),elbow.clone()];
+    if(overhead){
+      const points=shoulderBand.map(i=>new V().fromArray(model.pos,3*i));
+      all.push(...points,grip.position.clone());
+      const cross=new V(0,0,1).cross(u).normalize();
+      const span=axis=>{
+        const values=points.map(p=>p.dot(axis));
+        return Math.max(...values)-Math.min(...values);
+      };
+      const depth=span(cross);
+      store('shoulderDepth',depth);
+      store('shoulderArea',depth*span(cross.cross(u))*Math.PI/4);
+      store('rise',shoulder.y);
+      store('reach',shoulder.x);
+      store('wrist',grip.position.y);
+      store('shaft',grip.position.z);
+      store('head',head.reduce((sum,i)=>sum+model.pos[i*3+2],0)/head.length);
+      store('base',model.motion.origin.y);
+      store('knee',model.motion.kneePt.z);
+    }
     if(legs){
       const {origin:hip,kneePt:knee,anklePt:ankle}=model.motion;
       const thigh=hip.clone().sub(knee),shin=knee.clone().sub(ankle);
@@ -126,6 +153,25 @@ module.exports=function formCheck(model,name,family,gear){
       if(family==='row'&&(low('lean')<1.08||high('lean')>1.16||high('lean')-low('lean')>.005||
           high('hipZ')-low('hipZ')>.002||delta('shoulderZ')>-.01||delta('elbowZ')>-.14||
           delta('angle')>-110))errors.push('row coordination');
+    }
+    if(overhead){
+      const bar=gear==='bar';
+      if(low('shoulderDepth')<.034||ratio('shoulderArea')<(bar?.73:.81))
+        errors.push('collapsed shoulder');
+      if(delta('rise')<.023||delta('rise')>.033||delta('reach')>-.006||
+          delta('angle')<(bar?110:100)||high('angle')>175||delta('wrist')<.27)
+        errors.push('shoulder elbow coordination');
+      if(high('base')-low('base')>.001||high('knee')-low('knee')>.001)
+        errors.push('leg drive');
+      if(bar&&(stats.head[0]-low('head')<.013||stats.head[32]-low('head')<.024||
+          Math.abs(stats.shaft[32]-model.motion.anklePt.z)>.01))
+        errors.push('head return or bar drift');
+      if(!bar && (high('head')-low('head')>.002||delta('grip')>-.09))
+        errors.push('seated torso or grip drift');
+      for(let i=1;i<=32;i++){
+        if(stats.wrist[i]<stats.wrist[i-1]-.0001||stats.angle[i]<stats.angle[i-1]-.3)
+          throw Error('reversal on ascent '+i);
+      }
     }
     if(family==='raise'){
       if(low('angle')<140 || high('angle')>159)errors.push('elbow flexion');

@@ -22,4 +22,6 @@ const exerciseMotions = {
   '哑铃侧平举': MotionSpec('raise', 'db', null),
   '杠铃罗马尼亚硬拉': MotionSpec('rdl', 'bar', null),
   '杠铃俯身划船': MotionSpec('row', 'bar', null),
+  '站姿杠铃推举': MotionSpec('overhead', 'bar', null),
+  '坐姿哑铃推举': MotionSpec('overhead', 'db', null),
 };

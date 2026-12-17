@@ -25,6 +25,12 @@ function createEquipment({scene,bar,box,axle,steel,rubber,leather,trim},equipmen
       axle(bar,trim,s*(sleeve+.026),0,0,.025,.012);
     }
   }
+  if(family==='overhead'&&equipment==='db'){
+    box(scene,leather,0,pullFit.seat+.00068,-.102,.184,.045,.194,.012).name='seat';
+    box(scene,steel,0,.106,-.102,.042,.201,.048);
+    box(scene,steel,0,.016,-.102,.045,.03,.20);
+    for(const z of [-.19,-.014])box(scene,rubber,0,.016,z,.27,.032,.042);
+  }
   if(equipment!=='cable')return hands=>{
     bar.position.copy(hands[0].grip.position).setX(0);
     if(equipment==='ez'){

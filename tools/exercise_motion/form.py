@@ -63,8 +63,8 @@ FRAME = """([t,views,zoom])=>{
 }"""
 
 
-def frame(page, t, views, zoom, size):
-    strip = Image.new('RGB',(size*len(views),size),'#191a1e')
+def frame(page, t, views, zoom, size, background):
+    strip = Image.new('RGB',(size*len(views),size),background)
     for i,url in enumerate(page.evaluate(FRAME,[t,views,zoom])):
         tile = Image.open(BytesIO(base64.b64decode(url.split(',')[1]))).convert('RGBA')
         strip.paste(tile,(size*i,0),tile)
@@ -86,6 +86,7 @@ def main():
     parser.add_argument('--motion',default='neutral')
     parser.add_argument('--close',nargs='?',const='elbow',
                         choices=['elbow','hip','knee','shoulder','grip'])
+    parser.add_argument('--light',action='store_true')
     parser.add_argument('--frames',type=int,default=1)
     args=parser.parse_args()
     index=-1 if args.motion=='neutral' else selected([args.motion])[0][0]
@@ -98,11 +99,14 @@ def main():
         pages=[open_scene(browser,r,args.size) for r in ([args.base,ROOT] if args.base else [ROOT])]
         for page in pages:
             page.evaluate(POSE,[index,args.close])
+            page.evaluate('v=>model.theme(v)',args.light)
+        background='#f4f5f7' if args.light else '#191a1e'
+        zoom=(4.8 if args.close=='elbow' else 2.55) if args.close else 1
         for n in range(args.frames):
             t=.5-.5*math.cos(n*math.tau/args.frames) if args.frames>1 else 1
             composed=Image.new('RGB',(3*args.size,len(pages)*args.size))
             for i,page in enumerate(pages):
-                composed.paste(frame(page,t,views,(4.8 if args.close=='elbow' else 2.55) if args.close else 1,args.size),(0,i*args.size))
+                composed.paste(frame(page,t,views,zoom,args.size,background),(0,i*args.size))
             composed.save(args.output/f'{n:03d}.png')
         browser.close()
 
