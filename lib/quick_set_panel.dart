@@ -35,6 +35,7 @@ class QuickSetPanel extends StatelessWidget {
     required this.onReps,
     required this.onGoal,
     required this.onSave,
+    required this.onExtra,
     this.onNext,
     this.today,
     this.feedback = const AlwaysStoppedAnimation(1.0),
@@ -58,7 +59,7 @@ class QuickSetPanel extends StatelessWidget {
   final String? error;
   final ValueChanged<double> onWeight;
   final ValueChanged<int> onReps, onGoal;
-  final VoidCallback onSave;
+  final VoidCallback onSave, onExtra;
   final VoidCallback? onNext;
   final Widget? today;
   final Animation<double> feedback;
@@ -143,7 +144,8 @@ class QuickSetPanel extends StatelessWidget {
 
   Widget get progress => SetGoalPicker(
     goal: goal,
-    onChanged: writing ? null : onGoal,
+    completed: completed,
+    onChanged: writing || completed >= goal ? null : onGoal,
     summary: SetProgress(completed: completed, goal: goal, feedback: feedback),
   );
 
@@ -239,6 +241,7 @@ class QuickSetPanel extends StatelessWidget {
                 options: options,
                 bodyweight: bodyweight,
                 next: setResult(kg, reps, options, bodyweight),
+                onExtra: writing ? null : onExtra,
                 onSave: writing ? null : onSave,
               ),
               if (today != null) today! else const SizedBox(height: 12),

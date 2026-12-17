@@ -15,14 +15,14 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.MessageDigest
+import java.util.zip.ZipFile
 
 private const val latest = "https://api.github.com/repos/Ic3Ma0/My-Gym/releases/latest"
 private const val releases = "https://github.com/Ic3Ma0/My-Gym/releases/download/"
 private val hosts = setOf("api.github.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
 
 private data class Release(val version: String, val code: Long, val size: Long,
-                           val digest: String, val url: String, val notes: String)
+                           val digest: String, val url: String, val notes: String, val abi: String? = null)
 
 private val PackageInfo.code get() = if (Build.VERSION.SDK_INT >= 28) longVersionCode else versionCode.toLong()
 private val PackageInfo.signers get() = if (Build.VERSION.SDK_INT >= 28)
@@ -36,6 +36,9 @@ internal class AppUpdate(private val activity: Activity, engine: FlutterEngine) 
     private val prefs = activity.getSharedPreferences("updates", 0)
     private val directory = File(activity.cacheDir, "verified-updates")
     private var release: Release? = null
+    private val partials = File(activity.cacheDir, "update-parts")
+    private var universal: Release? = null
+    @Volatile private var job: UpdateDownload? = null
     private var busy = false
     @Volatile private var cancelled = false
     @Volatile private var connection: HttpURLConnection? = null
@@ -46,11 +49,12 @@ internal class AppUpdate(private val activity: Activity, engine: FlutterEngine) 
                 "version" -> result.success(current.versionName)
                 "cancel" -> {
                     cancelled = true
+                    job?.cancel()
                     val active = connection
                     Thread { active?.disconnect() }.start()
                     result.success(null)
                 }
-                "check", "download", "install" -> {
+                "check", "download", "install", "universal" -> {
                     if (busy) {
                         result.error("busy", null, null)
                         return@setMethodCallHandler
@@ -59,10 +63,13 @@ internal class AppUpdate(private val activity: Activity, engine: FlutterEngine) 
                     cancelled = false
                     Thread {
                         val outcome = runCatching {
-                            when (call.method) {
-                                "check" -> checkLatest(call.arguments == true)
-                                "download" -> download(requireNotNull(release))
-                                else -> verify(requireNotNull(release))
+                            synchronized(AppUpdate::class.java) {
+                                when (call.method) {
+                                    "check" -> checkLatest(call.arguments == true)
+                                    "download" -> download(requireNotNull(release))
+                                    "universal" -> describe(requireNotNull(universal))
+                                    else -> verify(requireNotNull(release))
+                                }
                             }
                         }
                         activity.runOnUiThread {
@@ -73,6 +80,7 @@ internal class AppUpdate(private val activity: Activity, engine: FlutterEngine) 
                                 result.success(if (value is File) install(value) else value)
                             }.onFailure {
                                 val reason = when (it) {
+                                    is LowSpace -> "space"
                                     is java.io.IOException -> "network"
                                     is IllegalArgumentException -> "invalid"
                                     else -> "failed"
@@ -115,8 +123,8 @@ internal class AppUpdate(private val activity: Activity, engine: FlutterEngine) 
 
     private fun checkLatest(auto: Boolean): Map<String,Any>? {
         val now = System.currentTimeMillis()
-        directory.listFiles()?.filter { it.name.endsWith(".part") ||
-            now - it.lastModified() > 86400000L }?.forEach { it.delete() }
+        directory.listFiles()?.filter { now - it.lastModified() > 7 * 86400000L }?.forEach { it.delete() }
+        partials.listFiles()?.filter { now - it.lastModified() > 7 * 86400000L }?.forEach { it.deleteRecursively() }
         val cached = prefs.getString("latest", null)
         val raw = if (auto && now - prefs.getLong("time", 0) in 0L until 86400000L) {
             cached ?: return null
@@ -138,8 +146,17 @@ internal class AppUpdate(private val activity: Activity, engine: FlutterEngine) 
         }
         val next = if (raw.isEmpty()) null else parse(JSONObject(raw))
         prefs.edit().putString("latest", raw).apply()
+        if (next == null) universal = null
+        return describe(next)
+    }
+
+    private fun describe(next: Release?): Map<String,Any>? {
         release = next
-        return next?.let { mapOf("version" to it.version, "notes" to it.notes, "size" to it.size) }
+        return next?.let {
+            mapOf("version" to it.version, "notes" to it.notes, "size" to it.size,
+                "optimized" to (it.abi != null), "cached" to (file(it).length() == it.size),
+                "resume" to File(File(partials, it.digest), "offsets").isFile)
+        }
     }
 
     private fun parse(json: JSONObject): Release? {
@@ -153,64 +170,65 @@ internal class AppUpdate(private val activity: Activity, engine: FlutterEngine) 
         require(name.matches(Regex("""My-Gym-[1-9][0-9]*\.apk""")))
         val code = name.removePrefix("My-Gym-").removeSuffix(".apk").toLong()
         if (code <= current.code) return null
-        val size = asset.getLong("size")
-        val digest = asset.getString("digest")
-        val url = releases + tag + "/" + name
-        require(asset.getString("browser_download_url") == url && size in 1L..536870912L)
-        require(digest.matches(Regex("sha256:[a-f0-9]{64}")))
-        return Release(tag.drop(1), code, size, digest.drop(7), url, json.optString("body").take(3000))
+        fun candidate(item: JSONObject, abi: String?): Release {
+            val size = item.getLong("size")
+            val digest = item.getString("digest")
+            val url = releases + tag + "/" + item.getString("name")
+            require(item.getString("browser_download_url") == url && size in 1L..536870912L)
+            require(digest.matches(Regex("sha256:[a-f0-9]{64}")))
+            return Release(tag.drop(1), code, size, digest.drop(7), url, json.optString("body").take(3000), abi)
+        }
+        val full = candidate(asset, null)
+        universal = full
+        val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: return full
+        if (abi !in setOf("arm64-v8a", "armeabi-v7a", "x86_64")) return full
+        val split = (0 until assets.length()).map { assets.getJSONObject(it) }
+            .singleOrNull { it.optString("name") == "My-Gym-$code-$abi.bin" } ?: return full
+        return runCatching { candidate(split, abi) }.getOrNull()?.takeIf {
+            it.size < full.size && it.digest != full.digest
+        } ?: full
     }
 
     private fun file(r: Release) = File(directory, r.digest + ".apk")
 
     private fun download(r: Release): Boolean {
         directory.mkdirs()
-        val part = File.createTempFile("update", ".part", directory)
-        try {
-            request(r.url) { http ->
-                http.inputStream.use { input ->
-                    part.outputStream().use { output ->
-                        val bytes = ByteArray(65536)
-                        var total = 0L
-                        var last = -1
-                        while (true) {
-                            check(!cancelled)
-                            val count = input.read(bytes)
-                            if (count < 0) break
-                            total += count
-                            require(total <= r.size)
-                            output.write(bytes, 0, count)
-                            val percent = (total * 100 / r.size).toInt()
-                            if (last != percent) {
-                                last = percent
-                                activity.runOnUiThread { channel.invokeMethod("progress", percent) }
-                            }
-                        }
-                        require(total == r.size)
-                    }
-                }
+        val target = file(r)
+        val worker = UpdateDownload(partials, r.url, r.size, r.digest, { done, rate ->
+            activity.runOnUiThread {
+                if (!cancelled) channel.invokeMethod("progress", mapOf("bytes" to done, "speed" to rate))
             }
+        })
+        job = worker
+        try {
+            check(!cancelled)
+            val part = if (target.isFile) target else worker.fetch()
+            check(!cancelled)
+            activity.runOnUiThread { channel.invokeMethod("verifying", null) }
             verify(r, part)
-            check(!cancelled && part.renameTo(file(r)))
+            check(!cancelled)
+            if (part != target) {
+                check(part.renameTo(target))
+                File(partials, r.digest).deleteRecursively()
+            }
             return true
+        } catch (e: IllegalArgumentException) {
+            target.delete()
+            File(partials, r.digest).deleteRecursively()
+            throw e
         } finally {
-            part.delete()
+            job = null
         }
     }
 
     private fun verify(r: Release, apk: File = file(r)): File {
         require(apk.length() == r.size && r.code > current.code)
-        val hash = MessageDigest.getInstance("SHA-256")
-        apk.inputStream().use { stream ->
-            val bytes = ByteArray(65536)
-            while (true) {
-                val n = stream.read(bytes)
-                if (n < 0) break
-                hash.update(bytes, 0, n)
-            }
-        }
-        require(hash.digest().joinToString("") { "%02x".format(it) } == r.digest)
+        require(sha256(apk) == r.digest)
         val info = requireNotNull(pm.getPackageArchiveInfo(apk.path, flags))
+        if (r.abi != null) ZipFile(apk).use {
+            require(it.getEntry("lib/${r.abi}/libflutter.so") != null &&
+                it.getEntry("lib/${r.abi}/libapp.so") != null)
+        }
         require(info.packageName == current.packageName && info.code == r.code && info.versionName == r.version)
         val signer = requireNotNull(current.signers?.singleOrNull())
         require(info.signers?.singleOrNull() == signer)

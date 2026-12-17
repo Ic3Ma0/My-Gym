@@ -238,6 +238,8 @@ void main() {
     await tap(t, find.widgetWithText(ActionChip, '深蹲'));
     await checkInsight(t, '个人重量新高', findsNothing);
     await tap(t, find.text('加练一组'));
+    expect(log.rows.length, 5);
+    await tap(t, save);
     expect(log.rows.length, 6);
     expect(calls, [
       'HapticFeedbackType.heavyImpact',

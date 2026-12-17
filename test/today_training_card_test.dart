@@ -121,7 +121,10 @@ void main() {
       await tap(t, '记下 25 kg × 8 次');
     }
     await tap(t, '加练一组');
-    expect(find.bySemanticsLabel('本场已完成 4 组，目标 3 组'), findsOneWidget);
+    expect(find.bySemanticsLabel('本场已完成 3 组，目标 4 组'), findsOneWidget);
+    expect(log.rows.length, 4);
+    await tap(t, '记下 25 kg × 8 次');
+    expect(find.bySemanticsLabel('本场已完成 4 组，目标 4 组'), findsOneWidget);
     await tap(t, '今日训练');
     expect(find.text('3 组完成 · 加练 1 组').hitTestable(), findsOneWidget);
     expect(find.byIcon(Icons.check_rounded), findsWidgets);

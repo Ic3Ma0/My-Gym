@@ -48,11 +48,11 @@ class MainActivity : FlutterActivity() {
                 "sync" -> RestActions.sync(this, org.json.JSONObject(call.arguments as Map<*, *>))
                 "read" -> Unit
                 "open" -> {
-                    val state = RestActions.current(this)
-                    val tapped = intent.action == RestActions.OPEN &&
-                        intent.getStringExtra("revision") == state?.getString("revision")
-                    if (intent.action == RestActions.OPEN) intent.action = null
-                    result.success(if (tapped) state?.toString() else null)
+                    val state = if (intent.action == RestActions.OPEN) {
+                        intent.action = null
+                        RestActions.open(this, intent.getStringExtra("revision"))
+                    } else null
+                    result.success(state?.toString())
                     return@setMethodCallHandler
                 }
                 else -> {
