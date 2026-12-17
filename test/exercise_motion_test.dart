@@ -30,6 +30,7 @@ void main() {
       '上斜杠铃卧推',
     ]);
     expect(benchAngle('上斜杠铃卧推'), 30);
+    expect(exerciseMotions['上斜杠铃卧推']!.angle, isNull);
     expect(exerciseMotions['曲杆弯举']!.equipment, 'ez');
     expect(exerciseMotions['哑铃侧平举']!.family, 'raise');
     expect(exerciseMotions['平板杠铃卧推']!.equipment, 'bar');

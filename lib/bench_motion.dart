@@ -9,7 +9,7 @@ import 'figure_picker.dart';
 import 'floor_theme.dart';
 import 'pose_demo.dart';
 
-int? benchAngle(String name) => exerciseMotions[name]?.angle;
+int? benchAngle(String name) => exerciseMotions[name]?.demoAngle;
 
 class BenchMotion extends StatefulWidget {
   const BenchMotion({
@@ -35,8 +35,7 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
   bool covered = false;
   bool get running => !covered && playing == true;
   bool slow = false;
-  ({String family, String equipment, int? angle}) get motion =>
-      exerciseMotions[widget.name]!;
+  MotionSpec get motion => exerciseMotions[widget.name]!;
   double get initialYaw => motion.family == 'pull' ? 2.28 : .56;
   late double degrees = (benchAngle(widget.name) ?? 0).toDouble();
   Color? surface;
