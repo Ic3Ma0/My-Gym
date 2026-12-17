@@ -22,16 +22,19 @@ for(const [name,family,gear,degrees] of rows){
   try {
   const model=createPress({},vertices,indices,family,gear);
   model.theme(false);
+  const form=require('./form-check.js')(model,family);
   let gap=1,plate=1,range=0,last,foot,first,rope;
   const {arms,rig,pos}=model;
   for(let j=0;j<=64;j++){
     sample=j;
     const t=.5-.5*Math.cos(j*Math.PI/32);
     const cable=model.pose(degrees||0,t);
+    form(j);
     if(cable){
       rope??=cable.front+cable.rear;
       near(rope,cable.front+cable.rear);
-      near(cable.stack,.217+t*.245);
+      near(cable.stack,.217+t*pullFit.travel);
+      near(arms[0].grip.position.z,pullFit.line);
     }
     const h=arms[0].grip.position;
     if(family==='squat'&&gear==='bar')near(h.z,.008+.019*t);
@@ -41,8 +44,8 @@ for(const [name,family,gear,degrees] of rows){
     last=h.clone();
     near(h.x,-arms[1].grip.position.x);
     for(const b of arms){
-      near(b.shoulder.distanceTo(b.elbow),.162);
-      near(b.elbow.distanceTo(b.grip.position),.143);
+      near(b.shoulder.distanceTo(b.elbow),maleFit.upper);
+      near(b.elbow.distanceTo(b.grip.position),maleFit.fore);
       near(h.y,b.grip.position.y);
       near(h.z,b.grip.position.z);
       if(gear==='bar'||gear==='cable')near(b.grip.quaternion.z,0);
@@ -77,7 +80,7 @@ for(const [name,family,gear,degrees] of rows){
         }
       }
     }
-    let floor=1,cuff=0;
+    let floor=1,cuff=0,seat=1,pad=1;
     const delta=new T.Vector3();
     for(let i=0;i<rig.length;i++){
       const v=rig[i];
@@ -97,6 +100,10 @@ for(const [name,family,gear,degrees] of rows){
         cuff=Math.max(cuff,delta.cross(axis).length());
       }
       if(v.arm>.1)continue;
+      if(cable){
+        if(Math.abs(p.x)<.082 && p.z>-.19 && p.z<-.01 && v.y<.57)seat=Math.min(seat,p.y);
+        if(v.y<.48 && v.y>.21)pad=Math.min(pad,Math.hypot(p.z-.004,p.y-pullFit.pad));
+      }
       const radius=Math.hypot(p.y-h.y,p.z-h.z);
       if(gear==='bar'||gear==='cable')gap=Math.min(gap,radius-.009);
       for(const [a,d] of segments){
@@ -113,11 +120,15 @@ for(const [name,family,gear,degrees] of rows){
         plate=Math.min(plate,Math.max(dx,Math.hypot(p.y,p.z)-.056*scale));
       }
     }
+    if(cable){
+      near(seat,pullFit.seat+.0225,.002);
+      near(pad,.034,.002);
+    }
     if(family==='raise')assert(cuff>.011 && cuff<.026,'wrist radius '+cuff);
     range=Math.max(range,Math.abs(floor));
   }
   near(range,0);
-  assert(gap>=0 && plate>=0, name+' intersects torso or legs');
+  assert(gap>=0 && plate>=0, name+" intersects torso or legs "+Math.min(gap,plate));
   if(gear==='bar'&&family==='squat')assert(gap>.0008 && gap<.003);
   console.log(name,'OK',Math.min(plate,gap)<1?Math.min(plate,gap).toFixed(5):'');
   if(degrees!==null){
@@ -127,7 +138,7 @@ for(const [name,family,gear,degrees] of rows){
         if(gear==='bar'){
           for(const b of arms){
             near(Math.abs(b.grip.position.x),.25);
-            near(b.elbow.distanceTo(b.grip.position),.143);
+            near(b.elbow.distanceTo(b.grip.position),maleFit.fore);
           }
         }
         assert(arms[1].grip.position.x>.095);

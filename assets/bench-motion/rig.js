@@ -1,6 +1,7 @@
 // Shared landmarks in body heights. The skin in scene.js uses the press bind
 // frame (+Z down the body); pitch it upright before applying standing rotations.
-const maleFit={upper:.162,fore:.143,hip:.47,knee:.264,ankle:.064,sole:-110/30000};
+const maleFit={upper:.171,fore:.178,hip:.488,knee:.260,ankle:.047,sole:-110/30000};
+const pullFit={start:.846,travel:.257,line:-.082,pad:.3685,seat:.217};
 // Half of the EZ bar. Its sloped straight section is centred on the hand.
 const ezGrip={x:.147,half:.052,yaw:.37};
 function createMotionRig(family,equipment,fit=maleFit) {
@@ -55,6 +56,12 @@ function createMotionRig(family,equipment,fit=maleFit) {
   function arm(b,t,angle){
     const {side:s,shoulder:S,elbow:E,grip:g}=b;
     if(!bench)torso(S,s*.11,.777,.012);
+    if(family==='raise'){
+      // A modest scapular rise and protraction, without swinging the trunk.
+      S.y+=.012*t*t;
+      S.z+=.009*t;
+      S.x-=s*.004*t;
+    }
     if(bench){
       // Lower toward the upper chest in pad space. Lockout remains above
       // the shoulder in gravity space and both wrists share one shaft.
@@ -62,23 +69,25 @@ function createMotionRig(family,equipment,fit=maleFit) {
       const along=.065-.047*k,normal=.102+.009*k;
       const y=normal*Math.cos(a)-along*Math.sin(a);
       const z=normal*Math.sin(a)+along*Math.cos(a);
-      target.set(s*.25,S.y+y*(1-t)+.269*t,S.z+z*(1-t));
+      target.set(s*.25,S.y+y*(1-t)+Math.sqrt((upper+fore-.002)**2-.14**2)*t,S.z+z*(1-t));
     }
-    if(pull)target.set(s*.242,.81-.245*t,-.048);
+    if(pull)target.set(s*.242,pullFit.start-pullFit.travel*t,pullFit.line);
     if(squat) {
       if(equipment==='bar')torso(target,s*.229,.790,-.061);
-      else target.set(s*.096,S.y-.014,S.z+.299);
+      else target.set(s*.096,S.y-.018,S.z+upper+fore-.008);
     }
     if(family==='raise'){
-      // A small forward sweep and constant soft elbow, with a neutral grip.
-      const a=.255+1.31*t,roll=s*(a-pi),flex=.295;
-      E.copy(S).add(tmp.set(s*Math.sin(a),-Math.cos(a),.086).setLength(upper));
+      // A small forward sweep and gradual elbow flexion, with a neutral grip.
+      const a=.265+1.335*t,roll=s*(a-pi-.14-.27*t),flex=.53;
+      E.copy(S).add(tmp.set(s*Math.sin(a),-Math.cos(a),.115).setLength(upper));
       g.rotation.set(flex,s*pi/2,roll,'ZXY');
       target.copy(E).add(tmp.set(0,fore,0).applyQuaternion(g.quaternion));
     }else if(family==='curl'){
-      const a=.54+1.87*t;
+      const start=equipment==="db"?.535:.43;
+      const a=start+(2.45-start)*t;
+      const forward=.021+.021*t*t*(2-t);
       const lateral=equipment==='ez'?ezGrip.x-.11:.037;
-      E.copy(S).add(tmp.set(s*lateral,-Math.sqrt(upper*upper-lateral*lateral-.024*.024),.024));
+      E.copy(S).add(tmp.set(s*lateral,-Math.sqrt(upper*upper-lateral*lateral-forward*forward),forward));
       target.copy(E).add(tmp.set(0,-Math.cos(a),Math.sin(a)).multiplyScalar(fore));
     } else {
       const d=tmp.subVectors(target,S),len=d.length();
@@ -103,4 +112,49 @@ function createMotionRig(family,equipment,fit=maleFit) {
     if(equipment==='ez')g.rotateY(s*ezGrip.yaw);
   }
   return {solve,skin,arm,origin,kneePt,anklePt};
+}
+
+
+// Sweep elbow cross-sections around an arc tangent to both bones. Linear
+// blending of the two poses cancels opposing radii in a deep curl.
+function createElbowSweep(){
+  const V=T.Vector3;
+  const u=new V(),v=new V(),normal=new V(),across=new V(),middle=new V();
+  const point=new V(),radiusVector=new V();
+  let angle,trim,radius,elastic;
+  function fit(b){
+    u.subVectors(b.elbow,b.shoulder).normalize();
+    v.subVectors(b.grip.position,b.elbow).normalize();
+    angle=u.angleTo(v);
+    normal.copy(v).addScaledVector(u,-u.dot(v)).normalize();
+    across.crossVectors(normal,u).normalize();
+    middle.subVectors(v,u).normalize();
+    elastic=Math.sin(angle/2)**2;
+    trim=.032+.028*elastic;
+    radius=trim/Math.tan(angle/2);
+  }
+  function deform(out,b,x,y,z){
+    const offset=.62-y;
+    const d=offset*(offset<0?maleFit.upper/.157:(maleFit.fore-.022)/.116);
+    const fade=Math.min(1,Math.max(0,(Math.abs(d)-trim)/.043));
+    if(fade===1)return;
+    const s=Math.max(-1,Math.min(1,d/trim));
+    const eased=s-.22*elastic*s*(1-s*s);
+    const a=(eased+1)*.5*angle,sa=Math.sin(a),ca=Math.cos(a);
+    const depth=z-(.022+.067*offset);
+    const width=x-b.side*(.149+.29*offset);
+    radiusVector.copy(normal).multiplyScalar(ca).addScaledVector(u,-sa);
+    point.copy(b.elbow).addScaledVector(u,-trim+radius*sa)
+      .addScaledVector(normal,radius*(1-ca))
+      .addScaledVector(u,Math.min(0,d+trim))
+      .addScaledVector(v,Math.max(0,d-trim))
+      .addScaledVector(across,width*(1+.08*elastic))
+      .addScaledVector(radiusVector,depth);
+    // Preserve a rounded olecranon outside the bend. Move the inside less,
+    // giving the soft tissue a compressed but non-inverted elbow crease.
+    const back=Math.max(0,Math.min(1,.5-depth/.047));
+    point.addScaledVector(middle,-elastic*(.011+.014*back)*(1-s*s)**2);
+    out.lerp(point,1-fade*fade*(3-2*fade));
+  }
+  return {fit,deform};
 }

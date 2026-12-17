@@ -86,7 +86,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
     if(curl)palm.rotation.y=pi;
     grip.add(palm);
     wrapGrip(palm,side,glove,equipment==='free');
-    return {side,grip,shoulder:new V(),elbow:new V(),upper:new T.Quaternion(),lower:new T.Quaternion()};
+    return {side,grip,sweep:curl?createElbowSweep():null,shoulder:new V(),elbow:new V(),upper:new T.Quaternion(),lower:new T.Quaternion()};
   });
 
   const bytes = data => Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer;
@@ -136,12 +136,27 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
       const abs=mound((u-.023)/.021,(y-.646)/.067);
       const segments=.5+.5*Math.cos(185*(y-.686));
       const front=smooth(.025,.062,z);
-      z+=front*(.009*chest-.004*sternum-.002*lower+.004*abs*(.4+.6*segments));
+      z+=front*(.003*chest-.003*sternum-.001*lower+.004*abs*(.4+.6*segments));
+      z-=front*.008*mound((y-.745)/.068,0);
       shade-=front*(.28*sternum+.21*lower+.10*abs*(1-segments));
     }
-    if(limb && y>.52 && y<.76){
+    if(!limb){
+      // Broaden the ribs gradually above the waist. Preserve the contact
+      // patch on the back and leave the feet in the original shoe space.
+      x*=1+.042*mound((y-.713)/.061,0)*smooth(.096,.07,u);
+      if(y<.53 && y>.075){
+        const quad=.105*mound((y-.387)/.069,0);
+        const calf=.075*mound((y-.183)/.049,0);
+        const gain=(quad+calf)*smooth(.075,.12,y)*smooth(.53,.45,y);
+        const mid=.071-.014*smooth(.25,.43,y);
+        x+=side*(u-mid)*gain*smooth(.001,.025,u);
+        z+=(z-.015)*gain;
+      }
+    }
+    if(limb && y>.51 && y<.79){
       const mid=.149-(y-.62)*.25;
-      const bulge=.13*mound((y-.695)/.048,0)+.085*mound((y-.581)/.027,0);
+      const bulge=(.24*mound((y-.693)/.052,0)+.235*mound((y-.582)/.039,0))
+        *smooth(.51,.55,y)*smooth(.79,.748,y);
       x+=side*(u-mid)*bulge;
       z+=(z-.016)*bulge;
     }
@@ -151,7 +166,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
     const lat=(1-arm)*smooth(-.005,-.032,z)*smooth(.015,.055,u)*smooth(.592,.666,y)*smooth(.775,.73,y);
     const quad=(1-arm)*smooth(.004,.042,z)*smooth(.28,.331,y)*smooth(.474,.414,y);
     const glute=(1-arm)*smooth(.01,-.025,z)*smooth(.389,.441,y)*smooth(.565,.515,y);
-    const main=bench?pec:curl?biceps:pull?lat:family==='raise'?delt:Math.max(glute,quad);
+    const main=family==='neutral'?0:bench?pec:curl?biceps:pull?lat:family==='raise'?delt:Math.max(glute,quad);
     return {x,y,z,side,arm,base,pec:main,delt:bench?delt:0,tri:bench?tri:pull?biceps:0,ao:shade*Math.pow(Math.max(.16,raw[7*i+6]/30000),1.18),
       elbow:smooth(.652,.585,y),cut:limb && y<.504};
   });
@@ -244,6 +259,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
       if(bench)torso(bone.shoulder,.11*bone.side,.777,.012);
       if(bench && equipment==='db')pressRig.solve(angle,lift,bone);
       else motion.arm(bone,lift,angle);
+      if(curl)bone.sweep.fit(bone);
     }
     const cable=place(arms);
     for(let i=0;i<count;i++){
@@ -256,8 +272,14 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
       if(arm>0) {
         const bone=arms[+(x>0)];
         q.set(x-side*.11,z-.012,.777-y).applyQuaternion(bone.upper).add(bone.shoulder);
-        r.set(x-side*.149,z-.022,(.62-y)*1.07).applyQuaternion(bone.lower).add(bone.elbow);
+        // Extend along the bone axis, not uniformly across the joint.
+        const reach=(maleFit.upper-Math.hypot(.039,.01,.157))/maleFit.upper;
+        const stretch=reach*Math.min(1,Math.max(0,(.777-y)/.157));
+        q.addScaledVector(bone.elbow,stretch).addScaledVector(bone.shoulder,-stretch);
+        const distal=(.62-y)*(maleFit.fore-.022)/.116;
+        r.set(x-side*.149,z-.022,distal).applyQuaternion(bone.lower).add(bone.elbow);
         q.lerp(r,v.elbow);
+        if(curl)bone.sweep.deform(q,bone,x,y,z);
         // Tuck the irregular cut ring into the palm, matching the lifted wrist axis.
         if(y<.543){
           const depth=smooth(.528,.505,y);
@@ -267,11 +289,11 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
           const taper=Math.min(1,(.019-.013*depth)/Math.hypot(dx,dz));
           // Preserve the forearm cross section through pronation. Mixing
           // vertices with opposing roll angles used to pinch the wrist.
-          const along=(.62-y)*1.07-.143;
+          const along=distal-maleFit.fore;
           if(family==='raise'){
             r.set(dx*taper,-dz*taper,0).applyQuaternion(bone.lower)
-              .addScaledVector(bone.elbow,-along/.143)
-              .addScaledVector(bone.grip.position,1+along/.143);
+              .addScaledVector(bone.elbow,-along/maleFit.fore)
+              .addScaledVector(bone.grip.position,1+along/maleFit.fore);
           }else{
             r.set(dx*taper,along,dz*taper)
               .applyQuaternion(bone.grip.quaternion).add(bone.grip.position);
@@ -296,7 +318,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
       renderer.setSize(w,h,false);
     // Allow for the far plate at lockout, including oblique views.
     const wide=bench && equipment==='bar';
-    const size=Math.max(wide?1.19:bench?1.045:1.145,1.15*h/w)/zoom;
+    const size=Math.max(wide?1.24:bench?1.09:1.145,1.15*h/w)/zoom;
     camera.top=size/2; camera.bottom=-size/2;
     camera.right=size*w/h/2;camera.left=-camera.right;
     camera.updateProjectionMatrix();

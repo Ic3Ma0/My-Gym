@@ -46,3 +46,17 @@ python3 -B tools/exercise_motion/preview.py /tmp/shoulder.png raise
 - 曲杆弯举复用弯举轨迹，按斜握段转掌，整杆跟随手腕转动。检查从实际握段网格变换得到的中心、方向和身体间隙。
 - 哑铃侧平举复用站姿与双铃，微屈肘侧抬，用三角肌色块。中立握时直接插值手腕会收窄，改用前臂截面与腕轴组合，检查腕口半径。
 - 仍为男性示意模型，女性沿用原演示。只验证有限采样，近景有腕掌交界和曲杆折角，不代表教练认可或真实负重动力学。下一批可先做共用髋铰链的杠铃罗马尼亚硬拉、杠铃俯身划船，先验证杠路与膝部间隙。首批建议中的锤式弯举不在内置目录，暂不扩展。
+
+### 男性演示体型与屈肘回归
+
+以 [Hall 附录 D](https://accessphysiotherapy.mhmedical.com/content.aspx?bookid=445&sectionid=41288127) 的男性分段比例作尺度参考。演示骨架按网格关节中心和支撑点适配，上臂长约身高的 17.1%，肘到握点 17.8% 包含部分手掌。胸廓与四肢围度按中立正侧背轮廓调整。对照 [弯举](https://www.strengthlog.com/barbell-curl/) 与 [侧平举](https://www.strengthlog.com/dumbbell-lateral-raise/)，弯举允许上臂随动，肘窝随屈曲收拢，侧平举保持可见微屈。角度阈值仅用于这套模型回归，未经教练验收。
+
+运行 `FORM_STATS=1 node tools/exercise_motion/check.js` 检查全部动作。局部复测可追加 `curl raise`。关注平滑后的肘截面厚度、面积近似、逐帧位移和实际肩肘腕夹角。仍需用固定机位看轮廓、穿插和回程，截面代理量不能证明完整体积或排除全部碰撞。
+
+```sh
+base=$(mktemp -d)
+git archive 572c192 assets/bench-motion | tar -xf - -C "$base"
+python3 -B tools/exercise_motion/form.py /tmp/elbow-preview --base "$base" --motion 曲杆弯举 --close --frames 80 --size 420
+```
+
+去掉 `--close` 看全身，替换动作名可复核侧平举。去掉动作参数可查中立姿态。上排为基线，下排为当前版本。

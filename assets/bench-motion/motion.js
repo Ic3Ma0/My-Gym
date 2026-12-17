@@ -1,11 +1,12 @@
 // World: +Y opposes gravity, +Z toward feet. Length unit = standing figure height.
 // Distances are artistic fit parameters for this rig. See README for evidence.
 const pressRig = (() => {
-  const upperLength=.162, foreLength=.143;
+
   const up=new T.Vector3(0,1,0);
   const restUpper=new T.Vector3(), restLower=new T.Vector3();
   const upperAxis=new T.Vector3(), foreAxis=new T.Vector3();
   function solve(angle,lift,bone) {
+    const {upper:upperLength,fore:foreLength}=maleFit;
     const {side,shoulder,elbow,upper,lower,grip}=bone;
     const a=angle*Math.PI/180, c=Math.cos(a), s=Math.sin(a), incline=angle/45;
     // Grip landmark expressed relative to the shoulder in bench space. On an
