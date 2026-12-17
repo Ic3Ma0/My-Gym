@@ -14,11 +14,13 @@
 
 ## 应用交付检查
 
-功能、界面和修复都要执行。仅文档、工具、设计预览可用 `done <id> '<整合与验证>' --exempt tools`（按实际选 docs、tools、design）。只读任务无需选项。
+每次产品开发（含新功能、修复、界面调整和小改）均按[产品设计](../../CLAUDE.md#my-gym-产品设计)验收。仅文档、工具、设计预览可用 `done <id> '<整合与验证>' --exempt tools`（按实际选 docs、tools、design）。只读任务无需选项。
 
 1. 在主目录的 `deliver` 锁内核对原有记录，执行 `flutter analyze --no-pub` 和 `flutter test --no-pub`。需要时先按预览脚本离线准备依赖。
 2. 运行 `python3 tools/dispatch.py simulator <id>`。命令沿用交付锁，独立调用时也会取锁。它检查本轮差异已整合，使用 `.worktrees/双端预览.command --check` 定位模拟器，从主目录构建两端调试包。核对包名、iOS 独立容器和 Pixel 后，依次原位安装、启动并截图。体验版只改临时副本的标识和显示名后重签，Android 使用 `install -r`。禁止卸载或清数据。容器 UUID 迁移可接受，按包名比对训练数据、偏好、锁定记录、bench-collapsed.txt 和 today-plan.json。
-3. 成功后从输出或 `watch <id>` 取本轮 `run` 和 `captures`。逐一打开 iOS 普通、体验及 Android 截图，按用户场景实看界面、反馈与数据。都通过才执行 `python3 tools/dispatch.py done <id> '<整合、测试及实看结果>' --simulators <run> --viewed`。截图只能证明已采集，不能代替人工核验。
+3. 成功后从输出或 `watch <id>` 取本轮 `run` 和 `captures`。在 iOS 普通版、体验版和 Android 上逐端按派单场景实操，对照预期反馈核验功能体验和 UI/UX，逐一打开截图实看。无可见变化也要确认受影响路径的两类体验均无回退。任一项未通过或未核验须登记具体阻塞，全部通过才执行 `python3 tools/dispatch.py done <id> '<交付记录>' --simulators <run> --viewed`。截图只能证明已采集，不能代替人工核验。交付记录与 `done` 证据共用以下模板。
+
+   `整合与测试 <结果>｜场景 <操作 → 预期反馈>｜功能体验 <结果及依据>｜UI/UX <结果及依据>｜三端实看 <各端结果及截图位置>`
 4. 回执绑定任务、验收轮次、提交、主目录源码指纹、设备及截图文件。再次运行会使先前回执失效，即使本次中断。缺图、文件变化、返工或源码变化均须重新交付。失败按上节登记具体阻塞，勿使用旧截图结项。
 
 ## 本地交付核对
