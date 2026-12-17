@@ -35,6 +35,7 @@ class QuickSetPanel extends StatelessWidget {
     required this.onRest,
     required this.onExpired,
     this.restClock,
+    required this.showNavigation,
     required this.previousVisit,
     this.comparison,
     required this.writing,
@@ -77,7 +78,7 @@ class QuickSetPanel extends StatelessWidget {
   final VoidCallback? onNext;
   final Widget? today;
   final Animation<double> feedback;
-  final bool bodyweight;
+  final bool bodyweight, showNavigation;
 
   String get weightTitle => perDumbbell(name) ? '单只重量' : '重量';
 
@@ -211,20 +212,41 @@ class QuickSetPanel extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const Divider(height: 16),
-      Row(
-        children: [
-          Expanded(flex: 6, child: statusLine(context)),
-          Expanded(
-            flex: 4,
-            child: SetProgress(
-              completed: completed,
-              goal: goal,
-              feedback: feedback,
-            ),
+      if (bench != null)
+        SetGoalPicker(
+          goal: goal,
+          onChanged: writing ? null : onGoal,
+          summary: Row(
+            children: [
+              Expanded(flex: 6, child: statusLine(context)),
+              Expanded(
+                flex: 5,
+                child: SetProgress(
+                  completed: completed,
+                  goal: goal,
+                  feedback: feedback,
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.expand_more, size: 18),
+            ],
           ),
-          goalPicker,
-        ],
-      ),
+        )
+      else
+        Row(
+          children: [
+            Expanded(flex: 6, child: statusLine(context)),
+            Expanded(
+              flex: 4,
+              child: SetProgress(
+                completed: completed,
+                goal: goal,
+                feedback: feedback,
+              ),
+            ),
+            goalPicker,
+          ],
+        ),
       const SizedBox(height: 14),
       values(context),
       const SizedBox(height: 14),
@@ -387,7 +409,8 @@ class QuickSetPanel extends StatelessWidget {
               if (error != null)
                 Text(error!, style: TextStyle(color: colors.error)),
               SetCompletionButton(
-                paired: bench != null && restClock == null,
+                compactLabel:
+                    showNavigation && bench != null && restClock == null,
                 onNext: completed >= goal ? onNext : null,
                 feedback: feedback,
                 saved: justSaved,

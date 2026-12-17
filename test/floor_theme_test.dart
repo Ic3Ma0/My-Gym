@@ -73,7 +73,7 @@ void main() {
       await tap(find.byTooltip('增加重量'));
       await tap(find.byTooltip('增加次数'));
       final kg = t.widget<BenchWheel>(weight).value;
-      await tap(find.text('目标 3 组'));
+      await tap(find.text('第 1 组，共 3 组'));
       await tap(find.byKey(const ValueKey('set-goal-4')));
       await change(other);
       check(find.text('目标组数'), other);
@@ -90,6 +90,7 @@ void main() {
       expect(log.rows.single.kg, kg);
       expect(log.rows.single.reps, 9);
       expect(log.rows.single.targetSets, 4);
+      expect(log.rows, hasLength(1));
       final rest = find.byType(FloorRestPanel);
       await tap(find.text('暂停'));
       final clock = t.widget<FloorRestPanel>(rest).clock;

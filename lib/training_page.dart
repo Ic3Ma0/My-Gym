@@ -646,6 +646,7 @@ class _TrainingPageState extends State<TrainingPage>
         ? repFeedback(previous.sets, current, goal, options)
         : null;
     return QuickSetPanel(
+      showNavigation: widget.showNavigation,
       feedback: feedback,
       bodyweight: entry?.equipment == '自重',
       today: TodayTrainingCard(

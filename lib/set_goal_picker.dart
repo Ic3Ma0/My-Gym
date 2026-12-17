@@ -7,7 +7,13 @@ String setProgressLabel(int count, int goal) =>
     count > goal ? '$goal/$goal 组 · 加练 ${count - goal} 组' : '$count/$goal 组';
 
 class SetGoalPicker extends StatelessWidget {
-  const SetGoalPicker({super.key, required this.goal, required this.onChanged});
+  const SetGoalPicker({
+    super.key,
+    required this.goal,
+    required this.onChanged,
+    this.summary,
+  });
+  final Widget? summary;
   final int goal;
   final ValueChanged<int>? onChanged;
 
@@ -117,16 +123,18 @@ class SetGoalPicker extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4),
     ),
     onPressed: onChanged == null ? null : () => choose(context),
-    child: FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('目标 $goal 组', style: const TextStyle(fontSize: 12)),
-          const SizedBox(width: 4),
-          const Icon(Icons.expand_more, size: 18),
-        ],
-      ),
-    ),
+    child: summary != null
+        ? Semantics(hint: '调整目标组数', child: summary)
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('目标 $goal 组', style: const TextStyle(fontSize: 12)),
+                const SizedBox(width: 4),
+                const Icon(Icons.expand_more, size: 18),
+              ],
+            ),
+          ),
   );
 }

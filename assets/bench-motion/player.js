@@ -1,7 +1,7 @@
 'use strict';
 const canvas=document.querySelector('canvas');
 let model,angle,target,playing=false,phase=0,previous=0,frame=0;
-let yaw=.88,elevation=.30,zoom=1;
+let yaw=.56,elevation=.30,zoom=1;
 let first=true,closed=false;
 function schedule(){
   if(model&&!frame&&!closed)frame=requestAnimationFrame(tick);

@@ -89,14 +89,14 @@ class SetCompletionButton extends StatelessWidget {
     required this.bodyweight,
     required this.onSave,
     required this.onNext,
-    this.paired = false,
+    this.compactLabel = false,
   });
   final Animation<double> feedback;
   final TrainingSet? saved;
   final int completed;
   final String next;
   final GymOptions options;
-  final bool bodyweight, paired;
+  final bool bodyweight, compactLabel;
   final VoidCallback? onSave, onNext;
 
   @override
@@ -235,20 +235,12 @@ class SetCompletionButton extends StatelessWidget {
                             : Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  if (paired)
+                                  if (compactLabel)
                                     const Text('完成这一组')
-                                  else
+                                  else ...[
                                     Text('第 ${completed + 1} 组 · '),
-                                  if (paired) const SizedBox(width: 10),
-                                  Text(
-                                    '记下 $next',
-                                    style: paired
-                                        ? const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w400,
-                                          )
-                                        : null,
-                                  ),
+                                    Text('记下 $next'),
+                                  ],
                                 ],
                               ),
                       ),

@@ -51,7 +51,7 @@ class _BenchPanelState extends State<BenchPanel> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
       final demo = widget.preferences != null;
-      final height = (bounds.maxHeight - 335).clamp(146.0, 272.0);
+      final height = (bounds.maxHeight - 316).clamp(146.0, 272.0);
       return SingleChildScrollView(
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: bounds.maxHeight),

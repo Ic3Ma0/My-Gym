@@ -141,7 +141,7 @@ void main() {
     expect(find.textContaining('已完成'), findsNothing);
     expect(find.textContaining('可提前记组'), findsNothing);
     expect(find.text('第 1 组，共 3 组'), findsOneWidget);
-    expect(find.text('完成这一组'), findsOneWidget);
+    expect(find.text('第 1 组 · '), findsOneWidget);
     expect(calls, hasLength(1));
   });
 }

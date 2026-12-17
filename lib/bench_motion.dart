@@ -41,7 +41,7 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
   Color? surface;
   bool light = false;
   bool reducedMotion = false;
-  double yaw = .88, pitch = .30, zoom = 1, startZoom = 1;
+  double yaw = .56, pitch = .30, zoom = 1, startZoom = 1;
   int pointers = 0;
   bool get supported =>
       widget.figure == DemoFigure.male &&
@@ -179,7 +179,7 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
   void reset() {
     setState(() {
       degrees = benchAngle(widget.name)!.toDouble();
-      yaw = .88;
+      yaw = .56;
       pitch = .30;
       zoom = 1;
     });

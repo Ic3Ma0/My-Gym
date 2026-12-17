@@ -84,10 +84,10 @@ void main() {
     await scroll('weight', -40);
     expect(value('weight'), closeTo(old + 2.25, .00001));
     await scroll('reps', -27);
-    await t.ensureVisible(find.text('目标 3 组'));
+    await t.ensureVisible(find.text('第 1 组，共 3 组'));
     await t.pumpAndSettle();
     for (final f in [
-      find.text('目标 3 组'),
+      find.text('第 1 组，共 3 组'),
       find.byKey(const ValueKey('set-goal-4')),
       find.text('确定 · 4 组'),
     ]) {
@@ -95,12 +95,15 @@ void main() {
       await t.pumpAndSettle();
     }
     expect(value('reps'), 9);
-    expect(find.text('目标 4 组'), findsOneWidget);
+    expect(find.text('第 1 组，共 4 组'), findsOneWidget);
     expect(log.rows, isEmpty);
-    await t.tap(find.text('记下 ${options.weight(old + 2.25)} lb × 9 次'));
+    expect(find.text(options.weight(old + 2.25)), findsOneWidget);
+    expect(find.text('单只重量 lb'), findsOneWidget);
+    await t.tap(find.text('完成这一组'));
     await t.pumpAndSettle();
     expect(log.rows.single.exercise, flat);
     expect(log.rows.single.targetSets, 4);
+    expect(log.rows.single.reps, 9);
     expect(log.rows.single.kg, closeTo(old + 2.25, .00001));
     expect(find.text('本场已记 1 组'), findsOneWidget);
     await t.tap(find.text('撤销'));

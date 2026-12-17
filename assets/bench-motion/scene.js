@@ -196,7 +196,7 @@ function createPress(canvas,vertices,indices) {
     shade.opacity=light ? .26:.62;
   }
   function pose(angle,lift) {
-    centerY=.30+.075*angle/45;
+    centerY=.30+.04*angle/45;
     const a=angle*pi/180, c=Math.cos(a), s=Math.sin(a);
     legs.solve(a);
     pad.rotation.x=a;
@@ -244,7 +244,7 @@ function createPress(canvas,vertices,indices) {
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))
       renderer.setSize(w,h,false);
-    const size=Math.max(1.11,1.15*h/w)/zoom;
+    const size=Math.max(1.045,1.15*h/w)/zoom;
     camera.top=size/2; camera.bottom=-size/2;
     camera.right=size*w/h/2;camera.left=-camera.right;
     camera.updateProjectionMatrix();
