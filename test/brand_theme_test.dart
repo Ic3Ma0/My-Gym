@@ -71,7 +71,7 @@ void main() {
     );
   });
 
-  testWidgets('首页沿用原标志，导航选中项为浅灰底黑图标', (t) async {
+  testWidgets('首页沿用原标志，Floor 选中项为金色标志，Week 延用原导航', (t) async {
     await t.pumpWidget(
       TrainingApp(
         gymStore: MemoryGym(),
@@ -107,7 +107,14 @@ void main() {
       of: find.byType(NavigationBar),
       matching: find.byIcon(Icons.fitness_center),
     );
-    expect(IconTheme.of(t.element(floor)).color, inkBlack);
+    final mark = find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.byWidgetPredicate(
+        (w) => w is Image && w.image == brandLogo,
+      ),
+    );
+    expect(mark, findsOneWidget);
+    expect(t.widget<Image>(mark).color, const Color(0xffbd932d));
     await t.tap(find.text('Week'));
     await t.pumpAndSettle();
     expect(IconTheme.of(t.element(floor)).color, mutedText);

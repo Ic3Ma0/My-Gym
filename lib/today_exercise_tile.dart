@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
 import 'design_system.dart';
 import 'exercise_catalog.dart';
+import 'floor_theme.dart';
 import 'training_log.dart';
 import 'workout.dart';
 
@@ -31,11 +31,16 @@ class TodayExerciseTile extends StatelessWidget {
   final VoidCallback? onSelect, onAdd;
   final void Function(TrainingSet row, int number, int goal)? onEdit;
 
-  Widget progress(int count, int target, {bool active = false}) {
+  Widget progress(
+    BuildContext context,
+    int count,
+    int target, {
+    bool active = false,
+  }) {
     if (count == 0) {
       return Text(
         ended ? '已结束' : '待练',
-        style: const TextStyle(color: mutedText),
+        style: TextStyle(color: context.floorColors.onSurfaceVariant),
       );
     }
     final prefix = active && earlier.isNotEmpty ? '本场 ' : '';
@@ -46,16 +51,22 @@ class TodayExerciseTile extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (done)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(right: 4),
-            child: Icon(Icons.check_rounded, size: 17, color: gold),
+            child: Icon(
+              Icons.check_rounded,
+              size: 17,
+              color: context.floorColors.tertiary,
+            ),
           ),
         Flexible(
           child: Text(
             text,
             style: TextStyle(
               fontSize: 13,
-              color: done ? gold : mutedText,
+              color: done
+                  ? context.floorColors.tertiary
+                  : context.floorColors.onSurfaceVariant,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -64,7 +75,7 @@ class TodayExerciseTile extends StatelessWidget {
     );
   }
 
-  Widget header() => Row(
+  Widget header(BuildContext context) => Row(
     children: [
       if (current)
         Container(
@@ -72,7 +83,7 @@ class TodayExerciseTile extends StatelessWidget {
           height: 16,
           margin: const EdgeInsets.only(right: 8),
           decoration: BoxDecoration(
-            color: gold,
+            color: context.floorColors.tertiary,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -84,7 +95,7 @@ class TodayExerciseTile extends StatelessWidget {
           runSpacing: 4,
           children: [
             Text(name, style: GymDesign.title),
-            progress(completed, goal, active: true),
+            progress(context, completed, goal, active: true),
           ],
         ),
       ),
@@ -92,12 +103,18 @@ class TodayExerciseTile extends StatelessWidget {
         tooltip: '补记一组',
         onPressed: onAdd,
         icon: const Icon(Icons.add_rounded, size: 22),
-        color: mutedText,
+        color: context.floorColors.onSurfaceVariant,
       ),
     ],
   );
 
-  Widget reps(TrainingSet row, int number, int target, String session) {
+  Widget reps(
+    BuildContext context,
+    TrainingSet row,
+    int number,
+    int target,
+    String session,
+  ) {
     final edit = onEdit == null ? null : () => onEdit!(row, number, target);
     final weight = row.kg == 0
         ? '自重'
@@ -113,8 +130,8 @@ class TodayExerciseTile extends StatelessWidget {
       child: InkWell(
         onTap: edit,
         borderRadius: BorderRadius.circular(9),
-        highlightColor: gold.withValues(alpha: .18),
-        splashColor: gold.withValues(alpha: .24),
+        highlightColor: context.floorColors.tertiary.withValues(alpha: .18),
+        splashColor: context.floorColors.tertiary.withValues(alpha: .24),
         child: SizedBox(
           width: 48,
           height: 48,
@@ -139,6 +156,7 @@ class TodayExerciseTile extends StatelessWidget {
   // Group contiguous loads only. A return to the same weight starts a new
   // line, and the position within the original visit still identifies the set.
   Iterable<Widget> lines(
+    BuildContext context,
     List<TrainingSet> rows,
     int target,
     String session,
@@ -171,9 +189,9 @@ class TodayExerciseTile extends StatelessWidget {
                       if (kg != 0)
                         TextSpan(
                           text: ' $unit',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: mutedText,
+                            color: context.floorColors.onSurfaceVariant,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -183,18 +201,21 @@ class TodayExerciseTile extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(
+          SizedBox(
             width: 24,
             height: 48,
             child: Center(
-              child: Text('×', style: TextStyle(color: mutedText)),
+              child: Text(
+                '×',
+                style: TextStyle(color: context.floorColors.onSurfaceVariant),
+              ),
             ),
           ),
           Expanded(
             child: Wrap(
               children: [
                 for (int n = start; n < i; n++)
-                  reps(rows[n], n + 1, target, session),
+                  reps(context, rows[n], n + 1, target, session),
               ],
             ),
           ),
@@ -210,7 +231,9 @@ class TodayExerciseTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: current ? raisedPanel : panel,
+    color: current
+        ? context.floorColors.surfaceContainerHigh
+        : context.floorColors.surfaceContainer,
     borderRadius: BorderRadius.circular(16),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -220,7 +243,7 @@ class TodayExerciseTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            header(),
+            header(context),
             if (completed > 0 && completed < goal)
               Padding(
                 padding: const EdgeInsets.only(right: 12),
@@ -233,8 +256,8 @@ class TodayExerciseTile extends StatelessWidget {
                           margin: const EdgeInsets.only(right: 4),
                           decoration: BoxDecoration(
                             color: i * goal < completed * goal.clamp(1, 12)
-                                ? gold
-                                : panelLine,
+                                ? context.floorColors.tertiary
+                                : context.floorColors.outlineVariant,
                             borderRadius: BorderRadius.circular(2),
                           ),
                         ),
@@ -242,11 +265,18 @@ class TodayExerciseTile extends StatelessWidget {
                   ],
                 ),
               ),
-            ...lines(sets, goal, '本场'),
+            ...lines(context, sets, goal, '本场'),
             if (sets.length != completed)
-              const Text('本场跨日，仅列出今天的组', style: TextStyle(color: mutedText)),
+              Text(
+                '本场跨日，仅列出今天的组',
+                style: TextStyle(color: context.floorColors.onSurfaceVariant),
+              ),
             for (final visit in earlier) ...[
-              const Divider(height: 16, endIndent: 12, color: panelLine),
+              Divider(
+                height: 16,
+                endIndent: 12,
+                color: context.floorColors.outlineVariant,
+              ),
               Padding(
                 padding: const EdgeInsets.only(right: 12),
                 child: Wrap(
@@ -255,9 +285,13 @@ class TodayExerciseTile extends StatelessWidget {
                   children: [
                     Text(
                       visitLabel(visit),
-                      style: const TextStyle(fontSize: 13, color: mutedText),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: context.floorColors.onSurfaceVariant,
+                      ),
                     ),
                     progress(
+                      context,
                       visit.sets.length,
                       visit.sets.last.targetSets ?? 3,
                     ),
@@ -265,6 +299,7 @@ class TodayExerciseTile extends StatelessWidget {
                 ),
               ),
               ...lines(
+                context,
                 visit.sets,
                 visit.sets.last.targetSets ?? 3,
                 visitLabel(visit),

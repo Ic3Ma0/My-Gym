@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
 import 'design_system.dart';
 import 'exercise_library.dart';
 import 'figure_picker.dart';
-import 'today_training_plan.dart';
-import 'today_set_editor.dart';
+import 'floor_theme.dart';
 import 'today_exercise_tile.dart';
+import 'today_set_editor.dart';
+import 'today_training_plan.dart';
 import 'training_log.dart';
 import 'training_overview.dart';
 import 'workout.dart';
@@ -96,7 +96,7 @@ class _TodayTrainingCardState extends State<TodayTrainingCard>
         useSafeArea: true,
         showDragHandle: true,
         sheetAnimationStyle: GymDesign.sheetMotion(context),
-        builder: (_) => _Sheet(card: widget),
+        builder: floorSheet((_) => _Sheet(card: widget)),
       );
       if (mounted && name != null && name != widget.current) {
         widget.onSelect?.call(name);
@@ -138,7 +138,7 @@ class _TodayTrainingCardState extends State<TodayTrainingCard>
                 fit: BoxFit.scaleDown,
                 child: Text(
                   today.summary,
-                  style: const TextStyle(color: mutedText),
+                  style: TextStyle(color: context.floorColors.onSurfaceVariant),
                 ),
               ),
             ),
@@ -232,18 +232,20 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
     final selected = await Navigator.push<Set<String>>(
       context,
       MaterialPageRoute(
-        builder: (_) => ExerciseLibrary(
-          choices: card.options.choices([
-            card.current,
-            ...plan,
-            ...records.map((s) => s.exercise),
-          ]),
-          planned: {...plan, card.current},
-          planFigure: card.figure,
-          logged: records
-              .where((s) => s.workout == card.currentId)
-              .map((s) => s.exercise)
-              .toSet(),
+        builder: floorRoute(
+          (_) => ExerciseLibrary(
+            choices: card.options.choices([
+              card.current,
+              ...plan,
+              ...records.map((s) => s.exercise),
+            ]),
+            planned: {...plan, card.current},
+            planFigure: card.figure,
+            logged: records
+                .where((s) => s.workout == card.currentId)
+                .map((s) => s.exercise)
+                .toSet(),
+          ),
         ),
       ),
     );
@@ -287,30 +289,32 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
       useSafeArea: true,
       showDragHandle: true,
       sheetAnimationStyle: GymDesign.sheetMotion(context),
-      builder: (_) => TodaySetEditor(
-        name: name,
-        original: row,
-        number: number,
-        records: shown,
-        goal: goal,
-        currentId: card.currentId,
-        options: card.options,
-        save: (change) async {
-          if (day != trainingDay(DateTime.now())) throw StateError('日期已变化');
-          final updated = await card.correct(shown, change);
-          if (mounted) {
-            setState(() {
-              result = change.addition != null
-                  ? '已补记一组'
-                  : change.kg == null
-                  ? '已删除第 $number 组'
-                  : '第 $number 组已更新';
-              touched.add(name);
-              records = updated;
-              today = TodayTraining(records, DateTime.now());
-            });
-          }
-        },
+      builder: floorSheet(
+        (_) => TodaySetEditor(
+          name: name,
+          original: row,
+          number: number,
+          records: shown,
+          goal: goal,
+          currentId: card.currentId,
+          options: card.options,
+          save: (change) async {
+            if (day != trainingDay(DateTime.now())) throw StateError('日期已变化');
+            final updated = await card.correct(shown, change);
+            if (mounted) {
+              setState(() {
+                result = change.addition != null
+                    ? '已补记一组'
+                    : change.kg == null
+                    ? '已删除第 $number 组'
+                    : '第 $number 组已更新';
+                touched.add(name);
+                records = updated;
+                today = TodayTraining(records, DateTime.now());
+              });
+            }
+          },
+        ),
       ),
     );
     if (!mounted) return;
@@ -372,11 +376,18 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
                 ),
                 shrinkWrap: true,
                 children: [
-                  const Text('今日训练', style: GymDesign.heading),
+                  Text(
+                    '今日训练',
+                    style: GymDesign.heading.copyWith(
+                      color: context.floorColors.onSurface,
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     '已练 ${today.actual.length} 项 · ${today.count} 组 · ${today.metrics.timeLabel} ${today.metrics.timeText}',
-                    style: const TextStyle(color: mutedText),
+                    style: TextStyle(
+                      color: context.floorColors.onSurfaceVariant,
+                    ),
                   ),
                   if (error != null)
                     TextButton(onPressed: load, child: Text(error!)),
@@ -397,9 +408,11 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
                           ? '点动作开始记组 · 点 ＋ 补记'
                           : '点次数修改  ·  点 ＋ 补记'),
                   textAlign: TextAlign.center,
-                  style: receipt == null
-                      ? GymDesign.caption
-                      : GymDesign.caption.copyWith(color: gold),
+                  style: GymDesign.caption.copyWith(
+                    color: receipt == null
+                        ? context.floorColors.onSurfaceVariant
+                        : context.floorColors.tertiary,
+                  ),
                 ),
               ),
             ),

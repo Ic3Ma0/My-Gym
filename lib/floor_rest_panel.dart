@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'brand_theme.dart';
+import 'floor_theme.dart';
 import 'rest_notification.dart';
 
 class FloorRestPanel extends StatefulWidget {
@@ -91,8 +92,8 @@ class _FloorRestPanelState extends State<FloorRestPanel> {
             Flexible(
               child: Text(
                 paused ? '休息已暂停' : '组间休息',
-                style: const TextStyle(
-                  color: gold,
+                style: TextStyle(
+                  color: context.floorColors.tertiary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -114,12 +115,12 @@ class _FloorRestPanelState extends State<FloorRestPanel> {
               fontSize: widget.compact ? 72 : 104,
               height: 1.1,
               fontWeight: FontWeight.w700,
-              color: bodyWhite,
+              color: context.floorColors.onSurface,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: widget.compact ? 4 : 12),
         Row(
           children: [
             control('−15 秒', 'subtract'),

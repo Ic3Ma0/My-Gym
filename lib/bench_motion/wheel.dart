@@ -1,10 +1,8 @@
-import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
-
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:material_ui/material_ui.dart';
 
 import '../brand_theme.dart';
+import '../floor_theme.dart';
 
 /// Values stay in training units (kg even when the formatted label is in lb).
 class BenchWheel extends StatefulWidget {
@@ -18,7 +16,9 @@ class BenchWheel extends StatefulWidget {
     required this.format,
     required this.onChanged,
     this.onCenter,
+    this.paired = false,
   });
+  final bool paired;
   final String label;
   final double value, min, max, step;
   final String Function(double) format;
@@ -69,17 +69,71 @@ class _BenchWheelState extends State<BenchWheel>
   void release() {
     origin = null;
     selected = 0;
-    snap.animateTo(
-      0,
-      duration: const Duration(milliseconds: 145),
-      curve: Curves.easeOutCubic,
-    );
+    if (!mounted) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      snap.value = 0;
+    } else {
+      snap.animateTo(
+        0,
+        duration: const Duration(milliseconds: 145),
+        curve: Curves.easeOutCubic,
+      );
+    }
     if (pressed) setState(() => pressed = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onChanged != null;
+    final colors = context.floorColors;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    Widget slot(int i, double v) {
+      final label = widget.label == '次数' ? '次数' : '重量';
+      final color = i == 0 ? colors.onSurface : colors.onSurfaceVariant;
+      final style = FilledButton.styleFrom(
+        padding: EdgeInsets.zero,
+        minimumSize: Size.zero,
+        backgroundColor: Colors.transparent,
+        disabledBackgroundColor: Colors.transparent,
+        foregroundColor: color,
+        disabledForegroundColor: color,
+      );
+      final selected = i == 0 && widget.paired;
+      final text = FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          widget.format(v),
+          style: TextStyle(
+            fontFamily: selected ? trainingNumberFont : null,
+            fontSize: selected
+                ? 30
+                : i == 0
+                ? 21
+                : 17,
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w400,
+          ),
+        ),
+      );
+      final button = i == 0
+          ? TextButton(
+              style: style,
+              onPressed: enabled ? widget.onCenter : null,
+              child: text,
+            )
+          : FilledButton(
+              style: style,
+              onPressed: enabled ? () => pick(v) : null,
+              child: text,
+            );
+      if (!widget.paired || i.abs() > 1) return button;
+      return Tooltip(
+        message: i == 0
+            ? (label == '重量' ? '选择重量档位' : '输入次数')
+            : '${i < 0 ? "减少" : "增加"}$label',
+        child: button,
+      );
+    }
+
     return Semantics(
       label: widget.label,
       value: widget.format(widget.value),
@@ -114,11 +168,13 @@ class _BenchWheelState extends State<BenchWheel>
                 child: Center(
                   child: AnimatedContainer(
                     width: width,
-                    height: pressed ? 56 : 48,
-                    duration: const Duration(milliseconds: 160),
+                    height: 56,
+                    duration: reduced
+                        ? Duration.zero
+                        : const Duration(milliseconds: 120),
                     curve: Curves.easeOutCubic,
                     decoration: BoxDecoration(
-                      color: pressed ? panelLine : raisedPanel,
+                      color: Colors.transparent,
                       borderRadius: BorderRadius.circular(30),
                     ),
                     clipBehavior: Clip.antiAlias,
@@ -134,30 +190,21 @@ class _BenchWheelState extends State<BenchWheel>
                           children: [
                             Center(
                               child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 150),
-                                width: math.min(width * .46, stride * 1.09),
-                                height: pressed ? 50 : 40,
-                                clipBehavior: Clip.antiAlias,
+                                duration: reduced
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 120),
+                                width: pressed ? spacing : stride * 1.22,
+                                height: 52,
                                 decoration: BoxDecoration(
-                                  color: pressed
-                                      ? const Color(0x36ffffff)
-                                      : const Color(0x1affffff),
-                                  border: Border.all(
-                                    color: pressed
-                                        ? const Color(0x80ffffff)
-                                        : panelLine,
+                                  color: colors.onSurface.withValues(
+                                    alpha: pressed
+                                        ? 0.14
+                                        : colors.brightness == Brightness.dark
+                                        ? 0.10
+                                        : .05,
                                   ),
-                                  borderRadius: BorderRadius.circular(24),
+                                  borderRadius: BorderRadius.circular(19),
                                 ),
-                                child: pressed
-                                    ? BackdropFilter(
-                                        filter: ImageFilter.blur(
-                                          sigmaX: 4,
-                                          sigmaY: 4,
-                                        ),
-                                        child: const SizedBox.expand(),
-                                      )
-                                    : null,
                               ),
                             ),
                             for (int i = -4; i <= 4; i++)
@@ -167,44 +214,18 @@ class _BenchWheelState extends State<BenchWheel>
                                     key: ValueKey(i),
                                     left:
                                         width / 2 +
-                                        (i - snap.value - .5) * spacing,
-                                    width: spacing,
+                                        (i -
+                                                snap.value -
+                                                (i == 0 && !pressed
+                                                    ? 0.6
+                                                    : .5)) *
+                                            spacing,
+                                    width: i == 0 && !pressed
+                                        ? spacing * 1.2
+                                        : spacing,
                                     top: 0,
                                     bottom: 0,
-                                    child: FilledButton(
-                                      style: FilledButton.styleFrom(
-                                        padding: EdgeInsets.zero,
-                                        minimumSize: Size.zero,
-                                        backgroundColor: Colors.transparent,
-                                        disabledBackgroundColor:
-                                            Colors.transparent,
-                                        foregroundColor: i == 0
-                                            ? bodyWhite
-                                            : mutedText,
-                                        disabledForegroundColor: i == 0
-                                            ? bodyWhite
-                                            : mutedText,
-                                      ),
-                                      onPressed: !enabled
-                                          ? null
-                                          : i == 0
-                                          ? widget.onCenter
-                                          : () => pick(v),
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          widget.format(v),
-                                          style: TextStyle(
-                                            fontSize: i == 0
-                                                ? (pressed ? 24 : 21)
-                                                : 15,
-                                            fontWeight: i == 0
-                                                ? FontWeight.w800
-                                                : FontWeight.w500,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
+                                    child: slot(i, v),
                                   ),
                           ],
                         );

@@ -2,26 +2,27 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'exercise_catalog.dart';
 import 'bench_motion.dart';
 import 'bench_preferences.dart';
-import 'gym_equipment.dart';
-import 'workout.dart';
-import 'workout_navigation.dart';
-import 'system_workout.dart';
-import 'rest_notification.dart';
-import 'next_exercise.dart';
+import 'brand_theme.dart';
+import 'exercise_catalog.dart';
 import 'exercise_guide.dart';
 import 'exercise_library.dart';
-import 'training_log.dart';
-import 'today_training_plan.dart';
-import 'today_training_card.dart';
-import 'today_set_editor.dart';
-import 'quick_set_panel.dart';
-import 'session_report.dart';
-import 'lift_progress.dart';
-
 import 'figure_picker.dart';
+import 'floor_theme.dart';
+import 'gym_equipment.dart';
+import 'lift_progress.dart';
+import 'next_exercise.dart';
+import 'quick_set_panel.dart';
+import 'rest_notification.dart';
+import 'session_report.dart';
+import 'system_workout.dart';
+import 'today_set_editor.dart';
+import 'today_training_card.dart';
+import 'today_training_plan.dart';
+import 'training_log.dart';
+import 'workout.dart';
+import 'workout_navigation.dart';
 
 class TrainingPage extends StatefulWidget {
   const TrainingPage({
@@ -273,44 +274,48 @@ class _TrainingPageState extends State<TrainingPage>
         step = options.weight(options.stepFor(name));
     final result = await showDialog<(String, double)>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('器械设置'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                initialValue: note,
-                maxLength: 100,
-                decoration: const InputDecoration(labelText: '座椅、靠垫或器械备注'),
-                onChanged: (v) => note = v,
-              ),
-              TextFormField(
-                initialValue: step,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+      builder: floorRoute(
+        (ctx) => AlertDialog(
+          title: const Text('器械设置'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  initialValue: note,
+                  maxLength: 100,
+                  decoration: const InputDecoration(labelText: '座椅、靠垫或器械备注'),
+                  onChanged: (v) => note = v,
                 ),
-                decoration: InputDecoration(labelText: '重量步长（${options.unit}）'),
-                onChanged: (v) => step = v,
-              ),
-            ],
+                TextFormField(
+                  initialValue: step,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: '重量步长（${options.unit}）',
+                  ),
+                  onChanged: (v) => step = v,
+                ),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final n = double.tryParse(step);
+                if (n != null && n.isFinite && n > 0) {
+                  Navigator.pop(ctx, (note.trim(), options.toKg(n)));
+                }
+              },
+              child: const Text('保存'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final n = double.tryParse(step);
-              if (n != null && n.isFinite && n > 0) {
-                Navigator.pop(ctx, (note.trim(), options.toKg(n)));
-              }
-            },
-            child: const Text('保存'),
-          ),
-        ],
       ),
     );
     if (result == null || !mounted) return;
@@ -328,8 +333,10 @@ class _TrainingPageState extends State<TrainingPage>
 
   Future<String?> browse() => Navigator.of(context).push<String>(
     MaterialPageRoute(
-      builder: (_) => ExerciseLibrary(
-        choices: options.choices(sets.map((s) => s.exercise)),
+      builder: floorRoute(
+        (_) => ExerciseLibrary(
+          choices: options.choices(sets.map((s) => s.exercise)),
+        ),
       ),
     ),
   );
@@ -550,29 +557,31 @@ class _TrainingPageState extends State<TrainingPage>
     String text = '';
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('自定义动作'),
-        content: TextField(
-          autofocus: true,
-          maxLength: 60,
-          decoration: const InputDecoration(labelText: '动作名称'),
-          onChanged: (v) => text = v,
-          onSubmitted: (v) {
-            if (v.trim().isNotEmpty) Navigator.pop(ctx, v.trim());
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (text.trim().isNotEmpty) Navigator.pop(ctx, text.trim());
+      builder: floorRoute(
+        (ctx) => AlertDialog(
+          title: const Text('自定义动作'),
+          content: TextField(
+            autofocus: true,
+            maxLength: 60,
+            decoration: const InputDecoration(labelText: '动作名称'),
+            onChanged: (v) => text = v,
+            onSubmitted: (v) {
+              if (v.trim().isNotEmpty) Navigator.pop(ctx, v.trim());
             },
-            child: const Text('使用动作'),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (text.trim().isNotEmpty) Navigator.pop(ctx, text.trim());
+              },
+              child: const Text('使用动作'),
+            ),
+          ],
+        ),
       ),
     );
     if (name != null && mounted) select(name);
@@ -691,7 +700,7 @@ class _TrainingPageState extends State<TrainingPage>
         if (identical(clock, active)) setState(() => clock = null);
       },
       name: name,
-      detail: entry == null ? '' : '${entry.region} · ${entry.equipment} · ',
+      detail: entry == null ? '' : '${entry.region} · ${entry.equipment}',
       kg: kg,
       reps: reps,
       goal: goal,
@@ -740,7 +749,9 @@ class _TrainingPageState extends State<TrainingPage>
   );
 
   @override
-  Widget build(BuildContext context) => PopScope(
+  Widget build(BuildContext context) =>
+      FloorTheme(child: Builder(builder: screen));
+  Widget screen(BuildContext context) => PopScope(
     canPop: !writing && (exercise == null || widget.initialExercise != null),
     onPopInvokedWithResult: (popped, _) {
       if (!popped && !writing && exercise != null) {
@@ -791,11 +802,6 @@ class _TrainingPageState extends State<TrainingPage>
                       ),
                     ),
               actions: [
-                IconButton(
-                  tooltip: '器械设置',
-                  icon: const Icon(Icons.tune),
-                  onPressed: writing ? null : adjustMachine,
-                ),
                 if (selectedEntry case final entry?
                     when entry.equipment != "自定义")
                   TextButton(
@@ -805,16 +811,46 @@ class _TrainingPageState extends State<TrainingPage>
                               openExerciseGuide(context, entry, widget.figure),
                     child: const Text('看指导'),
                   ),
+                IconButton(
+                  tooltip: '器械设置',
+                  icon: const Icon(Icons.more_horiz_rounded),
+                  onPressed: writing ? null : adjustMachine,
+                ),
               ],
+              toolbarHeight: 48,
               automaticallyImplyLeading: widget.initialExercise != null,
-              title: widget.initialExercise != null
-                  ? const Text('训练记录')
-                  : TextButton.icon(
+              centerTitle: false,
+              titleSpacing: 12,
+              title: widget.initialExercise == null
+                  ? TextButton.icon(
                       onPressed: writing
                           ? null
                           : () => setState(() => exercise = null),
                       icon: const Icon(Icons.arrow_back_ios_new, size: 18),
                       label: const Text('换动作'),
+                    )
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Image(
+                            image: brandLogo,
+                            color: context.accentGold,
+                            width: 40,
+                            height: 40,
+                            excludeFromSemantics: true,
+                          ),
+                          Text(
+                            'My Gym',
+                            style: TextStyle(
+                              fontFamily: brandFont,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 21,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
             ),
       body: SafeArea(

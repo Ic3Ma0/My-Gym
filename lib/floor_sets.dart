@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
 import 'exercise_catalog.dart';
 import 'figure_picker.dart';
+import 'floor_theme.dart';
 import 'gym_equipment.dart';
 import 'pose_demo.dart';
 import 'training_log.dart';
@@ -33,7 +33,7 @@ class _FloorSetsState extends State<FloorSets> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: panel,
+        color: context.floorColors.surfaceContainer,
         borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -102,8 +102,8 @@ class _FloorSetsState extends State<FloorSets> {
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: const TextStyle(
-                        color: mutedText,
+                      style: TextStyle(
+                        color: context.floorColors.onSurfaceVariant,
                         fontSize: 13,
                         height: 1.3,
                       ),
@@ -118,13 +118,13 @@ class _FloorSetsState extends State<FloorSets> {
                 children: [
                   CustomPaint(
                     size: compact ? const Size(30, 14) : const Size(36, 18),
-                    painter: _RepBars(sets),
+                    painter: _RepBars(sets, context.floorColors.primary),
                   ),
                   const SizedBox(width: 8, height: 2),
                   Text(
                     '${sets.length} 组',
-                    style: const TextStyle(
-                      color: controlFill,
+                    style: TextStyle(
+                      color: context.floorColors.primary,
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
@@ -135,7 +135,7 @@ class _FloorSetsState extends State<FloorSets> {
               Icon(
                 expanded ? Icons.expand_less : Icons.expand_more,
                 size: 18,
-                color: mutedText,
+                color: context.floorColors.onSurfaceVariant,
               ),
             ],
           ),
@@ -153,7 +153,10 @@ class _FloorSetsState extends State<FloorSets> {
       final id = exercise == null ? null : equipmentImage(exercise);
       if (id != null) asset = 'assets/equipment-clay/list/$id.webp';
     }
-    const fallback = Icon(Icons.fitness_center, color: mutedText);
+    final fallback = Icon(
+      Icons.fitness_center,
+      color: context.floorColors.onSurfaceVariant,
+    );
     return asset == null
         ? fallback
         : ColorFiltered(
@@ -203,15 +206,18 @@ class _FloorSetsState extends State<FloorSets> {
                   children: [
                     Text(
                       '第 ${i + 1} 组',
-                      style: const TextStyle(color: mutedText, fontSize: 13),
+                      style: TextStyle(
+                        color: context.floorColors.onSurfaceVariant,
+                        fontSize: 13,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         result(set),
                         textAlign: TextAlign.end,
-                        style: const TextStyle(
-                          color: bodyWhite,
+                        style: TextStyle(
+                          color: context.floorColors.onSurface,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -228,7 +234,8 @@ class _FloorSetsState extends State<FloorSets> {
 
 // 从左到右按记组顺序，柱高从零起算，仅比较同一动作内的次数。
 class _RepBars extends CustomPainter {
-  const _RepBars(this.sets);
+  const _RepBars(this.sets, this.color);
+  final Color color;
   final List<TrainingSet> sets;
 
   @override
@@ -237,7 +244,7 @@ class _RepBars extends CustomPainter {
     final step = math.min(9.0, size.width / sets.length);
     final width = step * .65;
     final start = (size.width - step * sets.length) / 2;
-    final paint = Paint()..color = controlFill;
+    final paint = Paint()..color = color;
     for (final (i, set) in sets.reversed.indexed) {
       final height = size.height * set.reps / peak;
       final left = start + step * i + (step - width) / 2;
@@ -250,5 +257,6 @@ class _RepBars extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RepBars oldDelegate) => sets != oldDelegate.sets;
+  bool shouldRepaint(_RepBars oldDelegate) =>
+      sets != oldDelegate.sets || color != oldDelegate.color;
 }

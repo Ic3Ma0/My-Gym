@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
 import 'design_system.dart';
+import 'floor_theme.dart';
 import 'training_log.dart';
 import 'workout.dart';
 
@@ -64,11 +64,7 @@ class SetProgress extends StatelessWidget {
                                     child: child,
                                   );
                                 },
-                                child: ColoredBox(
-                                  color: completed >= goal || i + 1 == completed
-                                      ? gold
-                                      : controlFill,
-                                ),
+                                child: ColoredBox(color: context.accentGold),
                               ),
                             ),
                     ),
@@ -93,13 +89,14 @@ class SetCompletionButton extends StatelessWidget {
     required this.bodyweight,
     required this.onSave,
     required this.onNext,
+    this.paired = false,
   });
   final Animation<double> feedback;
   final TrainingSet? saved;
   final int completed;
   final String next;
   final GymOptions options;
-  final bool bodyweight;
+  final bool bodyweight, paired;
   final VoidCallback? onSave, onNext;
 
   @override
@@ -171,11 +168,17 @@ class SetCompletionButton extends StatelessWidget {
                   vertical: 5,
                 ),
                 enableFeedback: false,
-                disabledBackgroundColor: showing ? raisedPanel : null,
-                disabledForegroundColor: showing ? bodyWhite : null,
+                disabledBackgroundColor: showing
+                    ? context.floorColors.surfaceContainerHigh
+                    : null,
+                disabledForegroundColor: showing
+                    ? context.floorColors.onSurface
+                    : null,
                 side: showing
                     ? BorderSide(
-                        color: gold.withValues(alpha: fade),
+                        color: context.floorColors.tertiary.withValues(
+                          alpha: fade,
+                        ),
                         width: reached ? 2 : 1,
                       )
                     : null,
@@ -211,9 +214,9 @@ class SetCompletionButton extends StatelessWidget {
                                                     Curves.easeOut.transform(
                                                       math.min(t * 9, 1.0),
                                                     ),
-                                      child: const Icon(
+                                      child: Icon(
                                         Icons.check_circle_rounded,
-                                        color: gold,
+                                        color: context.floorColors.tertiary,
                                         size: 26,
                                       ),
                                     ),
@@ -221,7 +224,9 @@ class SetCompletionButton extends StatelessWidget {
                                     Text(
                                       success,
                                       style: TextStyle(
-                                        color: reached ? gold : bodyWhite,
+                                        color: reached
+                                            ? context.floorColors.tertiary
+                                            : context.floorColors.onSurface,
                                       ),
                                     ),
                                   ],
@@ -230,8 +235,20 @@ class SetCompletionButton extends StatelessWidget {
                             : Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text('第 ${completed + 1} 组 · '),
-                                  Text('记下 $next'),
+                                  if (paired)
+                                    const Text('完成这一组')
+                                  else
+                                    Text('第 ${completed + 1} 组 · '),
+                                  if (paired) const SizedBox(width: 10),
+                                  Text(
+                                    '记下 $next',
+                                    style: paired
+                                        ? const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w400,
+                                          )
+                                        : null,
+                                  ),
                                 ],
                               ),
                       ),

@@ -1,7 +1,7 @@
 'use strict';
 const canvas=document.querySelector('canvas');
 let model,angle,target,playing=false,phase=0,previous=0,frame=0;
-let yaw=.79,elevation=.56,zoom=1;
+let yaw=.88,elevation=.30,zoom=1;
 let first=true,closed=false;
 function schedule(){
   if(model&&!frame&&!closed)frame=requestAnimationFrame(tick);
@@ -20,7 +20,8 @@ function tick(now){
   if(playing||target!==angle)schedule();
   else previous=0;
 }
-function updateBench(degrees,play,azimuth,pitch,scale){
+function updateBench(degrees,play,azimuth,pitch,scale,light){
+  model.theme(light);
   target=Math.min(45,Math.max(0,degrees));
   playing=play;
   yaw=azimuth;
@@ -28,9 +29,10 @@ function updateBench(degrees,play,azimuth,pitch,scale){
   zoom=Math.max(1,Math.min(2.5,scale));
   schedule();
 }
-function startBench(vertices,indices,degrees,play){
+function startBench(vertices,indices,degrees,play,light){
   if(closed)return;
   model=createPress(canvas,vertices,indices);
+  model.theme(light);
   angle=target=degrees;
   playing=play;
   schedule();

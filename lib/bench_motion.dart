@@ -4,9 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-import 'bench_motion/wheel.dart';
-import 'brand_theme.dart';
 import 'figure_picker.dart';
+import 'floor_theme.dart';
 import 'pose_demo.dart';
 
 int? benchAngle(String name) => switch (name) {
@@ -39,7 +38,10 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
   bool covered = false;
   bool get running => !covered && playing == true;
   late double degrees = benchAngle(widget.name)!.toDouble();
-  double yaw = .79, pitch = .56, zoom = 1, startZoom = 1;
+  Color? surface;
+  bool light = false;
+  bool reducedMotion = false;
+  double yaw = .88, pitch = .30, zoom = 1, startZoom = 1;
   int pointers = 0;
   bool get supported =>
       widget.figure == DemoFigure.male &&
@@ -54,7 +56,20 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    playing ??= !MediaQuery.disableAnimationsOf(context);
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    playing ??= !reduced;
+    if (reduced && !reducedMotion) {
+      playing = false;
+      send();
+    }
+    reducedMotion = reduced;
+    final color = Theme.of(context).scaffoldBackgroundColor;
+    if (surface != color) {
+      surface = color;
+      light = Theme.of(context).brightness == Brightness.light;
+      web?.setBackgroundColor(color).catchError((_) {});
+      send();
+    }
     sync();
   }
 
@@ -111,7 +126,7 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
       instance = w;
       setState(() => web = w);
       timeout = Timer(const Duration(seconds: 10), fallback);
-      await w.setBackgroundColor(inkBlack);
+      await w.setBackgroundColor(surface!);
       await w.setJavaScriptMode(JavaScriptMode.unrestricted);
       await w.addJavaScriptChannel(
         'Bench',
@@ -129,7 +144,7 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
                 );
                 if (web == w) {
                   await w.runJavaScript(
-                    '(()=>{$mesh\nstartBench(vertices,indices,$degrees,$running)})()',
+                    '(()=>{$mesh\nstartBench(vertices,indices,$degrees,$running,$light)})()',
                   );
                 }
               } catch (_) {
@@ -153,7 +168,9 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
     final w = web;
     if (w == null || !ready) return;
     try {
-      await w.runJavaScript('updateBench($degrees,$running,$yaw,$pitch,$zoom)');
+      await w.runJavaScript(
+        'updateBench($degrees,$running,$yaw,$pitch,$zoom,$light)',
+      );
     } catch (_) {
       if (web == w) fallback();
     }
@@ -162,8 +179,8 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
   void reset() {
     setState(() {
       degrees = benchAngle(widget.name)!.toDouble();
-      yaw = .79;
-      pitch = .56;
+      yaw = .88;
+      pitch = .30;
       zoom = 1;
     });
     send();
@@ -194,8 +211,13 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
                   child: WebViewWidget(key: ObjectKey(w), controller: w),
                 ),
               if (!ready)
-                const Center(
-                  child: Text('正在载入动作…', style: TextStyle(color: mutedText)),
+                Center(
+                  child: Text(
+                    '正在载入动作…',
+                    style: TextStyle(
+                      color: context.floorColors.onSurfaceVariant,
+                    ),
+                  ),
                 ),
               if (ready)
                 Semantics(
@@ -225,46 +247,115 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
                     },
                   ),
                 ),
+              Positioned(
+                bottom: 0,
+                right: 0,
+                child: IconButton(
+                  tooltip: playing! ? '暂停演示' : '播放演示',
+                  icon: Icon(
+                    playing! ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  ),
+                  onPressed: () {
+                    setState(() => playing = !playing!);
+                    send();
+                  },
+                ),
+              ),
+              Positioned(
+                bottom: 0,
+                left: 0,
+                child: IconButton(
+                  tooltip: '复位',
+                  icon: Icon(
+                    Icons.refresh_rounded,
+                    size: 19,
+                    color: context.floorColors.onSurfaceVariant,
+                  ),
+                  onPressed: reset,
+                ),
+              ),
             ],
           ),
         ),
         Row(
           children: [
-            const Text('凳角', style: TextStyle(color: mutedText)),
-            const SizedBox(width: 8),
+            Text(
+              '凳角',
+              style: TextStyle(color: context.floorColors.onSurfaceVariant),
+            ),
+            const SizedBox(width: 16),
             Expanded(
-              child: BenchWheel(
-                label: '演示凳角',
-                value: degrees,
-                min: 0,
-                max: 45,
-                step: 5,
-                format: (n) => '${n.round()}°',
-                onChanged: (v) {
-                  setState(() => degrees = v);
-                  send();
-                },
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 0,
+                  thumbShape: SliderComponentShape.noThumb,
+                  overlayShape: SliderComponentShape.noOverlay,
+                  tickMarkShape: SliderTickMarkShape.noTickMark,
+                  showValueIndicator: ShowValueIndicator.never,
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        for (var n = 0; n <= 18; n++)
+                          Container(
+                            width: n * 2.5 == degrees ? 2.5 : 1,
+                            height: n * 2.5 == degrees
+                                ? 18
+                                : n.isEven
+                                ? 11
+                                : 6,
+                            color: n * 2.5 == degrees
+                                ? context.accentGold
+                                : context.floorColors.outline.withValues(
+                                    alpha: .6,
+                                  ),
+                          ),
+                      ],
+                    ),
+                    Semantics(
+                      label: '演示凳角',
+                      child: SizedBox(
+                        height: 46,
+                        child: Slider(
+                          value: degrees,
+                          max: 45,
+                          divisions: 9,
+                          padding: EdgeInsets.zero,
+                          semanticFormatterCallback: (v) => '${v.round()}°',
+                          onChanged: (v) {
+                            setState(() => degrees = v.roundToDouble());
+                            send();
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            IconButton(
-              tooltip: playing! ? '暂停演示' : '播放演示',
-              icon: Icon(playing! ? Icons.pause : Icons.play_arrow),
-              onPressed: () {
-                setState(() => playing = !playing!);
-                send();
-              },
-            ),
-            IconButton(
-              tooltip: '复位',
-              icon: const Icon(Icons.refresh),
-              onPressed: reset,
+            SizedBox(
+              width: 64,
+              child: Text(
+                '${degrees.round()}°',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w500,
+                ),
+                textAlign: TextAlign.end,
+              ),
             ),
           ],
         ),
         if (!widget.compact)
-          const Text(
+          Text(
             '拖动旋转 · 双指缩放 · 调角仅供演示',
-            style: TextStyle(color: mutedText, fontSize: 12),
+            style: TextStyle(
+              color: context.floorColors.onSurfaceVariant,
+              fontSize: 12,
+            ),
           ),
       ],
     );

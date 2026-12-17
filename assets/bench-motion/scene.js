@@ -84,9 +84,9 @@ function createPress(canvas,vertices,indices) {
     const t=Math.max(0,Math.min(1,(v-a)/(b-a)));
     return t*t*(3-2*t);
   };
-  // Surface colors in display space, matching the Home orbit material.
-  const skin=new T.Color(.48,.474,.458), shorts=new T.Color(.336,.336,.344), shoe=new T.Color(.32,.317,.312);
-  const primary=new T.Color(1,.866,.643), secondary=new T.Color(.855,.59,.268);
+  // Keep the silhouette neutral; warm highlights follow the working muscles.
+  const skin=new T.Color(.82,.82,.84), shorts=new T.Color(.68,.68,.71), shoe=new T.Color(.70,.70,.72);
+  const primary=new T.Color(1,.795,.56), secondary=new T.Color(.91,.79,.66);
   const sq=x=>x*x;
   function rounded(a,b,r) {
     return Math.min(a,b)-.25*r*sq(Math.max(0,1-Math.abs(a-b)/r));
@@ -174,7 +174,7 @@ function createPress(canvas,vertices,indices) {
       float key=max(0.,dot(N,normalize(vec3(-.36,.92,.38))));
       float edge=max(0.,dot(N,normalize(vec3(.62,.73,-.42))));
       float rim=pow(max(0.,1.-abs(N.z)),2.4);
-      float light=.38+.34*key+.43*edge+.60*rim;
+      float light=.64+.29*key+.18*edge+.13*rim;
       vec3 pigment=diffuseColor.rgb;
       float activeArea=smoothstep(.12,.27,pigment.r-pigment.b);
       vec3 lit=pigment*mix(light,min(1.07,.115+1.13*light),activeArea);
@@ -186,6 +186,15 @@ function createPress(canvas,vertices,indices) {
   const p=new V(),q=new V(),r=new V(),tint=new T.Color();
   const legs=createLegRig(surface);
   let centerY;
+  let lightMode;
+  function theme(light) {
+    if(lightMode===light)return;
+    lightMode=light;
+    rubber.color.setHex(light?0x55555a:0x38383d);
+    leather.color.setHex(light?0x76777c:0x424347);
+    steel.color.setHex(light?0x909095:0x606166);
+    shade.opacity=light ? .26:.62;
+  }
   function pose(angle,lift) {
     centerY=.30+.075*angle/45;
     const a=angle*pi/180, c=Math.cos(a), s=Math.sin(a);
@@ -223,8 +232,8 @@ function createPress(canvas,vertices,indices) {
         p.lerp(q,arm);
       }
       p.toArray(pos,i*3);
-      tint.copy(base).lerp(primary,pec*(.69+.31*lift))
-        .lerp(secondary,Math.max(delt*(.67+s*.12+lift*.21),tri*(.62+.36*lift)))
+      tint.copy(base).multiplyScalar(lightMode?1.11:.84).lerp(primary,pec*(.69+.31*lift))
+        .lerp(secondary,Math.max(delt*(.23+s*.05+lift*.10),tri*(.18+.09*lift)))
         .multiplyScalar(ao).toArray(colors,i*3);
     }
     relax();
@@ -253,5 +262,5 @@ function createPress(canvas,vertices,indices) {
     renderer.dispose();
     renderer.forceContextLoss();
   }
-  return {pose,render,dispose};
+  return {pose,render,dispose,theme};
 }

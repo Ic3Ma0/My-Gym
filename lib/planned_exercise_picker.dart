@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
 import 'design_system.dart';
 import 'exercise_catalog.dart';
 import 'figure_picker.dart';
+import 'floor_theme.dart';
 import 'pose_demo.dart';
 
 /// Keep the draft local to the route. Only the explicit save action returns it.
@@ -40,7 +40,9 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
     ValueChanged<String?> change,
   ) {
     final active = value != null;
-    final color = active ? gold : mutedText;
+    final color = active
+        ? context.floorColors.tertiary
+        : context.floorColors.onSurfaceVariant;
     return PopupMenuButton<String>(
       tooltip: '筛选$label',
       initialValue: value ?? '',
@@ -55,7 +57,11 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
               children: [
                 Expanded(child: Text(v.isEmpty ? '全部$label' : v)),
                 if (v == (value ?? ''))
-                  const Icon(Icons.check_rounded, size: 19, color: gold),
+                  Icon(
+                    Icons.check_rounded,
+                    size: 19,
+                    color: context.floorColors.tertiary,
+                  ),
               ],
             ),
           ),
@@ -64,7 +70,9 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
         child: Container(
           decoration: ShapeDecoration(
             shape: const StadiumBorder(),
-            color: active ? raisedPanel : panel,
+            color: active
+                ? context.floorColors.surfaceContainerHigh
+                : context.floorColors.surfaceContainer,
           ),
           padding: const EdgeInsets.fromLTRB(14, 8, 9, 8),
           child: Row(
@@ -93,22 +101,26 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
     onChanged: (_) => setState(() {}),
     decoration: InputDecoration(
       hintText: '搜索动作',
-      hintStyle: const TextStyle(color: mutedText),
+      hintStyle: TextStyle(color: context.floorColors.onSurfaceVariant),
       filled: true,
-      fillColor: panel,
+      fillColor: context.floorColors.surfaceContainer,
       contentPadding: const EdgeInsets.symmetric(vertical: 14),
       border: const OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(16)),
         borderSide: BorderSide.none,
       ),
-      prefixIcon: const Icon(Icons.search_rounded, size: 23, color: mutedText),
+      prefixIcon: Icon(
+        Icons.search_rounded,
+        size: 23,
+        color: context.floorColors.onSurfaceVariant,
+      ),
       suffixIcon: search.text.isEmpty
           ? null
           : IconButton(
               tooltip: '清空搜索',
-              icon: const Icon(
+              icon: Icon(
                 Icons.cancel_rounded,
-                color: mutedText,
+                color: context.floorColors.onSurfaceVariant,
                 size: 20,
               ),
               onPressed: () => setState(search.clear),
@@ -141,10 +153,10 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
     final locked = widget.logged.contains(e.name);
     final chosen = locked || selected.contains(e.name);
     final asset = exerciseThumbnail(e.name, widget.figure);
-    const fallback = Icon(
+    final fallback = Icon(
       Icons.fitness_center_rounded,
       size: 24,
-      color: mutedText,
+      color: context.floorColors.onSurfaceVariant,
     );
     void toggle() {
       FocusScope.of(context).unfocus();
@@ -162,7 +174,9 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
         animationDuration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : GymDesign.response,
-        color: chosen && !locked ? raisedPanel : Colors.transparent,
+        color: chosen && !locked
+            ? context.floorColors.surfaceContainerHigh
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -175,7 +189,7 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
                   width: 56,
                   height: 56,
                   decoration: BoxDecoration(
-                    color: panel,
+                    color: context.floorColors.surfaceContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   clipBehavior: Clip.antiAlias,
@@ -223,19 +237,21 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
                         e.region == '未分类'
                             ? '历史动作'
                             : '${e.region} · ${e.equipment}',
-                        style: GymDesign.caption,
+                        style: GymDesign.caption.copyWith(
+                          color: context.floorColors.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
                 if (locked)
-                  const Text(
+                  Text(
                     '已练',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: mutedText,
+                      color: context.floorColors.onSurfaceVariant,
                     ),
                   )
                 else
@@ -245,7 +261,7 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
                         : Icons.radio_button_unchecked_rounded,
                     size: 23,
                     color: chosen
-                        ? gold
+                        ? context.floorColors.tertiary
                         : Theme.of(context).colorScheme.outline,
                   ),
               ],
@@ -276,10 +292,10 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
                     liveRegion: true,
                     child: Text(
                       '已选 ${selected.union(widget.logged).length} 项',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 16,
-                        color: bodyWhite,
+                        color: context.floorColors.onSurface,
                       ),
                     ),
                   ),
@@ -329,7 +345,7 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
     return Scaffold(
       appBar: AppBar(
         scrolledUnderElevation: 0,
-        backgroundColor: inkBlack,
+        backgroundColor: context.floorColors.surface,
         centerTitle: false,
         titleSpacing: 0,
         title: const FittedBox(
@@ -361,13 +377,15 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
                     slivers: [
                       if (keyboard) SliverToBoxAdapter(child: controls),
                       if (rows.isEmpty)
-                        const SliverToBoxAdapter(
+                        SliverToBoxAdapter(
                           child: Padding(
                             padding: EdgeInsets.all(24),
                             child: Text(
                               '没有匹配的动作，试试其他关键词或筛选。',
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: mutedText),
+                              style: TextStyle(
+                                color: context.floorColors.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         )
@@ -376,12 +394,12 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
                           padding: const EdgeInsets.fromLTRB(10, 0, 10, 24),
                           sliver: SliverList.separated(
                             itemCount: rows.length,
-                            separatorBuilder: (_, _) => const Divider(
+                            separatorBuilder: (_, _) => Divider(
                               height: 5,
                               thickness: .5,
                               indent: 78,
                               endIndent: 12,
-                              color: Color(0xff272a30),
+                              color: context.floorColors.surfaceContainerHigh,
                             ),
                             itemBuilder: (_, i) => row(rows[i]),
                           ),

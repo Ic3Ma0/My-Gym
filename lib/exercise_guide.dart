@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'exercise_catalog.dart';
 import 'bench_motion.dart';
-
+import 'exercise_catalog.dart';
 import 'figure_picker.dart';
+import 'floor_theme.dart';
 import 'pose_demo.dart';
 
 const guideAsset = 'assets/exercise-guides/guides.json';
@@ -15,11 +15,12 @@ void openExerciseGuide(
   Exercise exercise,
   DemoFigure figure,
 ) {
-  Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => ExerciseGuide(exercise: exercise, figure: figure),
-    ),
-  );
+  final floor = context.findAncestorWidgetOfExactType<FloorTheme>() != null;
+  Widget guide(BuildContext _) =>
+      ExerciseGuide(exercise: exercise, figure: figure);
+  Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: floor ? floorRoute(guide) : guide));
 }
 
 class GuideText {

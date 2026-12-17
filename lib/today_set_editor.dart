@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
+import 'floor_theme.dart';
 import 'set_value_stepper.dart';
 import 'training_log.dart';
 import 'training_overview.dart';
@@ -177,25 +177,27 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
       confirming = true;
       final ok = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          scrollable: true,
-          title: Text('删除第 ${widget.number} 组？'),
-          content: Text(
-            '${widget.name} · ${widget.options.weight(original.kg)} ${widget.options.unit} × ${original.reps} 次',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('取消'),
+        builder: floorRoute(
+          (ctx) => AlertDialog(
+            scrollable: true,
+            title: Text('删除第 ${widget.number} 组？'),
+            content: Text(
+              '${widget.name} · ${widget.options.weight(original.kg)} ${widget.options.unit} × ${original.reps} 次',
             ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(
-                '确认删除',
-                style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('取消'),
               ),
-            ),
-          ],
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(
+                  '确认删除',
+                  style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+                ),
+              ),
+            ],
+          ),
         ),
       );
       confirming = false;
@@ -262,7 +264,10 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(widget.name, style: const TextStyle(color: mutedText)),
+            Text(
+              widget.name,
+              style: TextStyle(color: context.floorColors.onSurfaceVariant),
+            ),
             const SizedBox(height: 4),
             Text(
               editing ? '修改第 ${widget.number} 组' : '补记一组',
@@ -270,7 +275,10 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
             ),
             const SizedBox(height: 14),
             if (editing || choices.length == 1)
-              Text(label(selected), style: const TextStyle(color: mutedText))
+              Text(
+                label(selected),
+                style: TextStyle(color: context.floorColors.onSurfaceVariant),
+              )
             else
               DropdownButtonFormField<String>(
                 isExpanded: true,
@@ -313,10 +321,13 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
               onChanged: busy ? null : (v) => setState(() => reps = v.round()),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               '左右滑动调整，点中间数字输入',
               textAlign: TextAlign.center,
-              style: TextStyle(color: mutedText, fontSize: 12),
+              style: TextStyle(
+                color: context.floorColors.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 14),
             if (error != null)

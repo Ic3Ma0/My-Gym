@@ -4,31 +4,30 @@ import 'package:material_ui/material_ui.dart';
 
 import 'brand_theme.dart';
 import 'design_system.dart';
-import 'training_effects.dart';
-
-import 'gym_settings.dart';
-import 'home_overview.dart';
-import 'home_dashboard.dart';
-import 'workout.dart';
-import 'workout_navigation.dart';
-import 'workout_summary.dart';
-import 'week_view.dart';
-import 'progress_view.dart';
-import 'warm_up.dart';
-import 'pose_demo.dart';
-import 'muscle_map.dart';
-import 'local_directory.dart';
-
 import 'exercise_catalog.dart';
 import 'exercise_library.dart';
 import 'figure_picker.dart';
 import 'floor_focus_picker.dart';
 import 'floor_sets.dart';
+import 'floor_theme.dart';
 import 'gym_equipment.dart';
+import 'gym_settings.dart';
+import 'home_dashboard.dart';
+import 'home_overview.dart';
+import 'local_directory.dart';
+import 'muscle_map.dart';
+import 'pose_demo.dart';
 import 'profile.dart';
+import 'progress_view.dart';
+import 'training_effects.dart';
 import 'training_log.dart';
 import 'training_overview.dart';
 import 'training_page.dart';
+import 'warm_up.dart';
+import 'week_view.dart';
+import 'workout.dart';
+import 'workout_navigation.dart';
+import 'workout_summary.dart';
 
 class NavigationHome extends StatefulWidget {
   const NavigationHome({
@@ -73,29 +72,32 @@ class _NavigationHomeState extends State<NavigationHome>
 
   Future<void> chooseFocus(
     TrainingOverview data, {
+    BuildContext? sheetContext,
     Set<TrainingFocus> previous = const {},
   }) => showModalBottomSheet<void>(
-    context: context,
+    context: sheetContext ?? context,
     showDragHandle: true,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => FloorFocusPicker(
-      selected: scope,
-      previous: previous,
-      counts: data.todaySetsByFocus,
-      onApply: (selection) async {
-        final next = options.withChanges({
-          'floorSelection': selection.map((f) => f.label).toList(),
-        });
-        await widget.gymStore.saveOptions(next);
-        if (mounted) {
-          setState(() {
-            options = next;
-            tab = 0;
-            focusMuscle = null;
+    builder: floorSheet(
+      (_) => FloorFocusPicker(
+        selected: scope,
+        previous: previous,
+        counts: data.todaySetsByFocus,
+        onApply: (selection) async {
+          final next = options.withChanges({
+            'floorSelection': selection.map((f) => f.label).toList(),
           });
-        }
-      },
+          await widget.gymStore.saveOptions(next);
+          if (mounted) {
+            setState(() {
+              options = next;
+              tab = 0;
+              focusMuscle = null;
+            });
+          }
+        },
+      ),
     ),
   );
 
@@ -241,7 +243,7 @@ class _NavigationHomeState extends State<NavigationHome>
     final custom = options.custom[e.name];
     final image = equipmentImage(e);
     final thumbnail = exerciseThumbnail(e.name, widget.figure);
-    Widget illustration = const Icon(Icons.fitness_center, color: bodyWhite);
+    Widget illustration = const Icon(Icons.fitness_center);
     if (custom != null && custom.photo.isNotEmpty) {
       illustration = FutureBuilder<Directory>(
         future: localDirectory(),
@@ -261,65 +263,77 @@ class _NavigationHomeState extends State<NavigationHome>
         fit: BoxFit.contain,
       );
     }
-    return TrainingCard(
-      featured: first,
-      child: InkWell(
-        onTap: finishing ? null : () => train(e.name),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final imageSize = previous == null
-                  ? (constraints.maxWidth * .32).clamp(68.0, 128.0)
-                  : (constraints.maxWidth * .2).clamp(44.0, 62.0);
-              return Row(
-                children: [
-                  SizedBox(
-                    width: imageSize,
-                    height: imageSize * .94,
-                    child: illustration,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (previous == null)
+    return Builder(
+      builder: (context) => Card(
+        elevation: 0,
+        clipBehavior: Clip.antiAlias,
+        color: context.floorColors.surfaceContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: first
+                ? context.floorColors.outline
+                : context.floorColors.outlineVariant,
+          ),
+        ),
+        child: InkWell(
+          onTap: finishing ? null : () => train(e.name),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final imageSize = previous == null
+                    ? (constraints.maxWidth * .32).clamp(68.0, 128.0)
+                    : (constraints.maxWidth * .2).clamp(44.0, 62.0);
+                return Row(
+                  children: [
+                    SizedBox(
+                      width: imageSize,
+                      height: imageSize * .94,
+                      child: illustration,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (previous == null)
+                            Text(
+                              reason,
+                              style: TextStyle(
+                                color: context.floorColors.onSurfaceVariant,
+                                fontSize: 11,
+                              ),
+                            ),
                           Text(
-                            reason,
-                            style: const TextStyle(
-                              color: mutedText,
-                              fontSize: 11,
+                            e.name,
+                            style: TextStyle(
+                              color: context.floorColors.onSurface,
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                        Text(
-                          e.name,
-                          style: const TextStyle(
-                            color: bodyWhite,
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        if (previous == null)
-                          Text(
-                            primaryMuscle(e)?.label ?? e.region,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
-                                ),
-                          )
-                        else if (previous.isNotEmpty)
-                          previousLine(previous),
-                      ],
+                          if (previous == null)
+                            Text(
+                              primaryMuscle(e)?.label ?? e.region,
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                            )
+                          else if (previous.isNotEmpty)
+                            previousLine(previous),
+                        ],
+                      ),
                     ),
-                  ),
-                  availabilityMenu(e),
-                ],
-              );
-            },
+                    availabilityMenu(e),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -338,7 +352,7 @@ class _NavigationHomeState extends State<NavigationHome>
       if (sets.length > 1) '上次末组 $load × ${last.reps}',
       '上次 ${sets.length} 组',
     ];
-    const style = TextStyle(fontSize: 13, color: mutedText);
+    const style = TextStyle(fontSize: 13);
     return LayoutBuilder(
       builder: (context, box) {
         final painter = TextPainter(
@@ -349,7 +363,9 @@ class _NavigationHomeState extends State<NavigationHome>
         final label = candidates.firstWhere((line) {
           painter.text = TextSpan(
             text: line,
-            style: DefaultTextStyle.of(context).style.merge(style),
+            style: DefaultTextStyle.of(context).style.merge(
+              style.copyWith(color: context.floorColors.onSurfaceVariant),
+            ),
           );
           painter.layout(maxWidth: box.maxWidth);
           return !painter.didExceedMaxLines;
@@ -359,7 +375,7 @@ class _NavigationHomeState extends State<NavigationHome>
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: style,
+          style: style.copyWith(color: context.floorColors.onSurfaceVariant),
         );
       },
     );
@@ -383,7 +399,11 @@ class _NavigationHomeState extends State<NavigationHome>
     );
   }
 
-  List<Widget> floor(TrainingOverview data, List<TrainingSet> rows) {
+  List<Widget> floor(
+    BuildContext context,
+    TrainingOverview data,
+    List<TrainingSet> rows,
+  ) {
     if (floorDay != data.today) {
       floorDay = data.today;
       focusMuscle = null;
@@ -464,23 +484,30 @@ class _NavigationHomeState extends State<NavigationHome>
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: 4,
                       children: [
-                        const Text('今天已练', style: TextStyle(color: mutedText)),
+                        Text(
+                          '今天已练',
+                          style: TextStyle(
+                            color: context.floorColors.onSurfaceVariant,
+                          ),
+                        ),
                         Text(
                           '${data.setsPerDay[data.today] ?? 0} 组',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: bodyWhite,
+                            color: context.floorColors.onSurface,
                             fontSize: 17,
                           ),
                         ),
                         Text(
                           '· ${data.todayExercises.length} 个动作',
-                          style: const TextStyle(color: mutedText),
+                          style: TextStyle(
+                            color: context.floorColors.onSurfaceVariant,
+                          ),
                         ),
-                        const Icon(
+                        Icon(
                           Icons.chevron_right,
                           size: 18,
-                          color: bodyWhite,
+                          color: context.floorColors.onSurface,
                         ),
                       ],
                     ),
@@ -506,7 +533,9 @@ class _NavigationHomeState extends State<NavigationHome>
             child: Text('训练部位', style: TextStyle(fontWeight: FontWeight.w600)),
           ),
           TextButton.icon(
-            onPressed: available == null ? null : () => chooseFocus(data),
+            onPressed: available == null
+                ? null
+                : () => chooseFocus(data, sheetContext: context),
             icon: const Icon(Icons.add, size: 17),
             label: const Text('选择部位'),
           ),
@@ -518,11 +547,17 @@ class _NavigationHomeState extends State<NavigationHome>
         children: [
           for (final f in scope)
             ActionChip(
-              avatar: const Icon(Icons.check, size: 15, color: bodyWhite),
-              backgroundColor: raisedPanel,
-              labelStyle: const TextStyle(color: bodyWhite),
+              avatar: Icon(
+                Icons.check,
+                size: 15,
+                color: context.floorColors.onSurface,
+              ),
+              backgroundColor: context.floorColors.surfaceContainerHigh,
+              labelStyle: TextStyle(color: context.floorColors.onSurface),
               label: Text('${f.label} · ${data.todaySetsByFocus[f] ?? 0} 组'),
-              onPressed: available == null ? null : () => chooseFocus(data),
+              onPressed: available == null
+                  ? null
+                  : () => chooseFocus(data, sheetContext: context),
             ),
         ],
       ),
@@ -555,7 +590,10 @@ class _NavigationHomeState extends State<NavigationHome>
       if (available == null)
         gymStatus
       else if (scope.isEmpty)
-        const Text('选择训练部位后，查看适合的动作。', style: TextStyle(color: mutedText))
+        Text(
+          '选择训练部位后，查看适合的动作。',
+          style: TextStyle(color: context.floorColors.onSurfaceVariant),
+        )
       else if (ranked.isEmpty)
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -640,7 +678,9 @@ class _NavigationHomeState extends State<NavigationHome>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      tab == 0 ? FloorTheme(child: Builder(builder: screen)) : screen(context);
+  Widget screen(BuildContext context) {
     final title = ['今日训练', '一周训练', 'My Gym', '训练进展', '我的健身房'][tab];
     final heading = Text(
       title,
@@ -774,7 +814,9 @@ class _NavigationHomeState extends State<NavigationHome>
                           TextButton.icon(
                             onPressed: () => showModalBottomSheet(
                               context: context,
-                              builder: (_) => WarmUp(items: options.cardio),
+                              builder: floorSheet(
+                                (_) => WarmUp(items: options.cardio),
+                              ),
                             ),
                             icon: const Icon(
                               Icons.local_fire_department_outlined,
@@ -799,7 +841,9 @@ class _NavigationHomeState extends State<NavigationHome>
                         if (tab == 0)
                           Text(
                             '${DateTime.now().month} 月 ${DateTime.now().day} 日 · 周${"一二三四五六日"[DateTime.now().weekday - 1]}',
-                            style: const TextStyle(color: mutedText),
+                            style: TextStyle(
+                              color: context.floorColors.onSurfaceVariant,
+                            ),
                           ),
                         header,
                         SizedBox(height: tab == 0 ? 2 : 12),
@@ -811,7 +855,7 @@ class _NavigationHomeState extends State<NavigationHome>
                         else if (data == null || rows == null)
                           const LinearProgressIndicator()
                         else if (tab == 0)
-                          ...floor(data, rows)
+                          ...floor(context, data, rows)
                         else if (tab == 1)
                           WeekView(
                             rows: rows,
@@ -856,13 +900,17 @@ class _NavigationHomeState extends State<NavigationHome>
                 if (visit == null) return const SizedBox.shrink();
                 final last = visit.sets.last;
                 return Material(
-                  color: panel,
+                  color: tab == 0
+                      ? context.floorColors.surfaceContainer
+                      : panel,
                   child: ListTile(
                     dense: true,
                     visualDensity: VisualDensity.compact,
-                    leading: const Icon(
+                    leading: Icon(
                       Icons.play_circle_outline,
-                      color: bodyWhite,
+                      color: tab == 0
+                          ? context.floorColors.onSurface
+                          : bodyWhite,
                     ),
                     title: Text('继续 · ${last.exercise}'),
                     subtitle: Text(

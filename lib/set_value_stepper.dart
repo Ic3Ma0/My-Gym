@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'bench_motion/wheel.dart';
-import 'brand_theme.dart';
+import 'floor_theme.dart';
 
 /// The wheel and buttons share the same units. Conversion for typed values
 /// happens only when the user actually changes the displayed number.
@@ -31,7 +31,7 @@ class SetValueStepper extends StatelessWidget {
     double? parsed;
     final input = await showDialog<double>(
       context: context,
-      builder: (dialog) {
+      builder: floorRoute((dialog) {
         void accept() {
           if (form.currentState!.validate()) Navigator.pop(dialog, parsed);
         }
@@ -69,7 +69,7 @@ class SetValueStepper extends StatelessWidget {
             FilledButton(onPressed: accept, child: const Text('确定')),
           ],
         );
-      },
+      }),
     );
     if (!context.mounted || input == null || input == double.parse(initial)) {
       return;
@@ -85,15 +85,18 @@ class SetValueStepper extends StatelessWidget {
         : '$label · $unit    每档 ${format(step)} $unit';
     final buttonStyle = IconButton.styleFrom(
       minimumSize: const Size.square(48),
-      backgroundColor: raisedPanel,
-      foregroundColor: bodyWhite,
-      disabledBackgroundColor: raisedPanel,
-      disabledForegroundColor: panelLine,
+      backgroundColor: context.floorColors.surfaceContainerHigh,
+      foregroundColor: context.floorColors.onSurface,
+      disabledBackgroundColor: context.floorColors.surfaceContainerHigh,
+      disabledForegroundColor: context.floorColors.outlineVariant,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(caption, style: const TextStyle(color: mutedText)),
+        Text(
+          caption,
+          style: TextStyle(color: context.floorColors.onSurfaceVariant),
+        ),
         Row(
           children: [
             IconButton(

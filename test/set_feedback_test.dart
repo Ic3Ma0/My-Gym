@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/design_system.dart';
-import 'package:forty_five_lb/training_page.dart';
-import 'package:forty_five_lb/training_log.dart';
+import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/set_completion_feedback.dart';
+import 'package:forty_five_lb/training_log.dart';
+import 'package:forty_five_lb/training_page.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'memory_training_stores.dart';
 
@@ -140,7 +140,8 @@ void main() {
     expect(log.rows, isEmpty);
     expect(find.textContaining('已完成'), findsNothing);
     expect(find.textContaining('可提前记组'), findsNothing);
-    expect(find.text('第 1 组 · '), findsOneWidget);
+    expect(find.text('第 1 组，共 3 组'), findsOneWidget);
+    expect(find.text('完成这一组'), findsOneWidget);
     expect(calls, hasLength(1));
   });
 }
