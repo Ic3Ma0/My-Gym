@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ink_black">#090A0C</color>
-    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
-        <item name="android:windowBackground">@color/ink_black</item>
-        <item name="android:statusBarColor">@color/ink_black</item>
-        <item name="android:navigationBarColor">@color/ink_black</item>
+    <color name="launch_surface">#F5F6F8</color>
+    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@color/launch_surface</item>
+        <item name="android:statusBarColor">@color/launch_surface</item>
+        <item name="android:navigationBarColor">@color/launch_surface</item>
     </style>
     <style name="LaunchTheme" parent="NormalTheme">
         <item name="android:windowBackground">@drawable/launch_background</item>

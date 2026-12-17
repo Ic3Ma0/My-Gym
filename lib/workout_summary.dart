@@ -1,4 +1,6 @@
-import 'dart:math' as math;
+import 'workout_duration.dart';
+import 'exercise_catalog.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -87,21 +89,21 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
                   sets.length),
     );
     final volume = loadVolume(sets);
-    // Exclude the overnight portion of a visit and gaps between separate visits.
-    int minutes = 0;
-    for (final visit in visits) {
-      if (day == null) {
-        minutes += visit.minutes;
-      } else {
-        final start = visit.start.isBefore(day) ? day : visit.start;
-        final tomorrow = DateTime(day.year, day.month, day.day + 1);
-        final end = visit.end.isAfter(tomorrow) ? tomorrow : visit.end;
-        minutes += math.max(1, end.difference(start).inMinutes);
-      }
-    }
+    final ids = visits.map((v) => v.id).toSet();
+    // Day reports contain only that day's sets. Recover the end marker of a
+    // visit spanning midnight before clipping the interval to that day.
+    final timing = WorkoutDuration(
+      day == null
+          ? visits
+          : Workout.group(
+              widget.rows.where((s) => ids.contains(workoutKey(s))),
+            ),
+      from: day,
+      until: day == null ? null : DateTime(day.year, day.month, day.day + 1),
+    );
     Widget summary({bool export = false}) => ReportCard(
       date: date,
-      minutes: minutes,
+      timing: timing,
       reports: reports,
       sets: sets,
       options: widget.options,
@@ -117,7 +119,9 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(foregroundColor: bodyWhite),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.onSurface,
+                  ),
                   onPressed: sharing || sets.isEmpty ? null : share,
                   icon: const Icon(Icons.ios_share),
                   label: const Text('分享训练卡'),
@@ -159,7 +163,7 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
               ),
             ),
           Material(
-            color: inkBlack,
+            color: Theme.of(context).colorScheme.surface,
             child: SafeArea(
               child: Align(
                 alignment: Alignment.topCenter,
@@ -194,7 +198,11 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
                                     ))
                                   Text(
                                     '负重总量 ${widget.options.weight(volume)} ${widget.options.unit}',
-                                    style: const TextStyle(color: mutedText),
+                                    style: TextStyle(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
                                   ),
                               ],
                             ),
@@ -261,7 +269,9 @@ class _LiftDetail extends StatelessWidget {
                 ],
                 Expanded(
                   child: Text(
-                    report.name,
+                    perDumbbell(report.name)
+                        ? '${report.name} · 单只'
+                        : report.name,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 17,
@@ -270,42 +280,57 @@ class _LiftDetail extends StatelessWidget {
                 ),
                 Text(
                   '${report.sets.length} 组',
-                  style: const TextStyle(color: mutedText),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 13),
             Text(
               '本次     ${setLine(report.sets, options)}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: bodyWhite,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             if (report.previous.isNotEmpty) ...[
               const SizedBox(height: 5),
               Text(
                 '上次     ${setLine(report.previous, options)}',
-                style: const TextStyle(color: mutedText),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
             if (report.best || change != null) const SizedBox(height: 5),
             if (report.best)
               Text(
                 '个人重量新高 · ${options.weight(report.peak)} ${options.unit}',
-                style: const TextStyle(color: bodyWhite),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
               ),
             if (change != null)
               Text(
                 '同重量 ${same.length} 组 · ${change == 0 ? '次数持平' : '${signed(change)} 次'}',
-                style: TextStyle(color: change > 0 ? bodyWhite : mutedText),
+                style: TextStyle(
+                  color: change > 0
+                      ? Theme.of(context).colorScheme.onSurface
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             if (next != null) ...[
-              const Divider(height: 24, color: panelLine),
+              Divider(
+                height: 24,
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
               Text(
                 '下次     ${sessionTarget(report.sets, options, next.kg, report.sets.last.targetSets ?? 3)}',
-                style: const TextStyle(color: bodyWhite),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
               ),
             ],
           ],

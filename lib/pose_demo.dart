@@ -87,7 +87,13 @@ String motionAsset(String demo, DemoFigure figure) =>
     'assets/exercise-motion/$demo-${figure.name}.gif';
 
 class PoseDemo extends StatefulWidget {
-  const PoseDemo({super.key, required this.demo, required this.figure});
+  const PoseDemo({
+    super.key,
+    required this.demo,
+    required this.figure,
+    this.compact = false,
+  });
+  final bool compact;
   final String demo;
   final DemoFigure figure;
 
@@ -102,6 +108,35 @@ class _PoseDemoState extends State<PoseDemo> {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final playing = playOverride ?? !media.disableAnimations;
+    final motion = TickerMode(
+      enabled: playing,
+      child: MediaQuery(
+        data: media.copyWith(disableAnimations: !playing),
+        child: Image.asset(
+          motionAsset(widget.demo, widget.figure),
+          fit: BoxFit.contain,
+          semanticLabel: '${widget.figure.label}动作循环演示',
+        ),
+      ),
+    );
+    void toggle() => setState(() => playOverride = !playing);
+    final icon = Icon(playing ? Icons.pause : Icons.play_arrow);
+    final label = playing ? '暂停演示' : '播放演示';
+    if (widget.compact) {
+      return SizedBox(
+        height: 148,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            motion,
+            Align(
+              alignment: Alignment.bottomRight,
+              child: IconButton(tooltip: label, icon: icon, onPressed: toggle),
+            ),
+          ],
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -109,27 +144,14 @@ class _PoseDemoState extends State<PoseDemo> {
         const SizedBox(height: 10),
         ClipRRect(
           borderRadius: BorderRadius.circular(16),
-          child: AspectRatio(
-            aspectRatio: 4 / 3,
-            child: TickerMode(
-              enabled: playing,
-              child: MediaQuery(
-                data: media.copyWith(disableAnimations: !playing),
-                child: Image.asset(
-                  motionAsset(widget.demo, widget.figure),
-                  fit: BoxFit.contain,
-                  semanticLabel: '${widget.figure.label}动作循环演示',
-                ),
-              ),
-            ),
-          ),
+          child: AspectRatio(aspectRatio: 4 / 3, child: motion),
         ),
         const SizedBox(height: 12),
         Center(
           child: FilledButton.icon(
-            onPressed: () => setState(() => playOverride = !playing),
-            icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-            label: Text(playing ? '暂停演示' : '播放演示'),
+            onPressed: toggle,
+            icon: icon,
+            label: Text(label),
           ),
         ),
       ],

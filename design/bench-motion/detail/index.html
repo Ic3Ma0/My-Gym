@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Gym · 哑铃卧推 · 精修版</title>
+<style>main aside span:before{background:#ffdfa8}main aside span+span:before{background:#c18b41}</style>
+<link rel="stylesheet" href="../style.css">
+<main>
+  <header><b>MY <span>GYM</span></b><small>精修预览</small></header>
+  <section>
+    <canvas aria-label="拖动旋转哑铃卧推模型"></canvas>
+    <div id="angle">0°</div>
+    <button id="pause" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M7 5h3v14H7zm7 0h3v14h-3z"/></svg></button>
+    <button id="reset" aria-label="复位视角"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/></svg></button>
+    <div id="error" hidden>需要支持 WebGL 2 的浏览器才能查看 3D 动作</div>
+  </section>
+  <h1>哑铃卧推</h1>
+  <aside><span>胸大肌 <em>主练</em></span><span>前三角肌 · 肱三头肌 <em>协同</em></span></aside>
+  <div id="controls"></div>
+  <footer>按住左右滑动调节 · 拖动模型旋转视角<br>肌群亮度仅示意动作变化</footer>
+</main>
+<script src="../three.js"></script>
+<script src="../../muscle-orbit/mesh.js"></script>
+<script src="grip.js"></script>
+<script src="scene.js"></script>
+<script src="../app.js"></script>
+</html>

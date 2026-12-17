@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
 import 'training_log.dart';
 import 'workout.dart';
 
@@ -12,11 +11,13 @@ class HomeTarget extends StatelessWidget {
     required this.rows,
     required this.options,
     required this.now,
+    this.compact = false,
   });
 
   final List<TrainingSet> rows;
   final GymOptions options;
   final DateTime now;
+  final bool compact;
 
   _Target? _select(List<Workout> workouts) {
     final today = now.toLocal();
@@ -53,29 +54,100 @@ class HomeTarget extends StatelessWidget {
     final workouts = Workout.group(rows.where((s) => !s.time.isAfter(now)));
     final active = Workout.active(workouts.firstOrNull?.sets ?? const [], now);
     final target = _select(workouts);
+    if (compact) {
+      return InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: target == null
+            ? null
+            : () => showModalBottomSheet<void>(
+                context: context,
+                showDragHandle: true,
+                isScrollControlled: true,
+                useSafeArea: true,
+                builder: (context) => SafeArea(
+                  top: false,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                    child: _details(context, target, active),
+                  ),
+                ),
+              ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.adjust_rounded,
+                  color: Theme.of(context).colorScheme.tertiary,
+                  size: 19,
+                ),
+                SizedBox(width: 7),
+                Flexible(
+                  child: Text(
+                    '下次目标',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 7),
+            if (target == null)
+              Text(
+                active != null
+                    ? '训练结束后更新'
+                    : workouts.isEmpty
+                    ? '还没有训练记录'
+                    : '完成负重训练后更新',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 13,
+                ),
+              )
+            else
+              ...target.details(context, options, active, compact: true),
+          ],
+        ),
+      );
+    }
+    return _details(context, target, active);
+  }
+
+  Widget _details(BuildContext context, _Target? target, Workout? active) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Row(
+        Row(
           children: [
-            Icon(Icons.track_changes, color: bodyWhite, size: 21),
+            Icon(
+              Icons.adjust_rounded,
+              color: Theme.of(context).colorScheme.tertiary,
+              size: 21,
+            ),
             SizedBox(width: 8),
             Expanded(
               child: Text(
-                '下一个目标',
+                '下次目标',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
             ),
+            CloseButton(),
           ],
         ),
         const SizedBox(height: 8),
         if (target == null)
           Text(
             active == null ? '近 7 天暂无已完成的负重训练。' : '训练中，结束后更新目标。',
-            style: const TextStyle(color: mutedText),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           )
         else
-          ...target.details(options, active),
+          ...target.details(context, options, active),
       ],
     );
   }
@@ -95,13 +167,53 @@ class _Target {
           _ => 1,
         };
 
-  List<Widget> details(GymOptions options, Workout? active) {
+  List<Widget> details(
+    BuildContext context,
+    GymOptions options,
+    Workout? active, {
+    bool compact = false,
+  }) {
     String weight(double kg) => '${options.weight(kg)} ${options.unit}';
     final name = last.exercise;
     final current = weight(last.kg);
-    const emphasis = TextStyle(color: bodyWhite, fontWeight: FontWeight.bold);
-    const hint = TextStyle(color: mutedText, fontSize: 13);
+    final emphasis = TextStyle(
+      color: Theme.of(context).colorScheme.onSurface,
+      fontWeight: FontWeight.bold,
+    );
+    final hint = TextStyle(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      fontSize: 13,
+    );
+    Widget headline(String load) => LayoutBuilder(
+      builder: (_, box) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * .82),
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: emphasis.copyWith(fontSize: 16),
+              ),
+            ),
+            const SizedBox(width: 7),
+            Text(load, style: emphasis.copyWith(fontSize: 16)),
+          ],
+        ),
+      ),
+    );
     if (advice.status == '回调') {
+      if (compact) {
+        return [
+          headline(weight(advice.kg)),
+          const SizedBox(height: 6),
+          Text('建议回调', style: hint),
+        ];
+      }
       return [
         Text('$name  $current → ${weight(advice.kg)}', style: emphasis),
         const SizedBox(height: 6),
@@ -138,6 +250,32 @@ class _Target {
     final status = reached
         ? '本场已达 ${weight(peak)} · 结束后更新'
         : '$current → ${ready ? "可尝试" : "达标后"} ${weight(threshold)}';
+    if (compact) {
+      return [
+        headline(
+          reached
+              ? weight(peak)
+              : ready
+              ? weight(threshold)
+              : current,
+        ),
+        const SizedBox(height: 11),
+        LinearProgressIndicator(
+          value: done / total,
+          minHeight: 3.5,
+          borderRadius: BorderRadius.circular(3),
+          color: Theme.of(context).colorScheme.tertiary,
+          backgroundColor: Theme.of(context).colorScheme.outlineVariant,
+          semanticsLabel: '$name 加重进度',
+        ),
+        const SizedBox(height: 6),
+        Text('$done / $total 次', style: hint),
+        if (reached)
+          Text('本场已达 · 结束后更新', style: hint)
+        else if (ready)
+          Text('已达标 · 可尝试加重', style: hint),
+      ];
+    }
     return [
       Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -152,8 +290,8 @@ class _Target {
         value: done / total,
         minHeight: 6,
         borderRadius: BorderRadius.circular(3),
-        color: bodyWhite,
-        backgroundColor: raisedPanel,
+        color: Theme.of(context).colorScheme.onSurface,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
         semanticsLabel: '$name 加重进度',
       ),
       const SizedBox(height: 6),

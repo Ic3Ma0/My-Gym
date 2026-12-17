@@ -63,7 +63,7 @@ void main() {
     );
   }
 
-  testWidgets('近七天两次训练，摘要只显示统计周期和次数', (t) async {
+  testWidgets('近七天两次训练，统计在日历上方，目标和人物并排', (t) async {
     await t.pumpWidget(page([rows[1], lift(45, DateTime(2027, 1, 1), 'c')]));
     await t.pumpAndSettle();
     final summary = find
@@ -72,9 +72,18 @@ void main() {
     final labels = t.widgetList<Text>(
       find.descendant(of: summary, matching: find.byType(Text)),
     );
-    expect(labels.map((t) => t.data), ['近 7 天', '2', ' 次训练']);
+    expect(labels.map((t) => t.data), [
+      '近 7 天',
+      '2',
+      ' 次训练',
+      '时长',
+      '—',
+      '容量',
+      '680',
+      ' kg',
+    ]);
     expect(
-      t.getCenter(summary).dy,
+      t.getCenter(find.byType(HomeTarget)).dy,
       closeTo(t.getCenter(find.byType(HomeMuscles)).dy, 1),
     );
     expect(find.textContaining('天有记录'), findsNothing);
@@ -83,6 +92,42 @@ void main() {
       find.bySemanticsLabel(RegExp('近 7 天 2 次训练，2 天有记录，训练部位：')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('长名称、大容量和大字号保留目标与展开详情', (t) async {
+    await t.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    t.platformDispatcher.textScaleFactorTestValue = 1.8;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    const name = '长名称自定义器械坐姿单臂高位下拉';
+    final time = now.subtract(const Duration(hours: 2));
+    await t.pumpWidget(
+      page([
+        for (final reps in [12, 12, 11])
+          TrainingSet(
+            name,
+            12345,
+            reps,
+            time,
+            workout: time.toIso8601String(),
+            finished: now,
+          ),
+      ]),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('432,075'), findsOneWidget);
+    expect(find.text('35 / 36 次'), findsOneWidget);
+    expect(find.text('2h'), findsOneWidget);
+    expect(find.textContaining('%'), findsNothing);
+    await t.ensureVisible(find.text('下次目标'));
+    await t.tap(find.text('下次目标'));
+    await t.pumpAndSettle();
+    expect(find.text('末组差 1 次'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(BottomSheet), matching: find.text(name)),
+      findsOneWidget,
+    );
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('跨年点日期，休息日、同日多场和今天只显示截至当前的记录', (t) async {
@@ -99,7 +144,7 @@ void main() {
     );
     expect(find.semantics.byLabel('12 月 31 日，周四，2 场，2 组'), findsOneWidget);
     expect(find.byType(HomeRecords), findsNothing);
-    expect(find.byType(HomeTarget), findsNothing);
+    expect(find.byType(HomeTarget), findsOneWidget);
     expect(
       t.getBottomLeft(find.byType(HomeDashboard)).dy,
       t.getBottomLeft(find.widgetWithText(FilledButton, '开始训练')).dy,

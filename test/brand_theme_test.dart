@@ -71,7 +71,7 @@ void main() {
     );
   });
 
-  testWidgets('首页沿用原标志，导航选中项为浅灰底黑图标', (t) async {
+  testWidgets('首页沿用原标志，Floor 选中项为金色标志，Week 共用浅色导航', (t) async {
     await t.pumpWidget(
       TrainingApp(
         gymStore: MemoryGym(),
@@ -98,8 +98,8 @@ void main() {
       findsOneWidget,
     );
     final theme = Theme.of(t.element(find.byType(NavigationBar)));
-    expect(theme.scaffoldBackgroundColor, const Color(0xff090a0c));
-    expect(theme.navigationBarTheme.indicatorColor, controlFill);
+    expect(theme.scaffoldBackgroundColor, const Color(0xfff5f6f8));
+    expect(theme.navigationBarTheme.indicatorColor, Colors.transparent);
     expect(find.byIcon(Icons.home_rounded), findsOneWidget);
     await t.tap(find.text('Floor'));
     await t.pumpAndSettle();
@@ -107,17 +107,24 @@ void main() {
       of: find.byType(NavigationBar),
       matching: find.byIcon(Icons.fitness_center),
     );
-    expect(IconTheme.of(t.element(floor)).color, inkBlack);
+    final mark = find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.byWidgetPredicate(
+        (w) => w is Image && w.image == brandLogo,
+      ),
+    );
+    expect(mark, findsOneWidget);
+    expect(t.widget<Image>(mark).color, const Color(0xffbd932d));
     await t.tap(find.text('Week'));
     await t.pumpAndSettle();
-    expect(IconTheme.of(t.element(floor)).color, mutedText);
+    expect(IconTheme.of(t.element(floor)).color, theme.colorScheme.onSurface);
     expect(
       DefaultTextStyle.of(t.element(find.text('肌群'))).style.color,
-      inkBlack,
+      theme.colorScheme.surface,
     );
     expect(
-      IconTheme.of(t.element(find.byIcon(Icons.calendar_month_outlined))).color,
-      inkBlack,
+      IconTheme.of(t.element(find.byIcon(Icons.calendar_today_outlined))).color,
+      theme.colorScheme.onSurface,
     );
   });
 }

@@ -2,9 +2,11 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'bench_motion.dart';
 import 'exercise_catalog.dart';
-
+import 'exercise_motion.dart';
 import 'figure_picker.dart';
+import 'floor_theme.dart';
 import 'pose_demo.dart';
 
 const guideAsset = 'assets/exercise-guides/guides.json';
@@ -14,11 +16,12 @@ void openExerciseGuide(
   Exercise exercise,
   DemoFigure figure,
 ) {
-  Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => ExerciseGuide(exercise: exercise, figure: figure),
-    ),
-  );
+  final floor = context.findAncestorWidgetOfExactType<FloorTheme>() != null;
+  Widget guide(BuildContext _) =>
+      ExerciseGuide(exercise: exercise, figure: figure);
+  Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: floor ? floorRoute(guide) : guide));
 }
 
 class GuideText {
@@ -50,6 +53,7 @@ class ExerciseGuide extends StatefulWidget {
 }
 
 class _ExerciseGuideState extends State<ExerciseGuide> {
+  bool collapsed = false;
   late Future<Map<String, GuideText>> guides;
   Future<Map<String, GuideText>> load() =>
       DefaultAssetBundle.of(context)
@@ -63,6 +67,9 @@ class _ExerciseGuideState extends State<ExerciseGuide> {
   @override
   Widget build(BuildContext context) {
     final e = widget.exercise;
+    final interactive =
+        exerciseMotions.containsKey(e.name) &&
+        (widget.figure == DemoFigure.male || benchAngle(e.name) != null);
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('动作指导')),
@@ -115,9 +122,28 @@ class _ExerciseGuideState extends State<ExerciseGuide> {
                     ),
                     Text(guide.target, style: theme.textTheme.titleLarge),
                     const Divider(height: 36),
-                    if (poseDemos[e.name] case final demo?)
-                      PoseDemo(demo: demo, figure: widget.figure)
-                    else ...[
+                    if (interactive) ...[
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () =>
+                              setState(() => collapsed = !collapsed),
+                          label: Text(collapsed ? '展开演示' : '收起演示'),
+                          icon: Icon(
+                            collapsed ? Icons.expand_more : Icons.expand_less,
+                          ),
+                        ),
+                      ),
+                      if (!collapsed)
+                        BenchMotion(
+                          key: ValueKey(e.name),
+                          name: e.name,
+                          figure: widget.figure,
+                        ),
+                    ] else if (poseDemos[e.name] case final demo?)
+                      PoseDemo(demo: demo, figure: widget.figure),
+                    if (interactive || !poseDemos.containsKey(e.name)) ...[
+                      if (interactive) const SizedBox(height: 16),
                       Text('动作步骤', style: theme.textTheme.titleLarge),
                       for (final (index, step) in guide.steps.indexed)
                         Padding(
@@ -148,13 +174,13 @@ class _ExerciseGuideState extends State<ExerciseGuide> {
                             ],
                           ),
                         ),
-                      const Divider(height: 36),
-                      Text(
-                        guide.sourceId == null
-                            ? '步骤来源：My Gym 自编'
-                            : '步骤整理自 Exercises Dataset · #${guide.sourceId}（MIT）',
-                        style: theme.textTheme.bodySmall,
-                      ),
+                      if (guide.sourceId == null) ...[
+                        const Divider(height: 36),
+                        Text(
+                          '步骤来源：My Gym 自编',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
                     ],
                   ],
                 ),

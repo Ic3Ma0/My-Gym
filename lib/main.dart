@@ -1,22 +1,42 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'appearance.dart';
 import 'brand_intro.dart';
-import 'brand_theme.dart';
+import 'design_system.dart';
 import 'figure_picker.dart';
 import 'figure_store.dart';
 import 'navigation_home.dart';
+import 'rest_notification.dart';
+import 'training_page.dart';
+import 'workout.dart';
 import 'training_log.dart';
 import 'gym_equipment.dart';
 
-void main() => runApp(const BrandIntro(child: TrainingApp()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  var initial = ThemeMode.light;
+  try {
+    initial = await const AppearanceStore().read();
+  } catch (_) {
+    // A missing platform directory must not block training.
+  }
+  runApp(TrainingApp(initialMode: initial, showIntro: true));
+}
 
 class TrainingApp extends StatefulWidget {
   const TrainingApp({
     super.key,
+    this.initialMode = ThemeMode.light,
+    this.appearanceStore = const AppearanceStore(),
+    this.showIntro = false,
     this.log = const TrainingLog(),
     this.figureStore = const FigureStore(),
     this.gymStore = const GymStore(),
   });
+  final ThemeMode initialMode;
+  final AppearanceStore appearanceStore;
+  final bool showIntro;
   final TrainingLog log;
   final FigureStore figureStore;
   final GymStore gymStore;
@@ -26,13 +46,81 @@ class TrainingApp extends StatefulWidget {
 }
 
 class _TrainingAppState extends State<TrainingApp> {
+  late ThemeMode mode = widget.initialMode;
+  final messenger = GlobalKey<ScaffoldMessengerState>();
+  Future<void> pending = Future.value();
+
+  void select(ThemeMode next) {
+    if (mode == next) return;
+    setState(() => mode = next);
+    pending = pending.then((_) async {
+      try {
+        await widget.appearanceStore.save(next);
+      } catch (_) {
+        if (mounted && next == mode) {
+          messenger.currentState?.showSnackBar(
+            const SnackBar(content: Text('外观未能保存，仅本次生效')),
+          );
+        }
+      }
+    });
+  }
+
+  final navigator = GlobalKey<NavigatorState>();
+  int homeVersion = 0;
   DemoFigure? _figure;
+
+  Future<void> openRest() async {
+    if (!mounted || _loading || _readFailed) return;
+    final rest = await RestNotification.request('open');
+    if (rest == null ||
+        !mounted ||
+        RestNotification.returnToPage?.call() == true) {
+      return;
+    }
+    try {
+      final options = await widget.gymStore.readOptions();
+      final rows = await widget.log.read();
+      final active = Workout.active(rows, DateTime.now());
+      if (!mounted ||
+          active?.id != rest.workout ||
+          RestNotification.returnToPage?.call() == true) {
+        return;
+      }
+      final nav = navigator.currentState!;
+      nav.popUntil((r) => r.isFirst);
+      await nav.push<int>(
+        MaterialPageRoute(
+          builder: (_) => TrainingPage(
+            log: widget.log,
+            figure: _figure ?? DemoFigure.male,
+            initialExercise: rest.exercise,
+            // A cold launch has no Floor route waiting for a tab result.
+            showNavigation: false,
+            options: options,
+            gymStore: widget.gymStore,
+          ),
+        ),
+      );
+      if (mounted) setState(() => homeVersion++);
+    } catch (_) {
+      // Keep normal navigation available if local data could not be loaded.
+    }
+  }
+
+  @override
+  void dispose() {
+    RestNotification.listen(null);
+    super.dispose();
+  }
+
   bool _loading = true;
   bool _readFailed = false;
 
   @override
   void initState() {
     super.initState();
+    RestNotification.listen(openRest);
     _load();
   }
 
@@ -45,6 +133,9 @@ class _TrainingAppState extends State<TrainingApp> {
         _loading = false;
         _readFailed = false;
       });
+      if (RestNotification.enabled) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => openRest());
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -77,6 +168,7 @@ class _TrainingAppState extends State<TrainingApp> {
       );
     }
     return NavigationHome(
+      key: ValueKey(homeVersion),
       figure: _figure ?? DemoFigure.male,
       onSaveFigure: _save,
       log: widget.log,
@@ -85,10 +177,28 @@ class _TrainingAppState extends State<TrainingApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    title: 'My Gym',
-    theme: buildBrandTheme(),
-    home: _home(),
+  Widget build(BuildContext context) => Appearance(
+    mode: mode,
+    select: select,
+    child: MaterialApp(
+      scaffoldMessengerKey: messenger,
+      navigatorKey: navigator,
+      debugShowCheckedModeBanner: false,
+      title: 'My Gym',
+      theme: GymDesign.theme(),
+      darkTheme: GymDesign.theme(Brightness.dark),
+      themeMode: mode,
+      themeAnimationDuration: Duration.zero,
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: Theme.of(context).appBarTheme.systemOverlayStyle!,
+        child: widget.showIntro
+            ? BrandIntro(
+                background: Theme.of(context).scaffoldBackgroundColor,
+                child: child!,
+              )
+            : child!,
+      ),
+      home: _home(),
+    ),
   );
 }

@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
 import 'home_overview.dart';
 import 'workout.dart';
 
@@ -28,7 +27,7 @@ class HomeRecords extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      builder: (_) => SafeArea(
+      builder: (context) => SafeArea(
         child: ListView(
           shrinkWrap: true,
           children: [
@@ -41,7 +40,9 @@ class HomeRecords extends StatelessWidget {
                 ),
                 trailing: Text(
                   _gain(r),
-                  style: const TextStyle(color: bodyWhite),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
               ),
           ],
@@ -66,9 +67,13 @@ class HomeRecords extends StatelessWidget {
                 onTap: onProgress,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 40),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Icon(Icons.emoji_events_outlined, color: gold, size: 21),
+                      Icon(
+                        Icons.emoji_events_outlined,
+                        color: Theme.of(context).colorScheme.tertiary,
+                        size: 21,
+                      ),
                       SizedBox(width: 8),
                       Flexible(
                         child: FittedBox(
@@ -82,7 +87,11 @@ class HomeRecords extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Icon(Icons.chevron_right, color: mutedText, size: 20),
+                      Icon(
+                        Icons.chevron_right,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        size: 20,
+                      ),
                     ],
                   ),
                 ),
@@ -100,7 +109,9 @@ class HomeRecords extends StatelessWidget {
             home.daysAgo == null && home.active == null
                 ? '下次练同一动作时，试试刷新重量纪录。'
                 : '近 7 天还没有新的个人重量纪录。',
-            style: const TextStyle(color: mutedText),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           )
         else
           InkWell(
@@ -123,14 +134,18 @@ class HomeRecords extends StatelessWidget {
                           children: [
                             Text(
                               '${options.weight(record.previous)} → ',
-                              style: const TextStyle(color: mutedText),
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
                             ),
                             Text(
                               '${options.weight(peak.kg)} ${options.unit}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 26,
                                 height: 1.2,
-                                color: bodyWhite,
+                                color: Theme.of(context).colorScheme.onSurface,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -138,8 +153,8 @@ class HomeRecords extends StatelessWidget {
                             if (record.previous > 0)
                               Text(
                                 _gain(record),
-                                style: const TextStyle(
-                                  color: gold,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.tertiary,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -156,7 +171,7 @@ class HomeRecords extends StatelessWidget {
                       '${peak.exercise}各场最高重量，${points.map(options.weight).join("、")} ${options.unit}',
                   child: CustomPaint(
                     size: const Size(76, 36),
-                    painter: _Trend(points),
+                    painter: _Trend(Theme.of(context).colorScheme, points),
                   ),
                 ),
               ],
@@ -168,7 +183,8 @@ class HomeRecords extends StatelessWidget {
 }
 
 class _Trend extends CustomPainter {
-  const _Trend(this.points);
+  final ColorScheme scheme;
+  const _Trend(this.scheme, this.points);
   final List<double> points;
   @override
   void paint(Canvas canvas, Size size) {
@@ -196,11 +212,12 @@ class _Trend extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeJoin = StrokeJoin.round
         ..strokeWidth = 2
-        ..color = controlFill,
+        ..color = scheme.primary,
     );
-    canvas.drawCircle(end, 3.5, Paint()..color = gold);
+    canvas.drawCircle(end, 3.5, Paint()..color = scheme.tertiary);
   }
 
   @override
-  bool shouldRepaint(_Trend oldDelegate) => points != oldDelegate.points;
+  bool shouldRepaint(_Trend oldDelegate) =>
+      oldDelegate.scheme != scheme || points != oldDelegate.points;
 }

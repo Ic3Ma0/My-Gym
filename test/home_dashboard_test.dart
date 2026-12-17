@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/figure_picker.dart';
+import 'package:forty_five_lb/home_muscles.dart';
 import 'package:forty_five_lb/home_overview.dart';
 import 'package:forty_five_lb/main.dart';
 import 'package:forty_five_lb/muscle_map.dart';
@@ -62,7 +63,9 @@ void main() {
   }
 
   for (final active in [false, true]) {
-    testWidgets('常规屏${active ? "继续" : "开始"}训练紧邻底栏，人体图等比放大且日历独立留白', (t) async {
+    testWidgets('常规屏${active ? "继续" : "开始"}训练紧邻底栏，单个正面人物居中等比放大且日历独立留白', (
+      t,
+    ) async {
       await t.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => t.binding.setSurfaceSize(null));
       final now = DateTime.now();
@@ -82,22 +85,30 @@ void main() {
       final bar = t.getRect(find.byType(NavigationBar));
       expect(bar.top - button.bottom, inInclusiveRange(12, 28));
       final map = t.getRect(find.byType(BodyMap));
-      expect(map.height, inInclusiveRange(280, 302));
+      expect(map.height, inInclusiveRange(365, 405));
       final figures = find.descendant(
         of: find.byType(BodyMap),
         matching: find.byType(AspectRatio),
       );
-      expect(figures, findsNWidgets(2));
-      for (final figure in [figures.first, figures.last]) {
-        expect(t.getSize(figure).aspectRatio, closeTo(.412, .001));
-      }
+      expect(figures, findsOneWidget);
+      expect(t.widget<BodyMap>(find.byType(BodyMap)).frontOnly, isTrue);
+      expect(t.getSize(figures).aspectRatio, closeTo(.412, .001));
+      expect(
+        t.getCenter(figures).dx,
+        closeTo(t.getCenter(find.byType(HomeMuscles)).dx, 1),
+      );
+      expect(find.bySemanticsLabel('展开全身肌群图').hitTestable(), findsOneWidget);
       final today = t.getRect(find.text('今天'));
       expect(
         map.top - t.getBottomLeft(find.text('My Gym')).dy,
         greaterThan(40),
       );
-      expect(today.top - map.bottom, greaterThan(40));
-      expect(button.top - today.bottom, greaterThan(70));
+      expect(today.top, greaterThan(t.getBottomLeft(find.text('容量')).dy));
+      expect(map.top, greaterThan(today.bottom));
+      expect(button.top, greaterThan(map.bottom));
+      final target = t.getRect(find.text('下次目标'));
+      expect(target.right, lessThan(map.left));
+      expect(target.center.dy, inInclusiveRange(map.top, map.bottom));
       expect(find.text('今天').hitTestable(), findsOneWidget);
     });
   }
@@ -146,7 +157,7 @@ void main() {
       expect(label.fontFamily, 'Manrope');
       expect(label.fontWeight, FontWeight.w700);
     }
-    final count = t.widget<Text>(find.text('0')).style!;
+    final count = t.widget<Text>(find.text('0').first).style!;
     expect(count.fontFamily, 'Barlow');
     expect(count.fontWeight, FontWeight.w800);
     expect(find.text('还没有训练记录'), findsOneWidget);

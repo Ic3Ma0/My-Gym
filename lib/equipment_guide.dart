@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
-
 const _assets = 'assets/equipment-clay/';
 const _imageSurface = Color(0xffbfc2c7);
 
@@ -162,7 +160,7 @@ class _EquipmentCard extends StatelessWidget {
   final _Item item;
   @override
   Widget build(BuildContext context) => Material(
-    color: panel,
+    color: Theme.of(context).colorScheme.surfaceContainer,
     borderRadius: BorderRadius.circular(12),
     clipBehavior: Clip.antiAlias,
     child: InkWell(

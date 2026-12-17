@@ -1,5 +1,6 @@
 import 'exercise_catalog.dart';
 import 'muscle_map.dart';
+import 'home_metrics.dart';
 import 'training_log.dart';
 import 'training_overview.dart';
 import 'workout.dart';
@@ -15,6 +16,7 @@ class HomeOverview {
     );
     final valid = rows.where((s) => !s.time.isAfter(now));
     final visits = Workout.group(valid);
+    metrics = HomeMetrics(visits, start, now);
     active = Workout.active(visits.firstOrNull?.sets ?? const [], now);
     if (visits.isEmpty) return;
     final last = visits.first.sets;
@@ -36,7 +38,6 @@ class HomeOverview {
 
     final best = <String, double>{};
     for (final visit in visits.reversed) {
-      if (!visit.sets.last.time.isBefore(start)) sessions++;
       final peaks = <String, TrainingSet>{};
       for (final s in visit.sets) {
         if (!s.time.isBefore(start)) {
@@ -60,7 +61,8 @@ class HomeOverview {
   final DateTime now;
   final visitsByDay = <DateTime, Set<String>>{};
   final peaksByExercise = <String, List<double>>{};
-  int sessions = 0;
+  late final HomeMetrics metrics;
+  int get sessions => metrics.sessions;
   int? daysAgo;
   late final Workout? active;
   final lastFocus = <TrainingFocus>{};

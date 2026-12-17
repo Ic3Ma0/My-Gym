@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
+import 'appearance.dart';
 import 'figure_picker.dart';
 import 'training_effects.dart';
 
@@ -23,7 +23,7 @@ class GymActionCard extends StatelessWidget {
     featured: true,
     child: ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      leading: Icon(icon, color: bodyWhite),
+      leading: Icon(icon, color: Theme.of(context).colorScheme.onSurface),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: subtitle == null ? null : Text(subtitle!),
       trailing: const Icon(Icons.chevron_right, size: 20),
@@ -68,21 +68,33 @@ class ProfilePage extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            const Text(
-              '我的健身房',
-              style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  '我的健身房',
+                  style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 24),
+                const AppearancePicker(),
+                const SizedBox(height: 8),
+                GymActionCard(
+                  icon: Icons.accessibility_new,
+                  title: '我的形象',
+                  subtitle: figure.label,
+                  onTap: () => _editFigure(context),
+                ),
+                const SizedBox(height: 8),
+                ...gymControls,
+                const SizedBox(height: 16),
+                Text(
+                  '资料只保存在这台设备上。',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 24),
-            ...gymControls,
-            const SizedBox(height: 8),
-            GymActionCard(
-              icon: Icons.accessibility_new,
-              title: '我的形象',
-              subtitle: figure.label,
-              onTap: () => _editFigure(context),
-            ),
-            const SizedBox(height: 16),
-            const Text('资料只保存在这台设备上。', style: TextStyle(color: mutedText)),
           ],
         ),
       ),

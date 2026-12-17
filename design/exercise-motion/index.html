@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>My Gym · 动作校验</title>
+<style>
+body{background:#141518;color:white;margin:0;font:16px system-ui}
+canvas{width:100vw;height:80vh;display:block;touch-action:none}
+nav{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;padding:12px}
+button,select{padding:8px;font:inherit}
+</style>
+<canvas></canvas>
+<nav><select></select><button id="pause">暂停 / 继续</button><button id="tone">明暗</button>
+相位<input type="range" id="phase" max="1000" value="0">
+凳角<input type="range" id="angle" max="45" step="5" value="0"></nav>
+<script src="../../assets/muscle-orbit/mesh.js"></script>
+<script src="../../assets/bench-motion/three.js"></script>
+<script src="../../assets/bench-motion/grip.js"></script>
+<script src="../../assets/bench-motion/legs.js"></script>
+<script src="../../assets/bench-motion/motion.js"></script>
+<script src="../../assets/bench-motion/rig.js"></script>
+<script src="../../assets/bench-motion/equipment.js"></script>
+<script src="../../assets/bench-motion/scene.js"></script>
+<script src="rows.js"></script>
+<script>
+const canvas=document.querySelector('canvas'),select=document.querySelector('select');
+let model,yaw=.56,light=false,play=true,time=0;
+for(const [name] of rows)select.add(new Option(name));
+function choose(i){
+  if(model){
+    model.dispose();
+    const replacement=canvas.cloneNode();
+    document.querySelector('canvas').replaceWith(replacement);
+  }
+  const [,family,gear,degrees]=rows[i];
+  yaw=family==='pull'||family==='row'?2.28:family==='rdl'?1.02:.56;
+  angle.value=degrees??0;
+  angle.disabled=degrees===null;
+  model=createPress(document.querySelector('canvas'),vertices,indices,family,gear);
+  model.theme(light);
+}
+function paint(t,a){
+  model.pose(+angle.value,t);
+  model.render(a,.25,1);
+}
+select.onchange=()=>choose(select.selectedIndex);
+pause.onclick=()=>play=!play;
+phase.oninput=()=>play=false;
+tone.onclick=()=>{
+  light=!light;
+  document.body.style.background=light?'#f4f5f7':'#141518';
+  model.theme(light);
+};
+document.onpointermove=e=>{if(e.buttons&&e.target.tagName==='CANVAS')yaw-=e.movementX*.01};
+choose(0);
+function tick(now){
+  if(play)phase.value=(+phase.value+Math.min(100,now-time)/3.2)%1000;
+  time=now;
+  paint(.5-.5*Math.cos(+phase.value*Math.PI/500),yaw);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>

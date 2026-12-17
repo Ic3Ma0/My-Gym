@@ -162,10 +162,11 @@ void main() {
     expect(find.text('主练 · 股四头肌'), findsOneWidget);
     expect(find.text('平板杠铃卧推'), findsNothing);
     await tap(find.text('坐姿腿屈伸'));
-    await tap(find.byTooltip('减少目标组数'));
-    await tap(find.byTooltip('减少目标组数'));
+    await tap(find.text('目标 3 组'));
+    await tap(find.byKey(const ValueKey('set-goal-1')));
+    await tap(find.text('确定 · 1 组'));
     await tap(find.text('记下 5 kg × 8 次'));
-    await tap(find.text('目标组已完成 · 选下一台'));
+    await tap(find.text('下一个动作'));
     expect(log.rows.single.exercise, '坐姿腿屈伸');
     expect(find.text('腿 · 1 组'), findsOneWidget);
   });

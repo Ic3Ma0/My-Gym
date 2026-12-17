@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show mergeSort, mapEquals;
+
 import 'local_directory.dart';
+import 'rest_notification.dart';
 import 'exercise_catalog.dart';
 
 class TrainingSet {
@@ -14,7 +17,9 @@ class TrainingSet {
     this.finished,
     this.targetSets,
     this.eventId,
+    this.supplemental = false,
   }) : exercise = exerciseName(name);
+  final bool supplemental;
   final String exercise;
   final double kg;
   final int reps;
@@ -22,7 +27,12 @@ class TrainingSet {
   final String? workout, eventId;
   final DateTime? finished;
   final int? targetSets;
-  TrainingSet finish(DateTime at) => TrainingSet(
+  TrainingSet finish(DateTime at) => _copy(kg, reps, at);
+  TrainingSet withoutFinish() => _copy(kg, reps, null);
+  TrainingSet corrected(double weight, int count) =>
+      _copy(weight, count, finished);
+
+  TrainingSet _copy(double kg, int reps, DateTime? at) => TrainingSet(
     exercise,
     kg,
     reps,
@@ -31,6 +41,7 @@ class TrainingSet {
     finished: at,
     targetSets: targetSets,
     eventId: eventId,
+    supplemental: supplemental,
   );
 
   String get weight =>
@@ -46,6 +57,7 @@ class TrainingSet {
     if (finished != null) 'finished': finished!.toUtc().toIso8601String(),
     'targetSets': ?targetSets,
     'eventId': ?eventId,
+    if (supplemental) 'supplemental': true,
   };
   factory TrainingSet.fromJson(Map<String, dynamic> data) => TrainingSet(
     data['exercise'] as String,
@@ -56,6 +68,7 @@ class TrainingSet {
     finished: DateTime.tryParse(data['finished'] ?? '')?.toLocal(),
     targetSets: data['targetSets'],
     eventId: data['eventId'],
+    supplemental: data['supplemental'] == true,
   );
 }
 
@@ -83,10 +96,57 @@ class TrainingLog {
         final row = TrainingSet.fromJson(
           jsonDecode(await entry.readAsString()),
         );
-        if (seen.add(row.eventId!)) rows.add(row);
+        final id = row.eventId!;
+        if (seen.add(id) && !await _removed(inbox, id).exists()) rows.add(row);
       }
     }
-    return rows..sort((a, b) => b.time.compareTo(a.time));
+    mergeSort(rows, compare: (a, b) => b.time.compareTo(a.time));
+    return rows;
+  }
+
+  File _removed(Directory inbox, String id) =>
+      File('${inbox.path}/${base64Url.encode(utf8.encode(id))}.removed');
+
+  // Native actions can arrive while an editor is open. Only retire the exact
+  // event the user deleted, never the whole inbox.
+  Future<List<TrainingSet>> saveCorrection(
+    List<TrainingSet> original,
+    List<TrainingSet> next,
+  ) async {
+    final latest = await read();
+    final known = original.map((s) => s.eventId).whereType<String>().toSet();
+    final incoming = latest
+        .where((s) => s.eventId != null && !known.contains(s.eventId))
+        .toList();
+    final existing = latest.where((s) => !incoming.contains(s)).toList();
+    if (existing.length != original.length ||
+        !original.asMap().entries.every(
+          (e) =>
+              identical(e.value, existing[e.key]) ||
+              mapEquals(e.value.toJson(), existing[e.key].toJson()),
+        )) {
+      throw StateError('记录已更新，请重新打开');
+    }
+    final removed = known.difference(
+      next.map((s) => s.eventId).whereType<String>().toSet(),
+    );
+    if (removed.isNotEmpty) {
+      // Stage inbox-only rows in the durable log first. If the final rename
+      // fails, the original row still wins over its inbox suppression marker.
+      await save(original);
+      final inbox = Directory('${(await _file()).parent.path}/lock-sets');
+      for (final id in removed) {
+        await _removed(inbox, id).create(recursive: true);
+      }
+    }
+    final merged = [...next];
+    for (final row in incoming) {
+      final index = merged.indexWhere((s) => s.time.isBefore(row.time));
+      merged.insert(index < 0 ? merged.length : index, row);
+    }
+    // Leave unseen native events in the inbox until the next normal save.
+    await save(next);
+    return merged;
   }
 
   Future<void> save(List<TrainingSet> sets) async {
@@ -97,6 +157,16 @@ class TrainingLog {
       flush: true,
     );
     await pending.rename(file.path);
+    if (RestNotification.enabled && directory == null && sets.isNotEmpty) {
+      final latest = sets.first.workout;
+      if (latest != null &&
+          sets.any((r) => r.workout == latest && r.finished != null)) {
+        await RestNotification.request('sync', {
+          'workout': latest,
+          'finished': true,
+        });
+      }
+    }
     // Notification actions are independent files until their exact event is in the log.
     for (final id in sets.map((s) => s.eventId).whereType<String>().toSet()) {
       if (!RegExp(r'^[a-zA-Z0-9-]+$').hasMatch(id)) continue;

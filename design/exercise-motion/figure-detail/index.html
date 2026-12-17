@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Gym · 人体动作对照</title>
+<link rel="stylesheet" href="style.css">
+<main>
+<header><strong><svg viewBox="0 0 32 22" aria-hidden="true"><path d="M2 7v8M7 3v16M25 3v16M30 7v8M7 11h18" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>My Gym</strong><span>人体动作对照</span>
+<button id="theme" aria-label="切换外观" title="切换外观">浅色</button></header>
+<nav id="moves" aria-label="动作"><button>曲杆弯举</button><button>平板哑铃卧推</button><button>杠铃俯身划船</button></nav>
+<section>
+<div class="tools">
+<div id="versions" class="switch"><button>基础版</button><button id="before">修前</button><button id="after">修后</button></div>
+<button id="gold"><i></i><span>肱二头肌</span></button>
+</div>
+<div class="stage"><canvas aria-label="三维动作演示，拖动旋转，滚轮或双指缩放"></canvas><div id="error" hidden>无法启动 3D 预览，请使用支持 WebGL 2 的浏览器打开。</div></div>
+<div class="views"><div id="shots" class="switch"><button>全身</button><button>肌肉</button><button>握持</button></div>
+<button id="contour">轮廓</button>
+<button id="reset" aria-label="重置视角" title="重置视角"><svg viewBox="0 0 24 24"><path d="M4 10a8.2 8.2 0 1 1 1.5 7M4 4v6h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+</section>
+<footer>
+<button id="play"><svg viewBox="0 0 24 24"><path fill="currentColor"/></svg></button>
+<input id="time" type="range" min="0" max="1000" value="0" aria-label="动作进度">
+<button id="speed" aria-label="切换半速">1×</button>
+</footer>
+<small>拖动旋转　·　滚轮或双指缩放　·　空格暂停</small>
+</main>
+<script src="../../../assets/muscle-orbit/mesh.js"></script>
+<script src="../../../assets/bench-motion/three.js"></script>
+<script src="../../../assets/bench-motion/grip.js"></script>
+<script src="../../../assets/bench-motion/legs.js"></script>
+<script src="../../../assets/bench-motion/motion.js"></script>
+<script src="../../../assets/bench-motion/rig.js"></script>
+<script src="../../../assets/bench-motion/equipment.js"></script>
+<script src="../../../assets/bench-motion/scene.js"></script>
+<script src="anatomy.js"></script>
+<script src="studio.js"></script>
+<script src="app.js"></script>
+</html>

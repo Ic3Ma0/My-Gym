@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
+import 'design_system.dart';
 import 'training_effects.dart';
 
 import 'gym_equipment.dart';
@@ -10,6 +10,7 @@ import 'figure_picker.dart';
 import 'pose_demo.dart';
 import 'exercise_catalog.dart';
 import 'training_overview.dart';
+import 'training_history.dart';
 import 'training_log.dart';
 import 'workout.dart';
 import 'session_report.dart';
@@ -33,24 +34,20 @@ class ProgressView extends StatefulWidget {
 }
 
 class _ProgressViewState extends State<ProgressView> {
+  ProgressRange range = ProgressRange.eightWeeks;
   String filter = '全部';
   String? open;
   @override
   Widget build(BuildContext context) {
     final options = widget.options;
-    final byVisit = <(String, String), List<TrainingSet>>{};
-    for (final s in widget.rows) {
-      (byVisit[(s.exercise, workoutKey(s))] ??= []).add(s);
-    }
-    final history = widget.data.visits.entries.map((e) {
-      final days = e.value.keys.toList()..sort();
-      final values = [for (final d in days) e.value[d]!.kg];
+    final rows = range.select(widget.rows, widget.data.now);
+    final history = exerciseHistory(rows).entries.map((e) {
+      final visits = e.value;
+      final days = [for (final v in visits) v.sets.last.time.toLocal()];
+      final values = [for (final v in visits) v.sets.last.kg];
       final weightDiff = values.last - values.first;
-      List<TrainingSet> session(DateTime day) =>
-          byVisit[(e.key, workoutKey(e.value[day]!))]!
-            ..sort((a, b) => a.time.compareTo(b.time));
-      final reps = days.length > 1 && weightDiff == 0
-          ? repChange(session(days.first), session(days.last))
+      final reps = visits.length > 1 && weightDiff == 0
+          ? repChange(visits.first.sets, visits.last.sets)
           : null;
       final diff = reps ?? weightDiff;
       return (
@@ -67,16 +64,46 @@ class _ProgressViewState extends State<ProgressView> {
             : '持平',
       );
     }).toList()..sort((a, b) => b.days.last.compareTo(a.days.last));
+    String date(DateTime d) => '${d.year}/${d.month}/${d.day}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('近 8 周 · 先看重量，同重量同组数再看次数'),
-        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: PopupMenuButton<ProgressRange>(
+            tooltip: '选择统计范围',
+            initialValue: range,
+            onSelected: (value) => setState(() => range = value),
+            itemBuilder: (_) => [
+              for (final value in ProgressRange.values)
+                CheckedPopupMenuItem(
+                  value: value,
+                  checked: range == value,
+                  child: Text(value.label),
+                ),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.date_range_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Text(range.label, style: GymDesign.title),
+                  const Icon(Icons.expand_more),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const Text('先看重量，同重量同组数再看次数', style: GymDesign.caption),
+        const SizedBox(height: 8),
         Wrap(
-          spacing: 5,
+          spacing: 8,
           children: [
             for (final f in ['上升', '持平', '回调'])
               ChoiceChip(
+                shape: GymDesign.shape,
                 label: Text('${history.where((e) => e.state == f).length} $f'),
                 selected: filter == f,
                 onSelected: (_) =>
@@ -89,9 +116,9 @@ class _ProgressViewState extends State<ProgressView> {
           child: Text('查看全部 ${history.length} 个动作'),
         ),
         if (history.isEmpty)
-          const Text('记下第一组后，这里会显示这个动作的重量变化。')
+          Text(widget.rows.isEmpty ? '记下第一组后，这里会显示这个动作的重量变化。' : '所选时段没有训练记录')
         else if (!history.any((e) => filter == '全部' || e.state == filter))
-          Text('近 8 周没有$filter的动作'),
+          Text('所选时段没有$filter的动作'),
         for (final e in history.where(
           (e) => filter == '全部' || e.state == filter,
         ))
@@ -102,7 +129,7 @@ class _ProgressViewState extends State<ProgressView> {
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                   leading: Builder(
-                    builder: (_) {
+                    builder: (context) {
                       final entry = catalog
                           .where((x) => x.name == e.name)
                           .firstOrNull;
@@ -130,7 +157,12 @@ class _ProgressViewState extends State<ProgressView> {
                       SizedBox(
                         width: 36,
                         height: 18,
-                        child: CustomPaint(painter: _Chart(e.values)),
+                        child: CustomPaint(
+                          painter: _Chart(
+                            Theme.of(context).colorScheme,
+                            e.values,
+                          ),
+                        ),
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -141,7 +173,9 @@ class _ProgressViewState extends State<ProgressView> {
                             : e.values.first == 0
                             ? e.state
                             : '${e.values.last > e.values.first ? '+' : ''}${((e.values.last / e.values.first - 1) * 100).round()}%',
-                        style: const TextStyle(color: gold),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.tertiary,
+                        ),
                       ),
                     ],
                   ),
@@ -156,19 +190,15 @@ class _ProgressViewState extends State<ProgressView> {
                       children: [
                         Text('${e.days.length} 次训练 · 每场最后一组的工作重量'),
                         Builder(
-                          builder: (_) {
+                          builder: (context) {
                             final active = Workout.active(
-                              widget.rows,
-                              DateTime.now(),
+                              rows,
+                              widget.data.now,
                             );
                             if (active?.counts.containsKey(e.name) == true) {
                               return const Text('本场记录中 · 结束训练后更新下次建议');
                             }
-                            final advice = loadAdvice(
-                              e.name,
-                              widget.rows,
-                              options,
-                            );
+                            final advice = loadAdvice(e.name, rows, options);
                             return Text(
                               '下次起始建议 · ${options.weight(advice.kg)} ${options.unit} · ${advice.status}',
                             );
@@ -179,17 +209,21 @@ class _ProgressViewState extends State<ProgressView> {
                           height: 82,
                           child: CustomPaint(
                             painter: _Chart(
+                              Theme.of(context).colorScheme,
                               e.values,
                               grid: true,
                               dates: e.days,
                             ),
                           ),
                         ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          spacing: 10,
                           children: [
-                            Text('${e.days.first.month}/${e.days.first.day}'),
-                            Text('${e.days.last.month}/${e.days.last.day}'),
+                            Text(date(e.days.first)),
+                            if (trainingDay(e.days.first) !=
+                                trainingDay(e.days.last))
+                              Text(date(e.days.last)),
                           ],
                         ),
                         Align(
@@ -201,10 +235,13 @@ class _ProgressViewState extends State<ProgressView> {
                           ),
                         ),
                         for (var i = e.days.length - 1; i >= 0; i--)
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: 10,
                             children: [
-                              Text('${e.days[i].month} 月 ${e.days[i].day} 日'),
+                              Text(
+                                '${date(e.days[i])} · ${e.days[i].hour.toString().padLeft(2, '0')}:${e.days[i].minute.toString().padLeft(2, '0')}',
+                              ),
                               Text(
                                 '${options.weight(e.values[i])} ${options.unit}',
                               ),
@@ -222,7 +259,8 @@ class _ProgressViewState extends State<ProgressView> {
 }
 
 class _Chart extends CustomPainter {
-  const _Chart(this.values, {this.grid = false, this.dates});
+  final ColorScheme scheme;
+  const _Chart(this.scheme, this.values, {this.grid = false, this.dates});
   final List<double> values;
   final bool grid;
   final List<DateTime>? dates;
@@ -230,7 +268,7 @@ class _Chart extends CustomPainter {
   void paint(Canvas c, Size s) {
     final low = values.reduce(math.min), high = values.reduce(math.max);
     if (grid) {
-      final rule = Paint()..color = Colors.white12;
+      final rule = Paint()..color = scheme.outlineVariant;
       for (var i = 0; i <= 3; i++) {
         c.drawLine(
           Offset(0, i * (s.height - 1) / 3),
@@ -240,7 +278,7 @@ class _Chart extends CustomPainter {
       }
     }
     final p = Paint()
-      ..color = controlFill
+      ..color = scheme.primary
       ..strokeWidth = grid ? 2 : 1.4;
     final path = Path();
     final points = <Offset>[];
@@ -278,11 +316,14 @@ class _Chart extends CustomPainter {
       c.drawCircle(point, grid ? 2.4 : 1.2, p);
     }
     if (grid) {
-      c.drawCircle(points.last, 3, Paint()..color = gold);
+      c.drawCircle(points.last, 3, Paint()..color = scheme.tertiary);
     }
   }
 
   @override
   bool shouldRepaint(_Chart old) =>
-      old.values != values || old.grid != grid || old.dates != dates;
+      old.scheme != scheme ||
+      old.values != values ||
+      old.grid != grid ||
+      old.dates != dates;
 }
