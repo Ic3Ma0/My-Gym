@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forty_five_lb/bench_motion.dart';
+import 'package:forty_five_lb/exercise_motion.dart';
 import 'package:forty_five_lb/exercise_catalog.dart';
 import 'package:forty_five_lb/exercise_guide.dart';
 import 'package:forty_five_lb/exercise_library.dart';
@@ -180,5 +182,34 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('上斜哑铃卧推'), findsOneWidget);
     expect(find.text('平板杠铃卧推'), findsNothing);
+  });
+
+  testWidgets('男性指导页八项均可收放，WebView 不可用时回退同名原演示', (t) async {
+    final bundle = _TextBundle(
+      (await t.runAsync(() => rootBundle.load(guideAsset)))!,
+    );
+    for (final name in exerciseMotions.keys) {
+      await t.pumpWidget(
+        MaterialApp(
+          builder: (_, child) =>
+              DefaultAssetBundle(bundle: bundle, child: child!),
+          home: ExerciseGuide(
+            key: ValueKey(name),
+            exercise: catalog.firstWhere((e) => e.name == name),
+            figure: DemoFigure.male,
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(t.widget<BenchMotion>(find.byType(BenchMotion)).name, name);
+      expect(t.widget<PoseDemo>(find.byType(PoseDemo)).demo, poseDemos[name]);
+      await t.tap(find.text('收起演示'));
+      await t.pumpAndSettle();
+      expect(find.byType(BenchMotion), findsNothing);
+      expect(find.text('动作步骤'), findsOneWidget);
+      await t.tap(find.text('展开演示'));
+      await t.pumpAndSettle();
+      expect(find.byType(BenchMotion), findsOneWidget);
+    }
   });
 }

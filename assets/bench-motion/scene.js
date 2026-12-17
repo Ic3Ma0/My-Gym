@@ -1,5 +1,7 @@
 // Coordinates in body heights. +Y up, +Z toward feet, X across bench.
-function createPress(canvas,vertices,indices) {
+function createPress(canvas,vertices,indices,family='press',equipment='db') {
+  const bench=family==='press',pull=family==='pull',curl=family==='curl';
+  const motion=createMotionRig(family,equipment);
   const V = T.Vector3, pi = Math.PI;
   const scene = new T.Scene(), camera = new T.OrthographicCamera(-1,1,1,-1,.01,10);
   const renderer = new T.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:false});
@@ -30,22 +32,25 @@ function createPress(canvas,vertices,indices) {
   }
   const surface=.215;
   const pad=new T.Group();
-  scene.add(pad);
-  pad.position.y=surface;
-  box(pad,leather,0,-.018,-.269,.162,.036,.534,.012);
-  box(pad,leather,0,.009,-.442,.149,.036,.145,.014);
-  box(pad,rubber,0,-.04,-.269,.15,.012,.51);
-  box(pad,steel,0,-.059,-.265,.032,.03,.46);
-  box(scene,leather,0,surface-.014,.086,.157,.044,.168,.012);
-  box(scene,rubber,0,surface-.04,.086,.148,.012,.15);
-  axle(scene,steel,0,.173,0,.029,.123);
-  box(scene,steel,0,.042,-.15,.04,.044,.61);
-  box(scene,steel,0,.113,.068,.044,.112,.044);
-  box(scene,steel,0,.151,.068,.04,.034,.174);
-  const strut=box(scene,steel,0,0,0,.029,1,.029);
-  for(const z of [-.41,.142]) {
-    box(scene,steel,0,.021,z,.314,.033,.04);
-    for(const s of [-1,1]) box(scene,rubber,s*.143,.021,z,.043,.042,.05);
+  let strut;
+  if(bench){
+    scene.add(pad);
+    pad.position.y=surface;
+    box(pad,leather,0,-.018,-.269,.162,.036,.534,.012);
+    box(pad,leather,0,.009,-.442,.149,.036,.145,.014);
+    box(pad,rubber,0,-.04,-.269,.15,.012,.51);
+    box(pad,steel,0,-.059,-.265,.032,.03,.46);
+    box(scene,leather,0,surface-.014,.086,.157,.044,.168,.012);
+    box(scene,rubber,0,surface-.04,.086,.148,.012,.15);
+    axle(scene,steel,0,.173,0,.029,.123);
+    box(scene,steel,0,.042,-.15,.04,.044,.61);
+    box(scene,steel,0,.113,.068,.044,.112,.044);
+    box(scene,steel,0,.151,.068,.04,.034,.174);
+    strut=box(scene,steel,0,0,0,.029,1,.029);
+    for(const z of [-.41,.142]) {
+      box(scene,steel,0,.021,z,.314,.033,.04);
+      for(const s of [-1,1]) box(scene,rubber,s*.143,.021,z,.043,.042,.05);
+    }
   }
   const shadow=document.createElement('canvas');
   shadow.width=shadow.height=128;
@@ -56,21 +61,30 @@ function createPress(canvas,vertices,indices) {
   function contact(x,z,w,d) {
     add(scene,new T.PlaneGeometry(w,d),shade,x,0,z).rotation.x=-pi/2;
   }
-  contact(0,-.1,.78,1.34);
-  for(const z of [-.41,.142]) contact(0,z,.51,.144);
+  const place=createEquipment({scene,box,axle,steel,rubber,leather,trim},equipment,family);
+  contact(0,0,.78,bench?1.34:.56);
+  if(bench)for(const z of [-.41,.142]) contact(0,z,.51,.144);
   const arms=[-1,1].map(side=>{
-    contact(side*.135,.275,.16,.29);
+    contact(side*(bench?.135:.104),bench?.275:pull?.139:.055,.16,.29);
     const grip=new T.Group();
     scene.add(grip);
-    axle(grip,steel,0,0,0,.009,.158);
-    for(const s of [-1,1]) {
-      axle(grip,rubber,s*.065,0,0,.056,.048);
-      axle(grip,leather,s*.066,0,0,.057,.007);
-      axle(grip,steel,s*.089,0,0,.042,.003);
-      axle(grip,rubber,s*.091,0,0,.037,.003);
-      axle(grip,trim,s*.093,0,0,.012,.004);
+    if(equipment==="db"){
+      axle(grip,steel,0,0,0,.009,.158);
+      for(const s of [-1,1]) {
+        axle(grip,rubber,s*.065,0,0,.056,.048);
+        axle(grip,leather,s*.066,0,0,.057,.007);
+        axle(grip,steel,s*.089,0,0,.042,.003);
+        axle(grip,rubber,s*.091,0,0,.037,.003);
+        axle(grip,trim,s*.093,0,0,.012,.004);
+      }
+      if(curl)for(const part of grip.children){part.position.x*=.79;part.scale.set(.75,.79,.75);}
     }
-    wrapGrip(grip,side,glove);
+    // Rotate only the palm for an underhand curl, leaving the wrist seam
+    // and the implement in their original frame. This puts thumbs lateral.
+    const palm=new T.Group();
+    if(curl)palm.rotation.y=pi;
+    grip.add(palm);
+    wrapGrip(palm,side,glove,equipment==='free');
     return {side,grip,shoulder:new V(),elbow:new V(),upper:new T.Quaternion(),lower:new T.Quaternion()};
   });
 
@@ -132,7 +146,12 @@ function createPress(canvas,vertices,indices) {
     }
     if(!limb && y>.065 && y<.56)shade*=.88+.12*smooth(.35,.32,y);
     if(!limb && y<.012)shade*=1.45;
-    return {x,y,z,side,arm,base,pec,delt,tri,ao:shade*Math.pow(Math.max(.16,raw[7*i+6]/30000),1.18),
+    const biceps=arm*smooth(.025,.046,z)*smooth(.633,.67,y)*smooth(.764,.723,y);
+    const lat=(1-arm)*smooth(-.005,-.032,z)*smooth(.015,.055,u)*smooth(.592,.666,y)*smooth(.775,.73,y);
+    const quad=(1-arm)*smooth(.004,.042,z)*smooth(.28,.331,y)*smooth(.474,.414,y);
+    const glute=(1-arm)*smooth(.01,-.025,z)*smooth(.389,.441,y)*smooth(.565,.515,y);
+    const main=bench?pec:curl?biceps:pull?lat:Math.max(glute,quad);
+    return {x,y,z,side,arm,base,pec:main,delt:bench?delt:0,tri:bench?tri:pull?biceps:0,ao:shade*Math.pow(Math.max(.16,raw[7*i+6]/30000),1.18),
       elbow:smooth(.652,.585,y),cut:limb && y<.504};
   });
   const keep=[];
@@ -196,27 +215,36 @@ function createPress(canvas,vertices,indices) {
     shade.opacity=light ? .26:.62;
   }
   function pose(angle,lift) {
-    centerY=.30+.04*angle/45;
     const a=angle*pi/180, c=Math.cos(a), s=Math.sin(a);
-    legs.solve(a);
-    pad.rotation.x=a;
-    const anchor=new V(0,-.068,-.354).applyAxisAngle(new V(1,0,0),a).add(pad.position);
-    const foot=new V(0,.054,-.407);
-    strut.position.lerpVectors(anchor,foot,.5);
-    strut.scale.y=anchor.distanceTo(foot);
-    strut.quaternion.setFromUnitVectors(new V(0,1,0),anchor.sub(foot).normalize());
+    if(!bench){
+      motion.solve(lift);
+      centerY=.50;
+    }else{
+      centerY=.30+.04*angle/45;
+      legs.solve(a);
+      pad.rotation.x=a;
+      const anchor=new V(0,-.068,-.354).applyAxisAngle(new V(1,0,0),a).add(pad.position);
+      const foot=new V(0,.054,-.407);
+      strut.position.lerpVectors(anchor,foot,.5);
+      strut.scale.y=anchor.distanceTo(foot);
+      strut.quaternion.setFromUnitVectors(new V(0,1,0),anchor.sub(foot).normalize());
+    }
     function torso(v,x,y,z) {
       return v.set(x,surface+(z+.054)*c+(y-.5)*s,(.5-y)*c+(z+.054)*s);
     }
     for(const bone of arms) {
-      torso(bone.shoulder,.11*bone.side,.777,.012);
-      pressRig.solve(angle,lift,bone);
+      if(bench)torso(bone.shoulder,.11*bone.side,.777,.012);
+      if(bench && equipment==='db')pressRig.solve(angle,lift,bone);
+      else motion.arm(bone,lift);
     }
+    const cable=place(arms);
     for(let i=0;i<count;i++){
       const v=rig[i],{x,y,z,side,arm,base,pec,delt,tri,ao}=v;
       if(v.cut)continue;
-      torso(p,x,y,z);
-      if(y<.63 && arm<1)legs.skin(p,x,y,z);
+      if(bench){
+        torso(p,x,y,z);
+        if(y<.63 && arm<1)legs.skin(p,x,y,z);
+      }else motion.skin(p,x,y,z,side);
       if(arm>0) {
         const bone=arms[+(x>0)];
         q.set(x-side*.11,z-.012,.777-y).applyQuaternion(bone.upper).add(bone.shoulder);
@@ -239,16 +267,17 @@ function createPress(canvas,vertices,indices) {
     relax();
     geometry.attributes.position.needsUpdate=geometry.attributes.color.needsUpdate=true;
     geometry.computeVertexNormals();
+    return cable;
   }
   function render(yaw,elevation,zoom) {
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))
       renderer.setSize(w,h,false);
-    const size=Math.max(1.045,1.15*h/w)/zoom;
+    const size=Math.max(bench?1.045:1.145,1.15*h/w)/zoom;
     camera.top=size/2; camera.bottom=-size/2;
     camera.right=size*w/h/2;camera.left=-camera.right;
     camera.updateProjectionMatrix();
-    const target=new V(0,centerY,-.061);
+    const target=new V(0,centerY,bench?-.061:pull?.035:0);
     camera.position.set(Math.sin(yaw)*Math.cos(elevation),Math.sin(elevation),Math.cos(yaw)*Math.cos(elevation)).multiplyScalar(2).add(target);
     camera.lookAt(target);
     renderer.render(scene,camera);
@@ -262,5 +291,5 @@ function createPress(canvas,vertices,indices) {
     renderer.dispose();
     renderer.forceContextLoss();
   }
-  return {pose,render,dispose,theme};
+  return {pose,render,dispose,theme,arms,motion,pos,rig};
 }

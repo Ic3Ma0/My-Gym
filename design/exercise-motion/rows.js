@@ -1,0 +1,1 @@
+const rows=[["平板哑铃卧推", "press", "db", 0], ["上斜哑铃卧推", "press", "db", 30], ["平板杠铃卧推", "press", "bar", null], ["哑铃弯举", "curl", "db", null], ["杠铃弯举", "curl", "bar", null], ["徒手深蹲", "squat", "free", null], ["杠铃深蹲", "squat", "bar", null], ["高位下拉", "pull", "cable", null]];

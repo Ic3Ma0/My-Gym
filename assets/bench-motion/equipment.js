@@ -1,0 +1,55 @@
+// One transform for the implement, two independent hand frames.
+function createEquipment({scene,box,axle,steel,rubber,leather,trim},equipment,family){
+  const bar=new T.Group();
+  scene.add(bar);
+  if(equipment==='bar'){
+    const curl=family==='curl',sleeve=curl?.255:.366,r=curl?.072:.107;
+    axle(bar,steel,0,0,0,.009,2*sleeve+.23);
+    for(const s of [-1,1]){
+      axle(bar,steel,s*(sleeve+.042),0,0,.015,.137);
+      axle(bar,rubber,s*sleeve,0,0,r,.037);
+      axle(bar,leather,s*(sleeve+.019),0,0,r*.83,.006);
+      axle(bar,trim,s*(sleeve+.026),0,0,.025,.012);
+    }
+  }
+  if(equipment!=='cable')return hands=>{
+    bar.position.copy(hands[0].grip.position).setX(0);
+  };
+  axle(bar,steel,0,0,0,.009,.597);
+  for(const s of [-1,1])axle(bar,rubber,s*.242,0,0,.0092,.108);
+  axle(bar,trim,0,0,0,.017,.046);
+  box(scene,leather,0,.193,-.092,.184,.045,.194,.012);
+  box(scene,steel,0,.101,-.092,.042,.19,.048);
+  box(scene,steel,0,.016,.10,.045,.03,.58);
+  for(const z of [-.15,.35])box(scene,rubber,0,.016,z,.36,.032,.048);
+  axle(scene,leather,0,.351,.004,.034,.32);
+  for(const s of [-1,1]){
+    box(scene,steel,s*.158,.19,.004,.018,.326,.02);
+    box(scene,steel,s*.102,.491,.378,.028,.95,.046);
+    box(scene,steel,s*.052,.461,.344,.008,.91,.008);
+  }
+  box(scene,steel,0,.929,.177,.036,.032,.44);
+  const wheels=[-.02,.316].map(z=>{
+    const wheel=axle(scene,rubber,0,.977,z,.028,.023);
+    box(wheel,trim,0,0,.016,.004,.025,.004);
+    return wheel;
+  });
+  box(scene,leather,0,1.005,.148,.005,.005,.336);
+  const line=z=>box(scene,leather,0,0,z,.005,1,.005);
+  const front=line(-.048),rear=line(.344),stack=new T.Group();
+  scene.add(stack);
+  for(let i=0;i<9;i++)box(stack,i===0?steel:rubber,0,-i*.021,0,.168,.019,.067);
+  function rope(line,y){
+    line.scale.y=.977-y;
+    line.position.y=(.977+y)/2;
+  }
+  return hands=>{
+    bar.position.copy(hands[0].grip.position).setX(0);
+    const travel=.81-bar.position.y;
+    stack.position.set(0,.217+travel,.344);
+    rope(front,bar.position.y);
+    rope(rear,stack.position.y);
+    for(const wheel of wheels)wheel.rotation.x=-travel/.028;
+    return {front:front.scale.y,rear:rear.scale.y,stack:stack.position.y};
+  };
+}

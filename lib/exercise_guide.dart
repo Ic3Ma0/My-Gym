@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'bench_motion.dart';
 import 'exercise_catalog.dart';
+import 'exercise_motion.dart';
 import 'figure_picker.dart';
 import 'floor_theme.dart';
 import 'pose_demo.dart';
@@ -52,6 +53,7 @@ class ExerciseGuide extends StatefulWidget {
 }
 
 class _ExerciseGuideState extends State<ExerciseGuide> {
+  bool collapsed = false;
   late Future<Map<String, GuideText>> guides;
   Future<Map<String, GuideText>> load() =>
       DefaultAssetBundle.of(context)
@@ -65,6 +67,9 @@ class _ExerciseGuideState extends State<ExerciseGuide> {
   @override
   Widget build(BuildContext context) {
     final e = widget.exercise;
+    final interactive =
+        exerciseMotions.containsKey(e.name) &&
+        (widget.figure == DemoFigure.male || benchAngle(e.name) != null);
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('动作指导')),
@@ -117,18 +122,28 @@ class _ExerciseGuideState extends State<ExerciseGuide> {
                     ),
                     Text(guide.target, style: theme.textTheme.titleLarge),
                     const Divider(height: 36),
-                    if (benchAngle(e.name) != null)
-                      BenchMotion(
-                        key: ValueKey(e.name),
-                        name: e.name,
-                        figure: widget.figure,
-                      )
-                    else if (poseDemos[e.name] case final demo?)
+                    if (interactive) ...[
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () =>
+                              setState(() => collapsed = !collapsed),
+                          label: Text(collapsed ? '展开演示' : '收起演示'),
+                          icon: Icon(
+                            collapsed ? Icons.expand_more : Icons.expand_less,
+                          ),
+                        ),
+                      ),
+                      if (!collapsed)
+                        BenchMotion(
+                          key: ValueKey(e.name),
+                          name: e.name,
+                          figure: widget.figure,
+                        ),
+                    ] else if (poseDemos[e.name] case final demo?)
                       PoseDemo(demo: demo, figure: widget.figure),
-                    if (benchAngle(e.name) != null ||
-                        !poseDemos.containsKey(e.name)) ...[
-                      if (benchAngle(e.name) != null)
-                        const SizedBox(height: 16),
+                    if (interactive || !poseDemos.containsKey(e.name)) ...[
+                      if (interactive) const SizedBox(height: 16),
                       Text('动作步骤', style: theme.textTheme.titleLarge),
                       for (final (index, step) in guide.steps.indexed)
                         Padding(

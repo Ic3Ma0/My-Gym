@@ -1,6 +1,6 @@
 // Swept cross-sections in the handle frame. X runs along the bar.
 // Each station is [x, y, z, half-width, half-depth], in thousandths of body height.
-function wrapGrip(group,side,material) {
+function wrapGrip(group,side,material,free=false) {
   const V=T.Vector3;
   function sweep(stations) {
     const rings=[], positions=[], faces=[], steps=16;
@@ -25,7 +25,9 @@ function wrapGrip(group,side,material) {
         // Conform the inner pads to the 9-unit radius, leaving the knuckles free.
         const radius=Math.hypot(pt.y,pt.z);
         const fit=radius<10 ? 9/radius : radius<13 ? (radius-(13-radius)/3)/radius : 1;
-        positions.push(pt.x*.001,pt.y*.001*fit,pt.z*.001*fit);
+        // Close the fingers into a relaxed fist when there is no handle.
+        const close=free ? Math.min(1,Math.max(0,(pt.y+25)/15)) : 0;
+        positions.push(pt.x*.001,pt.y*.001*fit,(pt.z*fit-close*Math.max(0,pt.z+6)*.72)*.001);
         if(i){
           const a=(i-1)*steps+j,b=(i-1)*steps+(j+1)%steps;
           faces.push(a,b,a+steps,b,b+steps,a+steps);

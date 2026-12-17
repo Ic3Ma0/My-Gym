@@ -4,6 +4,7 @@ import 'bench_motion/panel.dart';
 import 'bench_preferences.dart';
 import 'design_system.dart';
 import 'exercise_catalog.dart';
+import 'exercise_motion.dart';
 import 'figure_picker.dart';
 import 'floor_controls.dart';
 import 'floor_rest_panel.dart';
@@ -54,6 +55,7 @@ class QuickSetPanel extends StatelessWidget {
     this.figure = DemoFigure.male,
   });
   final BenchPreferences? bench;
+  bool get adjustable => bench != null && exerciseMotions[name]?.angle != null;
   final String? benchHistory;
   final DemoFigure figure;
   final GymOptions options;
@@ -213,7 +215,7 @@ class QuickSetPanel extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const Divider(height: 16),
-      if (bench != null)
+      if (adjustable)
         SetGoalPicker(
           goal: goal,
           onChanged: writing ? null : onGoal,
@@ -256,7 +258,7 @@ class QuickSetPanel extends StatelessWidget {
         textAlign: TextAlign.center,
         style: TextStyle(color: context.floorColors.onSurfaceVariant),
       ),
-      if (bench == null || completed >= goal)
+      if (!adjustable || completed >= goal)
         Text(
           '目标  $target',
           textAlign: TextAlign.center,
@@ -304,7 +306,7 @@ class QuickSetPanel extends StatelessWidget {
                       spacing: 12,
                       children: [
                         statusLine(context),
-                        if (bench != null) Text('本场已记 $completed 组'),
+                        if (adjustable) Text('本场已记 $completed 组'),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -363,7 +365,7 @@ class QuickSetPanel extends StatelessWidget {
                     key: ValueKey(name),
                     preferences: bench,
                     name: name,
-                    detail: bench != null ? '胸部  ·  肩部  ·  肱三头肌' : detail,
+                    detail: adjustable ? '胸部  ·  肩部  ·  肱三头肌' : detail,
                     figure: figure,
                     controls: readyControls(context),
                   ),
@@ -410,8 +412,7 @@ class QuickSetPanel extends StatelessWidget {
               if (error != null)
                 Text(error!, style: TextStyle(color: colors.error)),
               SetCompletionButton(
-                compactLabel:
-                    showNavigation && bench != null && restClock == null,
+                compactLabel: showNavigation && adjustable && restClock == null,
                 onNext: completed >= goal ? onNext : null,
                 feedback: feedback,
                 saved: justSaved,

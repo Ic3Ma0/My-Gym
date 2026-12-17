@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'bench_motion.dart';
+import 'exercise_motion.dart';
 import 'bench_preferences.dart';
 import 'brand_theme.dart';
 import 'exercise_catalog.dart';
@@ -669,7 +669,7 @@ class _TrainingPageState extends State<TrainingPage>
         },
         onSelect: writing ? null : select,
       ),
-      bench: benchAngle(name) == null
+      bench: !exerciseMotions.containsKey(name)
           ? null
           : BenchPreferences(directory: widget.log.directory),
       figure: widget.figure,
