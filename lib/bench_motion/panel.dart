@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bench_motion.dart';
 import '../bench_preferences.dart';
+import '../exercise_motion.dart';
 import '../figure_picker.dart';
 import '../floor_theme.dart';
 
@@ -51,7 +52,13 @@ class _BenchPanelState extends State<BenchPanel> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
       final demo = widget.preferences != null;
-      final height = (bounds.maxHeight - 316).clamp(146.0, 272.0);
+      // The adjustable barbell press has both the angle slider and the
+      // full target row. Reserve that row above the pinned save button.
+      final motion = exerciseMotions[widget.name];
+      final extra = motion?.demoAngle != null && motion?.equipment == 'bar'
+          ? MediaQuery.textScalerOf(context).scale(14) + 10
+          : 0.0;
+      final height = (bounds.maxHeight - 316 - extra).clamp(146.0, 272.0);
       return SingleChildScrollView(
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: bounds.maxHeight),
