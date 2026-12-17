@@ -66,7 +66,13 @@ void main() {
   }
 
   Future<void> tap(WidgetTester t, String text) async {
-    final f = find.text(text).last;
+    final f =
+        (text.startsWith('记下 ')
+                ? find.bySemanticsLabel(
+                    RegExp('记下第 [0-9]+ 组 · ${text.substring(3)}'),
+                  )
+                : find.text(text))
+            .last;
     await t.ensureVisible(f);
     await t.pumpAndSettle();
     await t.tap(f);
@@ -80,7 +86,7 @@ void main() {
     expect(restHint(log.rows, 'v', a, {}, plan.names, now), '接下来 · 高位下拉 · 第2组');
     await tap(t, '下一个动作');
     expect(find.text(c), findsOneWidget);
-    expect(find.text('第 2 组，共 2 组'), findsOneWidget);
+    expect(find.bySemanticsLabel('本场已完成 1 组，目标 2 组'), findsOneWidget);
     await tap(t, '记下 10 kg × 8 次');
     expect(log.rows.first.workout, 'v');
     expect(nextExercise(log.rows, 'v', c, {}, plan.names), isNull);
@@ -102,7 +108,8 @@ void main() {
     expect(find.textContaining('已练 1 项 · 4 组'), findsWidgets);
     await tap(t, a);
     await tap(t, '记下 10 kg × 8 次');
-    await tap(t, '撤销');
+    await t.tap(find.byTooltip('撤销上一组'));
+    await t.pumpAndSettle();
     await tap(t, '今日训练');
     expect(find.text('本场 1/2 组'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('本场，第1组，10 kg × 8 次')), findsOneWidget);
@@ -216,8 +223,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('胸部 · 自定义'), findsOneWidget);
     await tap(t, machine);
-    expect(find.text('记下 15 kg × 8 次'), findsOneWidget);
-    expect(find.textContaining('胸部 · 自定义'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 15 kg × 8 次')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('胸部 · 自定义'), findsNothing);
     await tap(t, '换动作');
     await tap(t, '全部动作');
     await tap(t, '平板杠铃卧推');
@@ -229,7 +239,10 @@ void main() {
     await tap(t, '保存安排');
     expect(plan.names, contains(machine));
     await tap(t, machine);
-    expect(find.text('记下 15 kg × 8 次'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 15 kg × 8 次')),
+      findsOneWidget,
+    );
     expect(log.rows, isEmpty);
   });
 }

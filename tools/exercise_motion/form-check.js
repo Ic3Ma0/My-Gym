@@ -13,6 +13,8 @@ const limits={
   哑铃侧平举:['raise','db',.041,.68,.016,.174,.418,.18],
   徒手深蹲:['squat','free',.040,.74,.024,.096,.096,0],
   杠铃深蹲:['squat','bar',.030,.70,.023,.229,.229,.03],
+  引体向上:['hang','fixed',.032,.70,.016,.242,.242,.20],
+  辅助引体向上:['hang','assisted',.032,.70,.016,.242,.242,.20],
   高位下拉:['pull','cable',.032,.60,.016,.242,.242,.20],
   杠铃罗马尼亚硬拉:['rdl','bar',.042,.73,.018,.148,.148,.09],
   杠铃俯身划船:['row','bar',.038,.63,.015,.168,.168,.19],
@@ -29,9 +31,10 @@ module.exports=function formCheck(model,name,family,gear){
   const V=T.Vector3;
   const curl=family==='curl';
   const legs=['squat','rdl','row'].includes(family);
+  const hang=family==='hang';
   const overhead=family==='overhead';
   const shoulderBand=[],head=[];
-  if(overhead)model.rig.forEach((v,i)=>{
+  if(overhead||hang)model.rig.forEach((v,i)=>{
     if(v.arm===1&&v.side===1&&Math.abs(v.y-.722)<.006)shoulderBand.push(i);
     if(v.y>.89)head.push(i);
   });
@@ -71,7 +74,7 @@ module.exports=function formCheck(model,name,family,gear){
     const inside=v.clone().sub(u).normalize(),side=u.clone().cross(v).normalize();
     store('grip',grip.position.x);
     const all=[shoulder.clone(),elbow.clone()];
-    if(overhead){
+    if(overhead||hang){
       const points=shoulderBand.map(i=>new V().fromArray(model.pos,3*i));
       all.push(...points,grip.position.clone());
       const cross=new V(0,0,1).cross(u).normalize();
@@ -153,6 +156,13 @@ module.exports=function formCheck(model,name,family,gear){
       if(family==='row'&&(low('lean')<1.08||high('lean')>1.16||high('lean')-low('lean')>.005||
           high('hipZ')-low('hipZ')>.002||delta('shoulderZ')>-.01||delta('elbowZ')>-.14||
           delta('angle')>-110))errors.push('row coordination');
+    }
+    if(hang){
+      if(delta('rise')-delta('base')>-.022||delta('reach')<.006||
+         low('angle')<48||high('angle')<165||delta('angle')>-100)
+        errors.push('hang coordination');
+      if(low('shoulderDepth')<.034||ratio('shoulderArea')<.70)
+        errors.push('collapsed shoulder');
     }
     if(overhead){
       const bar=gear==='bar';

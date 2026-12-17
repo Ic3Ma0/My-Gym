@@ -16,7 +16,9 @@ import 'workout.dart';
 class TodayTrainingCard extends StatefulWidget {
   const TodayTrainingCard({
     super.key,
-    required this.records,
+    required this.saved,
+    required this.onUndo,
+    required this.insight,
     required this.currentId,
     required this.correct,
     required this.latest,
@@ -33,7 +35,9 @@ class TodayTrainingCard extends StatefulWidget {
   final Future<List<TrainingSet>> Function(List<TrainingSet>, SetCorrection)
   correct;
   final DemoFigure figure;
-  final List<TrainingSet> records;
+  final TrainingSet? saved;
+  final VoidCallback? onUndo;
+  final String? insight;
   final String current;
   final GymOptions options;
   final Map<String, int> goals;
@@ -45,44 +49,30 @@ class TodayTrainingCard extends StatefulWidget {
   State<TodayTrainingCard> createState() => _TodayTrainingCardState();
 }
 
-class _TodayTrainingCardState extends State<TodayTrainingCard>
-    with WidgetsBindingObserver {
-  late TodayTraining today;
-  Timer? midnight;
+class _TodayTrainingCardState extends State<TodayTrainingCard> {
+  Timer? shortcut;
   double dy = 0;
   bool open = false;
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    refresh();
-  }
-
-  void refresh() {
-    final now = DateTime.now();
-    today = TodayTraining(widget.records, now);
-    midnight?.cancel();
-    midnight = Timer(
-      DateTime(now.year, now.month, now.day + 1).difference(now),
-      () => setState(refresh),
-    );
-  }
 
   @override
   void didUpdateWidget(TodayTrainingCard old) {
     super.didUpdateWidget(old);
-    if (old.records != widget.records) refresh();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) setState(refresh);
+    if (!identical(old.saved, widget.saved)) {
+      shortcut?.cancel();
+      if (widget.saved != null) {
+        shortcut = Timer(
+          const Duration(seconds: 6),
+          () => setState(() => shortcut = null),
+        );
+      } else {
+        shortcut = null;
+      }
+    }
   }
 
   @override
   void dispose() {
-    midnight?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
+    shortcut?.cancel();
     super.dispose();
   }
 
@@ -114,39 +104,34 @@ class _TodayTrainingCardState extends State<TodayTrainingCard>
     onVerticalDragEnd: (d) {
       if (dy < -16 || (d.primaryVelocity ?? 0) < -220) expand();
     },
-    child: InkWell(
-      onTap: widget.onSelect == null ? null : expand,
-      borderRadius: BorderRadius.circular(12),
-      child: SizedBox(
-        height: 48,
-        child: Row(
-          children: [
-            const Expanded(
-              child: FittedBox(
+    child: Row(
+      children: [
+        Expanded(
+          child: InkWell(
+            onTap: widget.onSelect == null ? null : expand,
+            borderRadius: BorderRadius.circular(12),
+            child: const SizedBox(
+              height: 48,
+              child: Align(
                 alignment: Alignment.centerLeft,
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  '今日训练',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '今日训练',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(width: 6),
-            Expanded(
-              flex: 3,
-              child: FittedBox(
-                alignment: Alignment.centerRight,
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  today.summary,
-                  style: TextStyle(color: context.floorColors.onSurfaceVariant),
-                ),
-              ),
-            ),
-            const Icon(Icons.expand_less, size: 20),
-          ],
+          ),
         ),
-      ),
+        if (shortcut != null)
+          IconButton(
+            tooltip: '撤销上一组',
+            onPressed: widget.onUndo,
+            icon: const Icon(Icons.undo_rounded),
+          ),
+      ],
     ),
   );
 }
@@ -162,6 +147,7 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
   TodayTrainingCard get card => widget.card;
   late TodayTraining today;
   late List<TrainingSet> records;
+  late final initialRecords = card.latest();
   Set<String> plan = {};
   final touched = <String>{};
   String? error;
@@ -360,6 +346,8 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final unchanged =
+        identical(initialRecords, records) && identical(records, card.latest());
     final names = {...plan, ...today.actual.keys, ...touched, card.current};
     return SafeArea(
       top: false,
@@ -378,12 +366,30 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
                 ),
                 shrinkWrap: true,
                 children: [
-                  Text(
-                    '今日训练',
-                    style: GymDesign.heading.copyWith(
-                      color: context.floorColors.onSurface,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '今日训练',
+                          style: GymDesign.heading.copyWith(
+                            color: context.floorColors.onSurface,
+                          ),
+                        ),
+                      ),
+                      if (card.onUndo != null && unchanged)
+                        IconButton(
+                          tooltip: '撤销上一组',
+                          onPressed: busy
+                              ? null
+                              : () {
+                                  Navigator.pop(context);
+                                  card.onUndo!();
+                                },
+                          icon: const Icon(Icons.undo_rounded),
+                        ),
+                    ],
                   ),
+                  if (card.insight != null && unchanged) Text(card.insight!),
                   const SizedBox(height: 4),
                   Text(
                     '已练 ${today.actual.length} 项 · ${today.count} 组 · ${today.metrics.timeLabel} ${today.metrics.timeText}',

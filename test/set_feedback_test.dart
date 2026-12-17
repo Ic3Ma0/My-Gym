@@ -51,7 +51,7 @@ void main() {
     matching: find.byType(FilledButton),
   );
   Future<void> save(WidgetTester t) async {
-    final extra = find.text('＋ 加练一组');
+    final extra = find.text('加练一组');
     await t.tap(extra.evaluate().isEmpty ? button : extra);
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
@@ -93,15 +93,18 @@ void main() {
     await t.pump(const Duration(milliseconds: 40));
     expect(find.textContaining('第 1 组完成'), findsNothing);
     await t.pumpAndSettle();
-    expect(find.text('第 2 组 · '), findsOneWidget);
-    expect(find.text('记下 5 kg × 8 次'), findsOneWidget);
-    final clock = find.textContaining('可提前记组');
+    expect(find.text('第 2 组'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 5 kg × 8 次')),
+      findsOneWidget,
+    );
+    final clock = find.byTooltip('跳过休息');
     expect(clock, findsOneWidget);
     expect(t.getBottomLeft(clock).dy, lessThan(t.getTopLeft(button).dy));
     await save(t);
     expect(log.rows, hasLength(2));
     expect(calls, hasLength(2));
-    await t.tap(find.text('撤销'));
+    await t.tap(find.byTooltip('撤销上一组'));
     await t.pumpAndSettle();
     expect(log.rows, hasLength(1));
     expect(find.textContaining('第 2 组完成'), findsNothing);
@@ -110,7 +113,7 @@ void main() {
   testWidgets('末组确认与撤销，超目标不再重复达标触感', (t) async {
     await open(t);
     for (final f in [
-      find.text('目标 3 组'),
+      find.bySemanticsLabel(RegExp('本场已完成 [0-9]+ 组，目标 3 组')),
       find.byKey(const ValueKey('set-goal-1')),
       find.text('确定 · 1 组'),
     ]) {
@@ -118,15 +121,15 @@ void main() {
       await t.pumpAndSettle();
     }
     await save(t);
-    expect(find.textContaining('动作目标达成'), findsOneWidget);
+    expect(find.bySemanticsLabel('本场已完成 1 组，目标 1 组'), findsOneWidget);
     expect(calls, ['HapticFeedbackType.heavyImpact']);
     await t.pumpAndSettle();
     expect(find.widgetWithText(FilledButton, '下一个动作'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, '＋ 加练一组'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, '加练一组'), findsOneWidget);
     await save(t);
     expect(calls.last, 'HapticFeedbackType.mediumImpact');
     expect(find.text('第 2 组完成 · 自重 × 8 次'), findsOneWidget);
-    await t.tap(find.text('撤销'));
+    await t.tap(find.byTooltip('撤销上一组'));
     await t.pumpAndSettle();
     expect(log.rows, hasLength(1));
     expect(calls, hasLength(2));
@@ -135,13 +138,13 @@ void main() {
     await open(t, name: '平板哑铃卧推');
     await save(t);
     expect(find.text('第 1 组完成 · 5 kg × 8 次'), findsOneWidget);
-    await t.tap(find.text('撤销'));
+    await t.tap(find.byTooltip('撤销上一组'));
     await t.pumpAndSettle();
     expect(log.rows, isEmpty);
     expect(find.textContaining('已完成'), findsNothing);
-    expect(find.textContaining('可提前记组'), findsNothing);
-    expect(find.text('第 1 组，共 3 组'), findsOneWidget);
-    expect(find.text('第 1 组 · '), findsOneWidget);
+    expect(find.byTooltip('跳过休息'), findsNothing);
+    expect(find.bySemanticsLabel('本场已完成 0 组，目标 3 组'), findsOneWidget);
+    expect(find.text('第 1 组'), findsOneWidget);
     expect(calls, hasLength(1));
   });
 }

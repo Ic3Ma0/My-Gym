@@ -96,7 +96,9 @@ void main() {
     );
     await t.pumpAndSettle();
     Future<void> tap(String text) async {
-      final f = find.text(text);
+      final f = (text.startsWith('记下 ')
+          ? find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · ${text.substring(3)}'))
+          : find.text(text));
       await t.ensureVisible(f);
       await t.tap(f);
       await t.pumpAndSettle();
@@ -134,7 +136,7 @@ void main() {
     await t.tap(benchCard);
     await t.pumpAndSettle();
     expect(
-      find.widgetWithText(FilledButton, '记下 44.1 lb × 8 次'),
+      find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 44.1 lb × 8 次')),
       findsOneWidget,
     );
   });

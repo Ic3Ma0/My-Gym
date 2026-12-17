@@ -60,6 +60,10 @@ with TemporaryDirectory() as directory:
         (models/source.name).write_bytes(source.read_bytes())
     bar, bells = '站姿杠铃推举', '坐姿哑铃推举'
     faults = [
+        ('引体向上', 'rig', 'hipZ:-.081', 'hipZ:-.051', 'hang face clearance'),
+        ('辅助引体向上', 'equipment', 'y-=.04034', 'y-=.06', 'knee pad contact'),
+        ('引体向上', 'rig', 'hangFit.half,hangFit.height', '(hangFit.half+.01*t),hangFit.height',
+         'moving pull-up grip'),
         (bar, 'rig', '.098-.086', '.067-.055', 'bar face clearance'),
         (bells, 'rig', '.245-.111', '.195-.111', 'dumbbell head clearance'),
         (bells, 'equipment', 'seat+.00068', 'seat-.012', 'seated support'),

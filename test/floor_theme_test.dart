@@ -76,7 +76,7 @@ void main() {
       await tap(find.byTooltip('增加重量'));
       await tap(find.byTooltip('增加次数'));
       final kg = t.widget<BenchWheel>(weight).value;
-      await tap(find.text('第 1 组，共 3 组'));
+      await tap(find.bySemanticsLabel('本场已完成 0 组，目标 3 组'));
       await tap(find.byKey(const ValueKey('set-goal-4')));
       await change(other);
       check(find.text('目标组数'), other);
@@ -94,7 +94,7 @@ void main() {
       expect(t.state(motion), same(state));
       expect(t.widget<BenchWheel>(weight).value, kg);
       expect(t.widget<BenchWheel>(reps).value, 9);
-      await t.tap(find.text('完成这一组'));
+      await t.tap(find.text('第 1 组'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 80));
       expect(find.textContaining('第 1 组完成'), findsOneWidget);
@@ -110,7 +110,7 @@ void main() {
       check(rest, other);
       expect(t.widget<FloorRestPanel>(rest).clock, same(clock));
       expect(clock.paused, isNotNull);
-      await tap(find.text('撤销'));
+      await tap(find.byTooltip('撤销上一组'));
       expect(log.rows, isEmpty);
       expect(rest, findsNothing);
       expect(t.takeException(), isNull);

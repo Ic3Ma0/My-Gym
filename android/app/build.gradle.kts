@@ -1,3 +1,6 @@
+import java.security.KeyStore
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -29,11 +32,39 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("production") {
+            val directory = file(System.getProperty("user.home") + "/.config/my-gym-release")
+            storeFile = directory.resolve("gym.p12")
+            keyAlias = "gym"
+            storePassword = directory.resolve("password").takeIf { it.isFile }?.readText()?.trim()
+            keyPassword = storePassword
+            storeType = "PKCS12"
+        }
+    }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("production")
+        }
+    }
+}
+
+// AGP can emit unsigned artifacts for an incomplete config. Fail closed.
+tasks.configureEach {
+    if (name == "preReleaseBuild") {
+        doFirst {
+            val config = android.signingConfigs.getByName("production")
+            check(config.storeFile?.isFile == true && !config.storePassword.isNullOrBlank()) {
+                "Restore the My Gym release signing files before building release."
+            }
+            val store = KeyStore.getInstance("PKCS12")
+            config.storeFile!!.inputStream().use { store.load(it, config.storePassword!!.toCharArray()) }
+            val cert = store.getCertificate("gym").encoded
+            val fingerprint = MessageDigest.getInstance("SHA-256").digest(cert)
+                .joinToString("") { "%02x".format(it) }
+            check(fingerprint == "d9e0ebd88bf04688f94e3a15b9d731dc70fccef9e2523313a14838f3d60dd704") {
+                "Unexpected My Gym signing certificate"
+            }
         }
     }
 }

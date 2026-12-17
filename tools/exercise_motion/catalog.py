@@ -22,6 +22,8 @@ ROWS = [
     ('杠铃俯身划船', 'row', 'bar', None),
     ('站姿杠铃推举', 'overhead', 'bar', None),
     ('坐姿哑铃推举', 'overhead', 'db', None),
+    ('引体向上', 'hang', 'fixed', None),
+    ('辅助引体向上', 'hang', 'assisted', None),
 ]
 
 

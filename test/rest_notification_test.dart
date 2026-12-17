@@ -105,7 +105,7 @@ void main() {
       active!['paused'] = s * 1000;
       RestNotification.changes.value++;
       await t.pumpAndSettle();
-      expect(find.text('休息已暂停'), findsOneWidget);
+      expect(find.text('继续'), findsOneWidget);
       expect(find.text('00:$s'), findsOneWidget);
     }
     await t.tap(find.text('−15 秒'));
@@ -116,20 +116,20 @@ void main() {
     active = null;
     RestNotification.changes.value++;
     await t.pumpAndSettle();
-    expect(find.textContaining('可提前记组'), findsNothing);
+    expect(find.byTooltip('跳过休息'), findsNothing);
     await t.tap(button);
     await t.pumpAndSettle();
     await t.tap(button);
     await t.pumpAndSettle();
     expect(active!['next'], '接下来 · 俯卧撑 · 第1组');
     expect(calls.where((c) => c.method == 'start'), hasLength(3));
-    await t.tap(find.text('撤销'));
+    await t.tap(find.byTooltip('撤销上一组'));
     await t.pumpAndSettle();
     expect(active, isNull);
     expect(log.rows, hasLength(2));
     active = stale;
     RestNotification.changes.value++;
     await t.pumpAndSettle();
-    expect(find.textContaining('可提前记组'), findsNothing);
+    expect(find.byTooltip('跳过休息'), findsNothing);
   });
 }

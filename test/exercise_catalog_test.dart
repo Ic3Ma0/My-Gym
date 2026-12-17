@@ -55,7 +55,10 @@ void main() {
     await t.enterText(find.byType(TextField), '上斜哑铃卧推');
     await t.pumpAndSettle();
     await tap(find.text('上斜哑铃卧推').last);
-    expect(find.text('记下 5 kg × 8 次'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 5 kg × 8 次')),
+      findsOneWidget,
+    );
     await tap(find.byTooltip('选择重量档位'));
     await tap(find.widgetWithText(ChoiceChip, '45'));
     await tap(find.widgetWithText(FilledButton, '10'));
@@ -66,8 +69,8 @@ void main() {
     await t.pageBack();
     await t.pumpAndSettle();
     expect(log.rows.length, 2);
-    await tap(find.text('记下 45 kg × 10 次'));
-    expect(find.text('第 2 组，共 3 组'), findsOneWidget);
+    await tap(find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 45 kg × 10 次')));
+    expect(find.bySemanticsLabel('本场已完成 1 组，目标 3 组'), findsOneWidget);
     expect(log.rows.first.summary, '45 kg × 10 次');
     expect(log.rows.length, 3);
     expect(log.rows[1].kg, 60);

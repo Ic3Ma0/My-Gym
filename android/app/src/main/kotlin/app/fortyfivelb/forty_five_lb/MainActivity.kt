@@ -99,6 +99,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         configureRest(flutterEngine)
+        AppUpdate(this, flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger,"45lb/workout").setMethodCallHandler { call,result ->
             when(call.method) {
                 "photo" -> {

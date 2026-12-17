@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'appearance.dart';
+import 'app_update.dart';
 import 'brand_intro.dart';
 import 'design_system.dart';
 import 'figure_picker.dart';
@@ -120,6 +121,7 @@ class _TrainingAppState extends State<TrainingApp> {
   @override
   void initState() {
     super.initState();
+    if (UpdateCard.supported) appUpdate.start();
     RestNotification.listen(openRest);
     _load();
   }

@@ -3,17 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'design_system.dart';
 import 'floor_theme.dart';
 
-String setProgressLabel(int count, int goal) =>
-    count > goal ? '$goal/$goal 组 · 加练 ${count - goal} 组' : '$count/$goal 组';
-
 class SetGoalPicker extends StatelessWidget {
   const SetGoalPicker({
     super.key,
     required this.goal,
     required this.onChanged,
-    this.summary,
+    required this.summary,
   });
-  final Widget? summary;
+  final Widget summary;
   final int goal;
   final ValueChanged<int>? onChanged;
 
@@ -21,6 +18,7 @@ class SetGoalPicker extends StatelessWidget {
     var draft = goal;
     final selected = await showModalBottomSheet<int>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
@@ -120,22 +118,10 @@ class SetGoalPicker extends StatelessWidget {
     style: TextButton.styleFrom(
       backgroundColor: Colors.transparent,
       foregroundColor: context.floorColors.onSurface,
-      minimumSize: const Size(0, 44),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      minimumSize: const Size(0, 48),
+      padding: EdgeInsets.zero,
     ),
     onPressed: onChanged == null ? null : () => choose(context),
-    child: summary != null
-        ? Semantics(hint: '调整目标组数', child: summary)
-        : FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('目标 $goal 组', style: const TextStyle(fontSize: 12)),
-                const SizedBox(width: 4),
-                const Icon(Icons.expand_more, size: 18),
-              ],
-            ),
-          ),
+    child: Semantics(hint: '调整目标组数', child: summary),
   );
 }

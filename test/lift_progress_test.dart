@@ -168,29 +168,40 @@ void main() {
     );
   });
 
+  Future<void> checkInsight(
+    WidgetTester t,
+    String text,
+    Matcher matcher,
+  ) async {
+    await tap(t, find.text('今日训练'));
+    expect(find.textContaining(text), matcher);
+    Navigator.of(t.element(find.byType(BottomSheet))).pop();
+    await t.pumpAndSettle();
+  }
+
   testWidgets('保存失败不庆祝，成功仅一次，手调和重建不重放，撤销还原', (t) async {
     final log = _Log()
       ..rows = visit(1, [12, 12, 12]).reversed.toList()
       ..fail = true;
     final calls = impacts(t);
     await open(t, log);
-    expect(find.textContaining('70 → 75 kg'), findsOneWidget);
+    await checkInsight(t, '70 → 75 kg', findsOneWidget);
     await tap(t, find.byTooltip('减少重量'));
-    expect(find.textContaining('可以试试'), findsNothing);
+    await checkInsight(t, '可以试试', findsNothing);
     await tap(t, find.byTooltip('增加重量'));
-    final save = find.text('记下 75 kg × 8 次');
+    final save = find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 75 kg × 8 次'));
     await tap(t, save);
     expect(find.textContaining('未能保存'), findsOneWidget);
-    expect(find.textContaining('个人重量新高'), findsNothing);
+    await checkInsight(t, '个人重量新高', findsNothing);
     expect(calls, isEmpty);
     log.fail = false;
     await tap(t, save);
-    expect(find.textContaining('第 2 次练这个动作，创下个人重量新高！'), findsOneWidget);
+    await checkInsight(t, '第 2 次练这个动作，创下个人重量新高！', findsOneWidget);
     await tap(t, find.byTooltip('增加重量'));
-    expect(find.textContaining('70 → 75 kg'), findsOneWidget);
-    await tap(t, find.text('撤销'));
+    await checkInsight(t, '70 → 75 kg', findsOneWidget);
+    await tap(t, find.byTooltip('撤销上一组'));
     expect(log.rows.length, 3);
-    expect(find.textContaining('个人重量新高'), findsNothing);
+    await checkInsight(t, '个人重量新高', findsNothing);
     expect(calls, ['HapticFeedbackType.mediumImpact']);
   });
 
@@ -212,21 +223,21 @@ void main() {
       reduced: true,
       scale: 2,
     );
-    expect(find.textContaining('154.3 → 165.3 lb'), findsOneWidget);
-    final save = find.text('记下 165.3 lb × 8 次');
+    await checkInsight(t, '154.3 → 165.3 lb', findsOneWidget);
+    final save = find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 165.3 lb × 8 次'));
     await tap(t, save);
-    expect(find.textContaining('个人重量新高'), findsOneWidget);
-    expect(find.textContaining('154.3 → 165.3 lb'), findsOneWidget);
-    expect(find.textContaining('可提前记组'), findsOneWidget);
-    expect(find.text('撤销').hitTestable(), findsOneWidget);
+    await checkInsight(t, '个人重量新高', findsOneWidget);
+    await checkInsight(t, '154.3 → 165.3 lb', findsOneWidget);
+    expect(find.byTooltip('跳过休息'), findsOneWidget);
+    expect(find.byTooltip('撤销上一组').hitTestable(), findsOneWidget);
     expect(find.text('下一个动作').hitTestable(), findsOneWidget);
     await tap(t, find.text('换动作'));
     await tap(t, find.widgetWithText(ActionChip, '硬拉'));
-    expect(find.textContaining('个人重量新高'), findsNothing);
+    await checkInsight(t, '个人重量新高', findsNothing);
     await tap(t, find.text('换动作'));
     await tap(t, find.widgetWithText(ActionChip, '深蹲'));
-    expect(find.textContaining('个人重量新高'), findsNothing);
-    await tap(t, find.text('＋ 加练一组'));
+    await checkInsight(t, '个人重量新高', findsNothing);
+    await tap(t, find.text('加练一组'));
     expect(log.rows.length, 6);
     expect(calls, [
       'HapticFeedbackType.heavyImpact',
@@ -239,15 +250,15 @@ void main() {
     final log = MemoryLog()..rows = visit(1, [8, 7, 6]).reversed.toList();
     await open(t, log);
     await tap(t, find.text('8'));
-    final save = find.text('记下 70 kg × 8 次');
+    final save = find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 70 kg × 8 次'));
     await tap(t, save);
     await tap(t, save);
-    final hint = find.textContaining('第 3 组做 6 次');
-    expect(hint, findsOneWidget);
+    const hint = '第 3 组做 6 次';
+    await checkInsight(t, hint, findsOneWidget);
     await tap(t, find.byTooltip('增加重量'));
-    expect(hint, findsNothing);
+    await checkInsight(t, hint, findsNothing);
     await tap(t, find.byTooltip('减少重量'));
-    await tap(t, find.text('撤销'));
-    expect(hint, findsNothing);
+    await tap(t, find.byTooltip('撤销上一组'));
+    await checkInsight(t, hint, findsNothing);
   });
 }

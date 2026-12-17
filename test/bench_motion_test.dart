@@ -63,7 +63,7 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    expect(find.text('暂无上次成绩'), findsOneWidget);
+    expect(find.text('暂无上次成绩'), findsNothing);
     expect(t.widget<PoseDemo>(find.byType(PoseDemo)).figure, DemoFigure.female);
     await t.tap(find.byTooltip('收起演示'));
     await t.pumpAndSettle();
@@ -84,10 +84,10 @@ void main() {
     await scroll('weight', -40);
     expect(value('weight'), closeTo(old + 2.25, .00001));
     await scroll('reps', -27);
-    await t.ensureVisible(find.text('第 1 组，共 3 组'));
+    await t.ensureVisible(find.bySemanticsLabel('本场已完成 0 组，目标 3 组'));
     await t.pumpAndSettle();
     for (final f in [
-      find.text('第 1 组，共 3 组'),
+      find.bySemanticsLabel('本场已完成 0 组，目标 3 组'),
       find.byKey(const ValueKey('set-goal-4')),
       find.text('确定 · 4 组'),
     ]) {
@@ -95,18 +95,18 @@ void main() {
       await t.pumpAndSettle();
     }
     expect(value('reps'), 9);
-    expect(find.text('第 1 组，共 4 组'), findsOneWidget);
+    expect(find.bySemanticsLabel('本场已完成 0 组，目标 4 组'), findsOneWidget);
     expect(log.rows, isEmpty);
     expect(find.text(options.weight(old + 2.25)), findsOneWidget);
     expect(find.text('单只重量 lb'), findsOneWidget);
-    await t.tap(find.text('完成这一组'));
+    await t.tap(find.text('第 1 组'));
     await t.pumpAndSettle();
     expect(log.rows.single.exercise, flat);
     expect(log.rows.single.targetSets, 4);
     expect(log.rows.single.reps, 9);
     expect(log.rows.single.kg, closeTo(old + 2.25, .00001));
-    expect(find.text('本场已记 1 组'), findsOneWidget);
-    await t.tap(find.text('撤销'));
+    expect(find.bySemanticsLabel('本场已完成 1 组，目标 4 组'), findsOneWidget);
+    await t.tap(find.byTooltip('撤销上一组'));
     await t.pumpAndSettle();
     expect(log.rows, isEmpty);
     expect(t.takeException(), isNull);
@@ -135,9 +135,9 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    expect(find.textContaining('上次  15'), findsOneWidget);
-    expect(find.text('第 2 组，共 5 组'), findsOneWidget);
-    await t.tap(find.text('记下 17.5 kg × 10 次'));
+    expect(find.textContaining('上次  15'), findsNothing);
+    expect(find.bySemanticsLabel('本场已完成 1 组，目标 5 组'), findsOneWidget);
+    await t.tap(find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 17.5 kg × 10 次')));
     await t.pumpAndSettle();
     expect(log.rows.first.workout, 'current');
     expect(log.rows.first.exercise, incline);
@@ -145,4 +145,76 @@ void main() {
     expect(log.rows.first.toJson().containsKey('angle'), isFalse);
     expect(log.rows[2].kg, 45);
   });
+  for (final figure in DemoFigure.values) {
+    testWidgets('站姿杠铃推举 ${figure.label} 休息与提前记组之间逐帧复用演示，跳过不重播完成', (t) async {
+      final log = MemoryLog();
+      await t.pumpWidget(
+        MaterialApp(
+          home: TrainingPage(
+            initialExercise: '站姿杠铃推举',
+            figure: figure,
+            log: log,
+            options: const GymOptions(rest: 90),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final motion = find.byType(BenchMotion, skipOffstage: false);
+      final player = t.state(motion);
+      final demo = t.state(find.byType(PoseDemo));
+      final rect = t.getRect(motion);
+      await t.tap(find.byTooltip('暂停演示'));
+      await t.pumpAndSettle();
+      Future<void> checkFrames({required bool resting}) async {
+        for (int frame = 0; frame < 24; frame++) {
+          await t.pump(const Duration(milliseconds: 16));
+          expect(t.state(motion), same(player));
+          expect(
+            t.state(find.byType(PoseDemo, skipOffstage: false)),
+            same(demo),
+          );
+          expect(ModalRoute.isCurrentOf(t.element(motion)), !resting);
+          expect(
+            find.byTooltip('播放演示').hitTestable(),
+            resting ? findsNothing : findsOneWidget,
+          );
+          expect(
+            find.byTooltip('跳过休息'),
+            resting ? findsOneWidget : findsNothing,
+          );
+          if (!resting) {
+            expect(t.getRect(motion), rect);
+            expect(find.textContaining('组完成'), findsNothing);
+            expect(find.text('第 ${log.rows.length + 1} 组'), findsOneWidget);
+          }
+        }
+      }
+
+      await t.tap(find.text('第 1 组'));
+      await t.pump();
+      await checkFrames(resting: true);
+      await t.tap(find.byTooltip('增加次数'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('第 2 组'));
+      await t.pump();
+      await checkFrames(resting: true);
+      await t.tap(find.text('暂停'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('跳过休息'));
+      await checkFrames(resting: false);
+      expect(log.rows.map((r) => r.reps), [9, 8]);
+      await t.tap(find.byTooltip('撤销上一组'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('第 2 组'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 48));
+      await t.tap(find.byTooltip('跳过休息'));
+      await checkFrames(resting: false);
+      expect(log.rows, hasLength(2));
+      await t.pumpWidget(const SizedBox());
+      await t.pumpAndSettle();
+      expect(player.mounted, isFalse);
+      expect(t.takeException(), isNull);
+    });
+  }
 }

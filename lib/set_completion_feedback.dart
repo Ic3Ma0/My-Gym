@@ -34,7 +34,7 @@ class SetProgress extends StatelessWidget {
           for (int i = 0; i < goal; i++)
             Expanded(
               child: Padding(
-                padding: EdgeInsets.only(right: i + 1 < goal ? 4 : 0),
+                padding: const EdgeInsets.symmetric(horizontal: 2),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(9),
                   child: ColoredBox(
@@ -89,14 +89,13 @@ class SetCompletionButton extends StatelessWidget {
     required this.bodyweight,
     required this.onSave,
     required this.onNext,
-    this.compactLabel = false,
   });
   final Animation<double> feedback;
   final TrainingSet? saved;
   final int completed;
   final String next;
   final GymOptions options;
-  final bool bodyweight, compactLabel;
+  final bool bodyweight;
   final VoidCallback? onSave, onNext;
 
   @override
@@ -129,12 +128,9 @@ class SetCompletionButton extends StatelessWidget {
                       ),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text('＋ 加练一组', style: GymDesign.action),
-                            Text(next, style: const TextStyle(fontSize: 13)),
-                          ],
+                        child: Semantics(
+                          value: '第 ${completed + 1} 组，$next',
+                          child: const Text('加练一组', style: GymDesign.action),
                         ),
                       ),
                     ),
@@ -232,17 +228,7 @@ class SetCompletionButton extends StatelessWidget {
                                   ],
                                 ),
                               )
-                            : Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (compactLabel)
-                                    const Text('完成这一组')
-                                  else ...[
-                                    Text('第 ${completed + 1} 组 · '),
-                                    Text('记下 $next'),
-                                  ],
-                                ],
-                              ),
+                            : Text('第 ${completed + 1} 组'),
                       ),
                     ),
                   ),

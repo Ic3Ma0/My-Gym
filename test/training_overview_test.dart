@@ -73,7 +73,11 @@ void main() {
     );
     await t.pumpAndSettle();
     Future<void> tap(String label) async {
-      final target = find.text(label);
+      final target = (label.startsWith('记下 ')
+          ? find.bySemanticsLabel(
+              RegExp('记下第 [0-9]+ 组 · ${label.substring(3)}'),
+            )
+          : find.text(label));
       await t.ensureVisible(target);
       await t.pumpAndSettle();
       if (target.hitTestable().evaluate().isEmpty) {
