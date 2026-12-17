@@ -1,0 +1,160 @@
+package app.fortyfivelb.forty_five_lb
+
+import android.app.*
+import android.content.*
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.provider.Settings
+import org.json.JSONObject
+
+internal class RestFrame(duration: Long, left: Long) {
+    val seconds = (left.coerceAtLeast(0) + 999) / 1000
+    val total = ((duration + 999) / 1000).coerceAtLeast(1).toInt()
+    val progress = (total - seconds).coerceAtLeast(0).toInt()
+    val delay = (left.coerceAtLeast(1) - 1) % 1000 + 1
+}
+
+internal object RestReminder {
+    const val LIVE = 454
+    const val DONE = 455
+    const val LIFETIME = 90_000L
+    private const val CHANNEL = "rest"
+    private const val FINISHED = "rest_finished"
+    private var listener: AlarmManager.OnAlarmListener? = null
+
+    fun action(c: Context, s: JSONObject, name: String): PendingIntent {
+        val intent = Intent(c, RestActions::class.java).setAction(name)
+            .setData(Uri.parse("fit45://rest/" + s.getString("revision")))
+        return PendingIntent.getBroadcast(c, LIVE, intent, PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    fun cancel(c: Context, s: JSONObject) {
+        val alarms = c.getSystemService(AlarmManager::class.java)
+        listener?.let { alarms.cancel(it) }
+        listener = null
+        alarms.cancel(action(c, s, "expiry"))
+    }
+
+    fun schedule(c: Context, s: JSONObject, handler: Handler) {
+        val alarms = c.getSystemService(AlarmManager::class.java)
+        val at = if (s.has("paused")) s.getLong("expires")
+            else minOf(s.getLong("end"), s.getLong("expires"))
+        val intent = action(c, s, "expiry")
+        if (s.has("paused")) {
+            alarms.set(AlarmManager.RTC, at, intent)
+            return
+        }
+        // One durable alarm per revision. No special alarm access request.
+        if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
+            try {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
+                return
+            } catch (_: SecurityException) { /* Access revoked during scheduling. */ }
+        }
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
+        // A listener is precise while the process remains eligible. Android may
+        // discard it on caching, so it cannot replace the PendingIntent above.
+        val callback = AlarmManager.OnAlarmListener {
+            RestActions.expire(c, s.getString("revision"))
+        }
+        listener = callback
+        try {
+            alarms.setExact(AlarmManager.RTC_WAKEUP, at, "rest", callback, handler)
+        } catch (_: SecurityException) { listener = null }
+    }
+
+    fun enabled(c: Context): Boolean {
+        val nm = c.getSystemService(NotificationManager::class.java)
+        if (!nm.areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT < 26) return true
+        if (nm.getNotificationChannel(CHANNEL) == null) {
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "组间休息",
+                NotificationManager.IMPORTANCE_LOW).apply {
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+            })
+        }
+        // Preserve the old channel as the user's master opt-out.
+        return nm.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
+    private val setSuffix = Regex("第([0-9]+)组$")
+
+    fun label(next: String): String {
+        val text = next.removePrefix("接下来 · ").replace(setSuffix, "第 $1 组")
+        val split = text.lastIndexOf(" · ")
+        if (split < 0) return text
+        val exercise = text.substring(0, split)
+        // SystemUI truncates the second line at large font scales. Put the
+        // set first for long names without cutting through a character.
+        val width = exercise.sumOf { if (it.code < 128) 1L else 2L }
+        return if (width > 16) text.substring(split + 3) + " · " + exercise else text
+    }
+
+    fun show(c: Context, s: JSONObject, now: Long, complete: Boolean) {
+        val nm = c.getSystemService(NotificationManager::class.java)
+        val id = if (complete) DONE else LIVE
+        val paused = s.has("paused")
+        val end = s.getLong("end")
+        val left = s.optLong("paused", end - now).coerceAtLeast(1)
+        val expires = s.getLong("expires")
+        val timeout = when {
+            complete -> end + LIFETIME
+            paused -> expires
+            else -> minOf(end, expires)
+        } - now
+        val b = if (Build.VERSION.SDK_INT >= 26) {
+            if (complete && nm.getNotificationChannel(FINISHED) == null) {
+                nm.createNotificationChannel(NotificationChannel(FINISHED, "休息结束",
+                    NotificationManager.IMPORTANCE_HIGH).apply {
+                    setSound(Settings.System.DEFAULT_NOTIFICATION_URI, audioAttributes)
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0, 180, 90, 140)
+                    setShowBadge(false)
+                })
+            }
+            if (complete && nm.getNotificationChannel(FINISHED)?.importance ==
+                NotificationManager.IMPORTANCE_NONE) return
+            Notification.Builder(c, if (complete) FINISHED else CHANNEL)
+                .setTimeoutAfter(timeout.coerceAtLeast(1))
+        } else {
+            Notification.Builder(c).apply {
+                if (complete) {
+                    setPriority(Notification.PRIORITY_HIGH)
+                    setDefaults(Notification.DEFAULT_SOUND or Notification.DEFAULT_VIBRATE)
+                } else setPriority(Notification.PRIORITY_LOW)
+            }
+        }
+        val open = Intent(c, MainActivity::class.java).setAction(RestActions.OPEN)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra("revision", s.getString("revision"))
+        val next = label(s.getString("next"))
+        b.setSmallIcon(R.drawable.ic_rest).setColor(Color.rgb(189, 149, 79))
+            .setCategory(Notification.CATEGORY_STOPWATCH)
+            .setContentIntent(PendingIntent.getActivity(c, id, open,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .setContentText(next).setShowWhen(false)
+        if (complete) {
+            b.setContentTitle("休息结束").setAutoCancel(true)
+                .setStyle(Notification.BigTextStyle().bigText(next))
+        } else {
+            val frame = RestFrame(s.getLong("duration"), left)
+            val seconds = frame.seconds
+            val time = "%02d:%02d".format(seconds / 60, seconds % 60)
+            b.setOngoing(true).setOnlyAlertOnce(true)
+                .setContentTitle(if (paused) "休息已暂停　$time" else "组间休息　")
+                .setProgress(frame.total, frame.progress, false)
+                .setShowWhen(!paused).setUsesChronometer(!paused)
+                .setChronometerCountDown(true).setWhen(end)
+                .addAction(0, if (paused) "继续" else "暂停", action(c, s, if (paused) "resume" else "pause"))
+                .addAction(0, "+15 秒", action(c, s, "add"))
+                .addAction(0, "跳过", action(c, s, "skip"))
+        }
+        try {
+            nm.notify(id, b.build())
+        } catch (_: SecurityException) { /* Permission changed after enabled(). */ }
+    }
+}

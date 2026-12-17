@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -107,9 +108,35 @@ class TrainingLog {
   File _removed(Directory inbox, String id) =>
       File('${inbox.path}/${base64Url.encode(utf8.encode(id))}.removed');
 
+  // A correction must keep ownership from read through both atomic writes.
+  // Its own save calls may re-enter, but another screen must reload and retry.
+  static final _writerKey = Object();
+  static final _writers = <String, Object>{};
+
+  Future<T> _exclusive<T>(Future<T> Function() write) async {
+    final path = directory?.absolute.path ?? '';
+    final owner = _writers[path];
+    if (owner != null) {
+      if (Zone.current[_writerKey] == owner) return write();
+      throw StateError('正在保存，请重试');
+    }
+    final token = Object();
+    _writers[path] = token;
+    try {
+      return await runZoned(write, zoneValues: {_writerKey: token});
+    } finally {
+      _writers.remove(path);
+    }
+  }
+
   // Native actions can arrive while an editor is open. Only retire the exact
   // event the user deleted, never the whole inbox.
   Future<List<TrainingSet>> saveCorrection(
+    List<TrainingSet> original,
+    List<TrainingSet> next,
+  ) => _exclusive(() => _correct(original, next));
+
+  Future<List<TrainingSet>> _correct(
     List<TrainingSet> original,
     List<TrainingSet> next,
   ) async {
@@ -118,6 +145,18 @@ class TrainingLog {
     final incoming = latest
         .where((s) => s.eventId != null && !known.contains(s.eventId))
         .toList();
+    if (incoming.isNotEmpty) {
+      // Only inbox events may be left out of the replacement file. A native
+      // event already saved by another screen invalidates this snapshot.
+      final file = await _file();
+      if (await file.exists()) {
+        final ids = incoming.map((s) => s.eventId).toSet();
+        final stored = jsonDecode(await file.readAsString()) as List;
+        if (stored.any((s) => ids.contains(s['eventId']))) {
+          throw StateError('记录已更新，请重新打开');
+        }
+      }
+    }
     final existing = latest.where((s) => !incoming.contains(s)).toList();
     if (existing.length != original.length ||
         !original.asMap().entries.every(
@@ -149,7 +188,9 @@ class TrainingLog {
     return merged;
   }
 
-  Future<void> save(List<TrainingSet> sets) async {
+  Future<void> save(List<TrainingSet> sets) => _exclusive(() => _save(sets));
+
+  Future<void> _save(List<TrainingSet> sets) async {
     final file = await _file();
     final pending = File('${file.path}.tmp');
     await pending.writeAsString(

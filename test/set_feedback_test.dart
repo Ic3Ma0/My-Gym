@@ -52,7 +52,12 @@ void main() {
   );
   Future<void> save(WidgetTester t) async {
     final extra = find.text('加练一组');
-    await t.tap(extra.evaluate().isEmpty ? button : extra);
+    if (extra.evaluate().isNotEmpty) {
+      await t.tap(extra);
+      await t.pumpAndSettle();
+      expect(calls, ['HapticFeedbackType.heavyImpact']);
+    }
+    await t.tap(button);
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
   }

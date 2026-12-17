@@ -2,7 +2,6 @@ package app.fortyfivelb.forty_five_lb
 
 import android.app.*
 import android.content.*
-import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -12,33 +11,70 @@ import java.util.UUID
 /** All transitions run on the main looper, including cold notification actions. */
 class RestActions : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val state = current(context) ?: return
-        if (intent.data?.lastPathSegment != state.getString("revision")) return
+        val revision = intent.data?.lastPathSegment ?: return
+        if (intent.action == "dismiss") {
+            if (stored(context, "completed")?.getString("revision") == revision) clear(context)
+            return
+        }
+        if (intent.action == "expiry") return expire(context, revision)
+        val state = stored(context) ?: return
+        if (revision != state.getString("revision")) return
         control(context, state, intent.action ?: return)
         changed?.invoke()
     }
 
     companion object {
-        private const val ID = 454
-        private const val CHANNEL = "rest"
         const val OPEN = "app.fortyfivelb.REST"
         private val handler = Handler(Looper.getMainLooper())
         var changed: (() -> Unit)? = null
         private fun prefs(c: Context) = c.getSharedPreferences("rest", Context.MODE_PRIVATE)
         private fun manager(c: Context) = c.getSystemService(NotificationManager::class.java)
-        private fun remaining(s: JSONObject) =
-            s.optLong("paused", s.getLong("end") - System.currentTimeMillis())
+        private fun stored(c: Context, key: String = "active") =
+            prefs(c).getString(key, null)?.let { JSONObject(it) }
+
+        fun open(c: Context, revision: String?): JSONObject? {
+            val s = current(c) ?: stored(c, "completed") ?: return null
+            if (revision != s.getString("revision")) return null
+            if (s.has("completed")) {
+                clear(c)
+                if (System.currentTimeMillis() - s.getLong("end") >= RestReminder.LIFETIME) return null
+            }
+            return s
+        }
+
+        fun expire(c: Context, revision: String) {
+            if (stored(c)?.getString("revision") != revision) return
+            render(c)
+            changed?.invoke()
+        }
 
         fun current(c: Context): JSONObject? {
-            val raw = prefs(c).getString("active", null) ?: return null
-            val s = JSONObject(raw)
-            if (remaining(s) > 0 && System.currentTimeMillis() < s.getLong("expires")) return s
-            clear(c)
+            val s = stored(c) ?: return null
+            val now = System.currentTimeMillis()
+            val end = s.getLong("end")
+            if (now >= s.getLong("expires")) {
+                clear(c)
+                return null
+            }
+            if (s.has("paused") || now < end) return s
+            // Consume before notifying. Reads, alarms and UI callbacks are all
+            // serialized on the main looper and only the winner sees active.
+            stop(c, s)
+            val edit = prefs(c).edit().remove("active")
+            if (now - end < RestReminder.LIFETIME && RestReminder.enabled(c)) {
+                edit.putString("completed", s.put("completed", true).toString()).commit()
+                RestReminder.show(c, s, now, true)
+                if (Build.VERSION.SDK_INT < 26) {
+                    c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(
+                        AlarmManager.RTC, end + RestReminder.LIFETIME,
+                        RestReminder.action(c, s, "dismiss"))
+                }
+            } else edit.apply()
             return null
         }
 
         fun control(c: Context, args: JSONObject) {
-            val state = current(c) ?: return
+            val state = stored(c) ?: return
             if (args.optString("workout") != state.getString("workout") ||
                 args.optString("source") != state.getString("source")) return
             control(c, state, args.getString("action"))
@@ -47,7 +83,7 @@ class RestActions : BroadcastReceiver() {
         private fun control(c: Context, state: JSONObject, action: String) {
             val now = System.currentTimeMillis()
             val left = state.optLong("paused", state.getLong("end") - now)
-            if (left <= 0) return clear(c)
+            if (left <= 0 || now >= state.getLong("expires")) return clear(c)
             when (action) {
                 "skip" -> return clear(c)
                 "pause" -> state.put("paused", left)
@@ -62,7 +98,6 @@ class RestActions : BroadcastReceiver() {
                     state.put(key, state.getLong(key) + delta)
                     state.put("duration", (state.getLong("duration") + delta).coerceAtLeast(1L))
                 }
-                "expiry" -> return render(c)
                 else -> return
             }
             save(c, state)
@@ -77,86 +112,75 @@ class RestActions : BroadcastReceiver() {
         }
 
         private fun save(c: Context, state: JSONObject) {
+            stored(c)?.let { RestReminder.cancel(c, it) }
+            manager(c).cancel(RestReminder.DONE)
             state.put("revision", UUID.randomUUID().toString())
-            prefs(c).edit().putString("active", state.toString()).apply()
+            prefs(c).edit().remove("completed").putString("active", state.toString()).apply()
             render(c)
         }
 
         fun sync(c: Context, args: JSONObject) {
-            val s = current(c) ?: return
+            val s = stored(c) ?: stored(c, "completed") ?: return
             if (args.optString("workout") != s.getString("workout")) return
             if (args.optBoolean("finished")) return clear(c)
             if (args.optString("source") != s.getString("source")) return
             if (args.optBoolean("removed")) return clear(c)
-            if (args.has("next") && args.getString("next") != s.getString("next")) {
+            if (!s.has("completed") && args.has("next") && args.getString("next") != s.getString("next")) {
                 save(c, s.put("next", args.getString("next")))
             }
         }
 
-        private fun clear(c: Context) {
+        private var wake: BroadcastReceiver? = null
+
+        private fun unschedule(c: Context) {
             handler.removeCallbacksAndMessages(null)
-            prefs(c).edit().remove("active").apply()
-            manager(c).cancel(ID)
+            wake?.let { c.applicationContext.unregisterReceiver(it) }
+            wake = null
         }
 
-        private fun action(c: Context, s: JSONObject, name: String): PendingIntent {
-            val intent = Intent(c, RestActions::class.java).setAction(name)
-                .setData(Uri.parse("fit45://rest/" + s.getString("revision")))
-            return PendingIntent.getBroadcast(c, ID, intent, PendingIntent.FLAG_IMMUTABLE)
+        private fun stop(c: Context, s: JSONObject) {
+            unschedule(c)
+            RestReminder.cancel(c, s)
+            manager(c).cancel(RestReminder.LIVE)
         }
 
-        // SystemUI owns the second-by-second clock and timeout even if the process
-        // dies. The looper only refreshes the progress bar while scheduled.
+        private fun clear(c: Context) {
+            stored(c)?.let { stop(c, it) }
+            prefs(c).edit().remove("active").remove("completed").apply()
+            manager(c).cancel(RestReminder.DONE)
+        }
+
         fun render(context: Context) {
             val c = context.applicationContext
-            handler.removeCallbacksAndMessages(null)
+            unschedule(c)
             val s = current(c) ?: return
-            val nm = manager(c)
-            if (!nm.areNotificationsEnabled()) return
-            val paused = s.has("paused")
-            val left = remaining(s).coerceAtLeast(1)
-            val lifetime = s.getLong("expires") - System.currentTimeMillis()
-            val timeout = (if (paused) lifetime else minOf(left, lifetime)).coerceAtLeast(1)
-            val total = s.getLong("duration")
-            val open = Intent(c, MainActivity::class.java).setAction(OPEN)
-                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra("revision", s.getString("revision"))
-            val b = if (Build.VERSION.SDK_INT >= 26) {
-                if (nm.getNotificationChannel(CHANNEL) == null) {
-                    nm.createNotificationChannel(NotificationChannel(CHANNEL, "组间休息",
-                        NotificationManager.IMPORTANCE_LOW).apply {
-                        setSound(null, null)
-                        enableVibration(false)
-                        setShowBadge(false)
-                    })
+            RestReminder.cancel(c, s)
+            if (!RestReminder.enabled(c)) {
+                manager(c).cancel(RestReminder.LIVE)
+                return
+            }
+            RestReminder.schedule(c, s, handler)
+            tick(c, s)
+        }
+
+        private fun tick(c: Context, s: JSONObject) {
+            val now = System.currentTimeMillis()
+            val left = minOf(s.getLong("end"), s.getLong("expires")) - now
+            if (!s.has("paused") && left <= 0) return expire(c, s.getString("revision"))
+            RestReminder.show(c, s, now, false)
+            if (s.has("paused")) return
+            if (!c.getSystemService(android.os.PowerManager::class.java).isInteractive) {
+                // SystemUI keeps counting. Resume the bar on the first visible frame.
+                wake = object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) = render(context)
                 }
-                if (nm.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return
-                Notification.Builder(c, CHANNEL).setTimeoutAfter(timeout)
-            } else {
-                c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(
-                    AlarmManager.RTC, System.currentTimeMillis() + timeout, action(c, s, "expiry"))
-                Notification.Builder(c).setPriority(Notification.PRIORITY_LOW)
+                c.registerReceiver(wake, IntentFilter(Intent.ACTION_SCREEN_ON))
+                handler.postDelayed({ render(c) }, left)
+                return
             }
-            val seconds = (left + 999) / 1000
-            val time = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
-            b.setSmallIcon(R.drawable.ic_rest).setOngoing(true).setOnlyAlertOnce(true)
-                .setCategory(Notification.CATEGORY_STOPWATCH)
-                .setContentIntent(PendingIntent.getActivity(c, ID, open,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-                .setContentTitle(if (paused) "休息已暂停 · $time" else "组间休息")
-                .setContentText(s.getString("next"))
-                .setProgress(1000, (1000 - left * 1000 / total).coerceIn(0, 1000).toInt(), false)
-                .setShowWhen(!paused).setUsesChronometer(!paused)
-                .setChronometerCountDown(true).setWhen(s.getLong("end"))
-                .addAction(0, if (paused) "继续" else "暂停", action(c, s, if (paused) "resume" else "pause"))
-                .addAction(0, "+15s", action(c, s, "add"))
-                .addAction(0, "跳过", action(c, s, "skip"))
-            try {
-                nm.notify(ID, b.build())
-            } catch (_: SecurityException) {
-                return // Permission may have changed since the check.
-            }
-            if (!paused) handler.postDelayed({ render(c) }, minOf(3000L, timeout))
+            val delay = RestFrame(s.getLong("duration"), left).delay
+            handler.postDelayed({ tick(c, s) },
+                (now + delay - System.currentTimeMillis()).coerceAtLeast(1))
         }
     }
 }

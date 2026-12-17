@@ -7,11 +7,12 @@ class SetGoalPicker extends StatelessWidget {
   const SetGoalPicker({
     super.key,
     required this.goal,
+    required this.completed,
     required this.onChanged,
     required this.summary,
   });
   final Widget summary;
-  final int goal;
+  final int goal, completed;
   final ValueChanged<int>? onChanged;
 
   Future<void> choose(BuildContext context) async {
@@ -48,6 +49,11 @@ class SetGoalPicker extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  if (completed > 12)
+                    TextButton(
+                      onPressed: () => Navigator.pop(sheet, completed),
+                      child: const Text('取消待练组'),
+                    ),
                   for (int start = 1; start <= 9; start += 4)
                     Row(
                       children: [
@@ -114,14 +120,16 @@ class SetGoalPicker extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => TextButton(
-    style: TextButton.styleFrom(
-      backgroundColor: Colors.transparent,
-      foregroundColor: context.floorColors.onSurface,
-      minimumSize: const Size(0, 48),
-      padding: EdgeInsets.zero,
-    ),
-    onPressed: onChanged == null ? null : () => choose(context),
-    child: Semantics(hint: '调整目标组数', child: summary),
-  );
+  Widget build(BuildContext context) => onChanged == null
+      ? SizedBox(height: 48, child: Center(child: summary))
+      : TextButton(
+          style: TextButton.styleFrom(
+            backgroundColor: Colors.transparent,
+            foregroundColor: context.floorColors.onSurface,
+            minimumSize: const Size(0, 48),
+            padding: EdgeInsets.zero,
+          ),
+          onPressed: () => choose(context),
+          child: Semantics(hint: '调整目标组数', child: summary),
+        );
 }

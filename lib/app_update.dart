@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -13,6 +14,45 @@ class AppUpdate extends ChangeNotifier {
   String notes = '';
   int size = 0;
   int progress = 0;
+  int bytes = 0;
+  int speed = 0;
+  bool verifying = false;
+  bool optimized = false;
+  bool cached = false;
+  bool retry = false;
+  Timer? _silence;
+
+  String get transfer {
+    if (verifying) return '正在校验安装包…';
+    if (speed == 0) return bytes == 0 ? '正在连接…' : '正在下载，等待数据…';
+    final rate = speed >= 1048576
+        ? '${(speed / 1048576).toStringAsFixed(1)} MB/s'
+        : '${(speed / 1024).ceil()} KB/s';
+    final seconds = ((size - bytes) / speed).ceil();
+    if (seconds < 2 || seconds > 7200) return rate;
+    final left = seconds < 60 ? '$seconds 秒' : '${(seconds / 60).ceil()} 分钟';
+    return '$rate · 约剩 $left';
+  }
+
+  void receive(int received, int perSecond) {
+    if (!downloading || cancelling || verifying || size <= 0) return;
+    bytes = received.clamp(0, size);
+    speed = perSecond;
+    progress = bytes * 100 ~/ size;
+    _silence?.cancel();
+    _silence = Timer(const Duration(seconds: 3), () {
+      speed = 0;
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _silence?.cancel();
+    super.dispose();
+  }
+
   bool busy = false;
   bool downloading = false;
   bool ready = false;
@@ -22,7 +62,11 @@ class AppUpdate extends ChangeNotifier {
   Future<void> start() async {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'progress' && downloading && !cancelling) {
-        progress = call.arguments as int;
+        final data = call.arguments as Map;
+        receive(data['bytes'] as int, data['speed'] as int);
+      } else if (call.method == 'verifying' && downloading && !cancelling) {
+        verifying = true;
+        _silence?.cancel();
         notifyListeners();
       }
     });
@@ -50,22 +94,26 @@ class AppUpdate extends ChangeNotifier {
     if (busy) return;
     busy = true;
     downloading = action == 'download';
-    progress = 0;
+    progress = bytes = speed = 0;
+    verifying = false;
     message = auto || downloading
         ? ''
-        : action == 'check'
+        : action == 'check' || action == 'universal'
         ? '正在检查…'
         : '正在校验安装包…';
     notifyListeners();
     try {
-      if (action == 'check') {
+      if (action == 'check' || action == 'universal') {
         final data = await _channel.invokeMapMethod<String, dynamic>(
-          'check',
+          action,
           auto,
         );
         next = data?['version'];
         notes = data?['notes'] ?? '';
         size = data?['size'] ?? 0;
+        optimized = data?['optimized'] == true;
+        cached = data?['cached'] == true;
+        retry = data?['resume'] == true;
         expanded = !auto && next != null;
         ready = false;
         message = auto || next != null ? '' : '已是最新版本';
@@ -73,6 +121,7 @@ class AppUpdate extends ChangeNotifier {
         ready =
             await _channel.invokeMethod<bool>('download') == true &&
             !cancelling;
+        retry = !ready;
         message = ready ? '校验通过，请在系统中确认更新' : '下载已取消';
       } else {
         final opened = await _channel.invokeMethod<bool>('install');
@@ -81,15 +130,20 @@ class AppUpdate extends ChangeNotifier {
     } catch (e) {
       if (auto) return;
       final code = e is PlatformException ? e.code : '';
-      if (code == 'invalid') ready = false;
+      if (downloading) retry = true;
+      if (code == 'invalid') {
+        ready = cached = retry = false;
+      }
       message = switch (code) {
         'cancel' => '下载已取消',
         'invalid' => '更新校验失败，已拦截。请重新检查或下载',
-        'network' => '连接失败，请检查网络后重试',
+        'space' => '存储空间不足，请腾出空间后重试',
+        'network' => downloading ? '下载中断，请检查网络后继续' : '连接失败，请检查网络后重试',
         _ => '操作失败，请稍后重试',
       };
     } finally {
-      busy = downloading = cancelling = false;
+      _silence?.cancel();
+      busy = downloading = cancelling = verifying = false;
       notifyListeners();
     }
   }
@@ -133,17 +187,30 @@ class UpdateCard extends StatelessWidget {
                         '新版 $next · ${(u.size / 1048576).toStringAsFixed(1)} MB',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      if (u.notes.isNotEmpty) Text(u.notes),
+                      if (u.optimized) const Text('已匹配本机架构'),
+                      if (u.notes.isNotEmpty &&
+                          !u.downloading &&
+                          !u.ready &&
+                          !u.retry)
+                        Text(u.notes),
                       const SizedBox(height: 12),
                     ],
                     if (u.message.isNotEmpty)
                       Semantics(liveRegion: true, child: Text(u.message)),
                     if (u.downloading) ...[
-                      LinearProgressIndicator(value: u.progress / 100),
+                      Text(u.transfer),
+                      const SizedBox(height: 8),
+                      LinearProgressIndicator(
+                        value: u.verifying ? null : u.progress / 100,
+                      ),
                       TextButton(
                         onPressed: u.cancelling ? null : u.cancel,
                         child: Text(
-                          u.cancelling ? '正在取消…' : '取消下载 · ${u.progress}%',
+                          u.cancelling
+                              ? '正在取消…'
+                              : u.verifying
+                              ? '取消'
+                              : '取消下载 · ${u.progress}%',
                         ),
                       ),
                     ] else if (next != null && u.expanded)
@@ -156,7 +223,20 @@ class UpdateCard extends StatelessWidget {
                         onPressed: u.busy
                             ? null
                             : () => u.run(u.ready ? 'install' : 'download'),
-                        child: Text(u.ready ? '安装更新' : '下载更新'),
+                        child: Text(
+                          u.ready
+                              ? '安装更新'
+                              : u.cached
+                              ? '校验已下载的安装包'
+                              : u.retry
+                              ? '继续下载'
+                              : '下载更新',
+                        ),
+                      ),
+                    if (u.optimized && u.expanded && !u.busy && !u.ready)
+                      TextButton(
+                        onPressed: () => u.run('universal'),
+                        child: const Text('改用通用包'),
                       ),
                   ],
                 ),

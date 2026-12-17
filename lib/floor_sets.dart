@@ -11,7 +11,15 @@ import 'training_log.dart';
 import 'training_overview.dart';
 
 class FloorSets extends StatefulWidget {
-  const FloorSets({super.key, required this.data, required this.figure});
+  const FloorSets({
+    super.key,
+    required this.data,
+    required this.figure,
+    this.onEdit,
+    this.onRemove,
+  });
+  final void Function(TrainingSet, int)? onEdit;
+  final ValueChanged<List<TrainingSet>>? onRemove;
 
   final TrainingOverview data;
   final DemoFigure figure;
@@ -22,6 +30,12 @@ class FloorSets extends StatefulWidget {
 
 class _FloorSetsState extends State<FloorSets> {
   String? open;
+
+  @override
+  void didUpdateWidget(FloorSets oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.data.todayExercises.containsKey(open)) open = null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -191,40 +205,58 @@ class _FloorSetsState extends State<FloorSets> {
   }
 
   Widget details(List<TrainingSet> sets) {
+    final edit = widget.onEdit;
+    final remove = widget.onRemove;
+    final muted = context.floorColors.onSurfaceVariant;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(58, 0, 16, 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final (i, set) in sets.reversed.indexed)
             Semantics(
               container: true,
               label: '第${i + 1}组，${result(set)}',
+              hint: edit == null ? null : '修改或删除此组',
+              button: edit != null,
+              onTap: edit == null ? null : () => edit(set, i + 1),
               excludeSemantics: true,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Text(
-                      '第 ${i + 1} 组',
-                      style: TextStyle(
-                        color: context.floorColors.onSurfaceVariant,
-                        fontSize: 13,
+              child: InkWell(
+                onTap: edit == null ? null : () => edit(set, i + 1),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(
+                    children: [
+                      Text(
+                        '第 ${i + 1} 组',
+                        style: TextStyle(color: muted, fontSize: 13),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        result(set),
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                          color: context.floorColors.onSurface,
-                          fontWeight: FontWeight.w600,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          result(set),
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
-                    ),
-                  ],
+                      if (edit != null) ...[
+                        const SizedBox(width: 10),
+                        Icon(Icons.edit_outlined, size: 18, color: muted),
+                      ],
+                    ],
+                  ),
                 ),
               ),
+            ),
+          if (remove != null)
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+                minimumSize: const Size(0, 48),
+              ),
+              onPressed: () => remove(sets),
+              icon: const Icon(Icons.delete_outline, size: 18),
+              label: const Text('从今天移除'),
             ),
         ],
       ),

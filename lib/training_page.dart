@@ -48,7 +48,13 @@ class TrainingPage extends StatefulWidget {
 }
 
 class _TrainingPageState extends State<TrainingPage>
-    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+    with WidgetsBindingObserver, TickerProviderStateMixin {
+  // Keep the replacement save button from accepting the second tap of a double tap.
+  late final extraGuard = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 300),
+    animationBehavior: AnimationBehavior.preserve,
+  );
   late final feedback = AnimationController(
     vsync: this,
     value: 1,
@@ -118,7 +124,7 @@ class _TrainingPageState extends State<TrainingPage>
       sets.where((r) => !r.time.isAfter(now)),
       workoutId!,
       previous,
-      goals,
+      sessionGoals,
       today ? planned : const [],
       afterGoal: true,
     );
@@ -146,7 +152,7 @@ class _TrainingPageState extends State<TrainingPage>
       sets,
       workoutId!,
       name,
-      goals,
+      sessionGoals,
       DateUtils.isSameDay(now, planDay) ? planned : const [],
       now,
       afterGoal: afterGoal,
@@ -205,6 +211,7 @@ class _TrainingPageState extends State<TrainingPage>
     if (RestNotification.returnToPage == returnHere) {
       RestNotification.returnToPage = null;
     }
+    extraGuard.dispose();
     feedback.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -284,7 +291,13 @@ class _TrainingPageState extends State<TrainingPage>
   String? exercise, error;
   double kg = 0;
   int reps = 8;
+  // Floor can be popped and reopened during a workout. Keep the temporary
+  // targets in memory only, separate from saved targets and Today totals.
+  static final _extras =
+      Expando<({String workout, Map<String, int> targets})>();
   final goals = <String, int>{};
+  late final Map<String, int> extraTargets;
+  Map<String, int> get sessionGoals => {...goals, ...extraTargets};
   Exercise? get selectedEntry => options.custom.containsKey(exercise)
       ? Exercise(exercise!, options.custom[exercise]!.region, '自定义')
       : catalog.where((e) => e.name == exercise).firstOrNull;
@@ -317,6 +330,11 @@ class _TrainingPageState extends State<TrainingPage>
           workoutId =
               Workout.active(data, DateTime.now())?.id ??
               DateTime.now().toUtc().toIso8601String();
+          final previous = _extras[widget.log];
+          extraTargets = previous?.workout == workoutId
+              ? previous!.targets
+              : {};
+          _extras[widget.log] = (workout: workoutId!, targets: extraTargets);
           loading = false;
           readFailed = false;
         });
@@ -381,7 +399,7 @@ class _TrainingPageState extends State<TrainingPage>
             next,
             workoutId!,
             nextUndo.exercise,
-            goals,
+            sessionGoals,
             DateUtils.isSameDay(now, planDay) ? planned : const [],
             now,
           ),
@@ -476,7 +494,12 @@ class _TrainingPageState extends State<TrainingPage>
   }
 
   void record() {
-    if (exercise == null || writing || feedback.isAnimating) return;
+    if (exercise == null ||
+        writing ||
+        feedback.isAnimating ||
+        extraGuard.isAnimating) {
+      return;
+    }
     final s = TrainingSet(
       exercise!,
       kg,
@@ -581,7 +604,7 @@ class _TrainingPageState extends State<TrainingPage>
     final lastInSession = current.lastOrNull;
     final active = clock;
     final saved = identical(lastInSession, undoTarget) ? undoTarget : null;
-    final goal = goals[name] ?? 3;
+    final goal = extraTargets[name] ?? goals[name] ?? 3;
     String? insight;
     final personalBest = best;
     if (personalBest != null && saved != null) {
@@ -659,8 +682,18 @@ class _TrainingPageState extends State<TrainingPage>
       error: error,
       onWeight: (v) => setState(() => kg = v),
       onReps: (v) => setState(() => reps = v),
+      onExtra: () {
+        if (writing || extraGuard.isAnimating || exercise != name) return;
+        extraGuard.forward(from: 0);
+        setState(() => extraTargets[name] = current.length + 1);
+        syncHint();
+      },
       onGoal: (v) {
-        setState(() => goals[name] = v);
+        setState(() {
+          if (extraTargets.remove(name) == null || v != current.length) {
+            goals[name] = v;
+          }
+        });
         syncHint();
       },
       onSave: record,

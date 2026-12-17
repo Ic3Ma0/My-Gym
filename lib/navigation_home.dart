@@ -8,6 +8,7 @@ import 'exercise_catalog.dart';
 import 'exercise_library.dart';
 import 'figure_picker.dart';
 import 'floor_focus_picker.dart';
+import 'floor_set_editor.dart';
 import 'floor_sets.dart';
 import 'floor_theme.dart';
 import 'gym_equipment.dart';
@@ -206,6 +207,74 @@ class _NavigationHomeState extends State<NavigationHome>
       ),
     );
     if (next != null && mounted) setState(() => options = next);
+  }
+
+  Future<void> correctFloor(
+    List<TrainingSet> rows,
+    DateTime day,
+    List<TrainingSet> Function(DateTime) apply, {
+    List<TrainingSet> removed = const [],
+    bool undo = false,
+    bool fromEditor = false,
+  }) async {
+    if (finishing || !mounted) throw StateError('正在保存');
+    setState(() => finishing = true);
+    late final List<TrainingSet> next;
+    late final List<TrainingSet> updated;
+    try {
+      final now = DateTime.now();
+      if (trainingDay(now) != day) throw StateError('日期已变化');
+      next = apply(now);
+      updated = await widget.log.saveCorrection(rows, next);
+    } catch (_) {
+      if (mounted) {
+        setState(() => finishing = false);
+        reloadHistory();
+        if (!fromEditor) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(undo ? '未能撤销，请核对记录' : '未能移除，请核对日期和记录后重试')),
+          );
+          return;
+        }
+      }
+      rethrow;
+    }
+    final saved = Future.value(updated);
+    if (mounted) {
+      setState(() {
+        history = saved;
+      });
+    }
+    try {
+      if (removed.isEmpty) return;
+      await cancelRemovedRest(removed);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('已删除 ${removed.length} 组记录'),
+            action: SnackBarAction(
+              label: '撤销',
+              onPressed: () async {
+                if (!mounted) return;
+                if (!identical(saved, history) ||
+                    ModalRoute.of(context)?.isCurrent != true ||
+                    finishing) {
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(const SnackBar(content: Text('记录已变化，无法撤销')));
+                  return;
+                }
+                // saveCorrection rechecks the snapshot and merges newer inbox events.
+                await correctFloor(next, day, (_) => rows, undo: true);
+              },
+            ),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => finishing = false);
+    }
   }
 
   Future<void> finish(Workout visit) async {
@@ -535,7 +604,39 @@ class _NavigationHomeState extends State<NavigationHome>
         ],
       ),
       if (data.todayExercises.isNotEmpty)
-        FloorSets(key: ValueKey(data.today), data: data, figure: widget.figure),
+        FloorSets(
+          key: ValueKey(data.today),
+          data: data,
+          figure: widget.figure,
+          onEdit: finishing
+              ? null
+              : (row, number) => editFloorSet(
+                  context,
+                  data,
+                  rows,
+                  row,
+                  number,
+                  (change) => correctFloor(
+                    rows,
+                    data.today,
+                    (now) => change.apply(rows, now),
+                    fromEditor: true,
+                    removed: change.kg == null ? [row] : const [],
+                  ),
+                ),
+          onRemove: finishing
+              ? null
+              : (sets) async {
+                  if (await confirmRemoval(context, sets) && mounted) {
+                    await correctFloor(
+                      rows,
+                      data.today,
+                      (now) => removeTodayExercise(rows, sets, now),
+                      removed: sets,
+                    );
+                  }
+                },
+        ),
       const Divider(height: 1),
       const SizedBox(height: 10),
       Row(

@@ -31,16 +31,14 @@ class SetProgress extends StatelessWidget {
       label: '本场已完成 $completed 组，目标 $goal 组',
       child: Row(
         children: [
-          for (int i = 0; i < goal; i++)
+          for (int i = 0; i < math.max(goal, completed); i++)
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 2),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(9),
                   child: ColoredBox(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .surfaceContainerHighest,
+                    color: context.floorColors.onSurface.withValues(alpha: .22),
                     child: SizedBox(
                       height: 6,
                       child: i >= completed
@@ -88,6 +86,7 @@ class SetCompletionButton extends StatelessWidget {
     required this.options,
     required this.bodyweight,
     required this.onSave,
+    required this.onExtra,
     required this.onNext,
   });
   final Animation<double> feedback;
@@ -96,7 +95,7 @@ class SetCompletionButton extends StatelessWidget {
   final String next;
   final GymOptions options;
   final bool bodyweight;
-  final VoidCallback? onSave, onNext;
+  final VoidCallback? onSave, onNext, onExtra;
 
   @override
   Widget build(BuildContext context) {
@@ -120,7 +119,7 @@ class SetCompletionButton extends StatelessWidget {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: onSave,
+                      onPressed: onExtra,
                       style: OutlinedButton.styleFrom(
                         enableFeedback: false,
                         minimumSize: const Size(0, 56),
@@ -129,7 +128,7 @@ class SetCompletionButton extends StatelessWidget {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Semantics(
-                          value: '第 ${completed + 1} 组，$next',
+                          value: '添加待练的第 ${completed + 1} 组，$next',
                           child: const Text('加练一组', style: GymDesign.action),
                         ),
                       ),
