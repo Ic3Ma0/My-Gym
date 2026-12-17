@@ -14,7 +14,19 @@ ROWS = [
     ('徒手深蹲', 'squat', 'free', None),
     ('杠铃深蹲', 'squat', 'bar', None),
     ('高位下拉', 'pull', 'cable', None),
+    ('上斜杠铃卧推', 'press', 'bar', 30),
+    ('曲杆弯举', 'curl', 'ez', None),
+    ('哑铃侧平举', 'raise', 'db', None),
 ]
+
+
+def selected(filters):
+    verify()
+    unknown = set(filters) - {v for row in ROWS for v in row[:2]}
+    if unknown:
+        sys.exit('Unknown motion or family: ' + ', '.join(sorted(unknown)))
+    return [(i, row) for i, row in enumerate(ROWS)
+            if not filters or row[0] in filters or row[1] in filters]
 
 
 def generate():
@@ -28,13 +40,17 @@ def generate():
     return source + '};\n'
 
 
-if __name__ == '__main__':
+def verify(write=False):
     target = ROOT/'lib/exercise_motion.dart'
     preview = ROOT/'design/exercise-motion/rows.js'
     rows = 'const rows=' + json.dumps(ROWS, ensure_ascii=False) + ';\n'
     for file, text in [(target, generate()), (preview, rows)]:
-        if '--check' in sys.argv:
+        if not write:
             if file.read_text() != text:
                 sys.exit('Run catalog.py to update ' + file.name)
         else:
             file.write_text(text)
+
+
+if __name__ == '__main__':
+    verify(write='--check' not in sys.argv)

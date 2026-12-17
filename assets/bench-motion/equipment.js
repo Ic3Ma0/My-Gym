@@ -1,10 +1,23 @@
 // One transform for the implement, two independent hand frames.
-function createEquipment({scene,box,axle,steel,rubber,leather,trim},equipment,family){
-  const bar=new T.Group();
+function createEquipment({scene,bar,box,axle,steel,rubber,leather,trim},equipment,family){
   scene.add(bar);
-  if(equipment==='bar'){
+  if(equipment==='bar'||equipment==='ez'){
     const curl=family==='curl',sleeve=curl?.255:.366,r=curl?.072:.107;
-    axle(bar,steel,0,0,0,.009,2*sleeve+.23);
+    if(equipment==='ez'){
+      const {x,half,yaw}=ezGrip,offset=half*Math.tan(yaw);
+      function segment(x0,z0,x1,z1){
+        const dx=x1-x0,dz=z1-z0;
+        const rod=axle(bar,steel,(x0+x1)/2,0,(z0+z1)/2,.009,Math.hypot(dx,dz)+.004);
+        rod.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(dx,0,dz).normalize());
+      }
+      segment(-.05,0,.05,0);
+      for(const s of [-1,1]){
+        segment(s*.05,0,s*(x-half),offset);
+        segment(s*(x-half),offset,s*(x+half),-offset);
+        segment(s*(x+half),-offset,s*.239,0);
+        segment(s*.239,0,s*(sleeve+.115),0);
+      }
+    }else axle(bar,steel,0,0,0,.009,2*sleeve+.23);
     for(const s of [-1,1]){
       axle(bar,steel,s*(sleeve+.042),0,0,.015,.137);
       axle(bar,rubber,s*sleeve,0,0,r,.037);
@@ -14,6 +27,10 @@ function createEquipment({scene,box,axle,steel,rubber,leather,trim},equipment,fa
   }
   if(equipment!=='cable')return hands=>{
     bar.position.copy(hands[0].grip.position).setX(0);
+    if(equipment==='ez'){
+      bar.quaternion.copy(hands[0].grip.quaternion);
+      bar.rotateY(ezGrip.yaw);
+    }
   };
   axle(bar,steel,0,0,0,.009,.597);
   for(const s of [-1,1])axle(bar,rubber,s*.242,0,0,.0092,.108);

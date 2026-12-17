@@ -8,4 +8,7 @@ const exerciseMotions = {
   '徒手深蹲': (family: 'squat', equipment: 'free', angle: null),
   '杠铃深蹲': (family: 'squat', equipment: 'bar', angle: null),
   '高位下拉': (family: 'pull', equipment: 'cable', angle: null),
+  '上斜杠铃卧推': (family: 'press', equipment: 'bar', angle: 30),
+  '曲杆弯举': (family: 'curl', equipment: 'ez', angle: null),
+  '哑铃侧平举': (family: 'raise', equipment: 'db', angle: null),
 };

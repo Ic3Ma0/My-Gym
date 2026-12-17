@@ -1,7 +1,9 @@
 """Check actual offline HTML entry, WebGL, speed, failure and disposal."""
-from catalog import ROOT, ROWS
+from catalog import ROOT, selected
+import sys
 from playwright.sync_api import sync_playwright
 
+items=selected(sys.argv[1:])
 mesh = (ROOT/'assets/muscle-orbit/mesh.js').read_text()
 with sync_playwright() as runtime:
     browser = runtime.chromium.launch(args=['--enable-unsafe-swiftshader'])
@@ -11,7 +13,7 @@ with sync_playwright() as runtime:
         window.Bench={postMessage:m=>messages.push(m)};
         window.requestAnimationFrame=fn=>{window.step=fn;return 1};
     """)
-    for name,family,gear,angle in ROWS:
+    for _,(name,family,gear,angle) in items:
         page.goto((ROOT/'assets/bench-motion/index.html').as_uri())
         page.evaluate('()=>{'+mesh+f"""
             startBench(vertices,indices,{angle or 0},false,true,'{family}','{gear}');

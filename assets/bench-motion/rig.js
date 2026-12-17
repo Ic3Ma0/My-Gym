@@ -1,6 +1,8 @@
 // Shared landmarks in body heights. The skin in scene.js uses the press bind
 // frame (+Z down the body); pitch it upright before applying standing rotations.
 const maleFit={upper:.162,fore:.143,hip:.47,knee:.264,ankle:.064,sole:-110/30000};
+// Half of the EZ bar. Its sloped straight section is centred on the hand.
+const ezGrip={x:.147,half:.052,yaw:.37};
 function createMotionRig(family,equipment,fit=maleFit) {
   const V=T.Vector3,Q=T.Quaternion,pi=Math.PI;
   const {upper,fore,hip,knee,ankle}=fit;
@@ -30,7 +32,7 @@ function createMotionRig(family,equipment,fit=maleFit) {
     // Keep the high-bar path above the planted foot, including mid descent.
     if(squat && equipment==='bar'){
       const back=.790-hip;
-      lean=Math.atan2(.06,back)+Math.asin((.008+.019*t-origin.z)/Math.hypot(back,.06));
+      lean=Math.atan2(.061,back)+Math.asin((.008+.019*t-origin.z)/Math.hypot(back,.061));
     }
     spine.setFromAxisAngle(axis,lean);
   }
@@ -50,18 +52,33 @@ function createMotionRig(family,equipment,fit=maleFit) {
   }
   // Sphere intersection with an explicit bend pole. Only the hand frame rolls
   // about the shaft, so a rigid bar never follows the left/right elbow splay.
-  function arm(b,t){
+  function arm(b,t,angle){
     const {side:s,shoulder:S,elbow:E,grip:g}=b;
     if(!bench)torso(S,s*.11,.777,.012);
-    if(bench)target.set(s*.25,.102+.167*t,.065*(1-t)).add(tmp.copy(S).setX(0));
+    if(bench){
+      // Lower toward the upper chest in pad space. Lockout remains above
+      // the shoulder in gravity space and both wrists share one shaft.
+      const a=angle*pi/180,k=angle/45;
+      const along=.065-.047*k,normal=.102+.009*k;
+      const y=normal*Math.cos(a)-along*Math.sin(a);
+      const z=normal*Math.sin(a)+along*Math.cos(a);
+      target.set(s*.25,S.y+y*(1-t)+.269*t,S.z+z*(1-t));
+    }
     if(pull)target.set(s*.242,.81-.245*t,-.048);
     if(squat) {
-      if(equipment==='bar')torso(target,s*.229,.790,-.060);
+      if(equipment==='bar')torso(target,s*.229,.790,-.061);
       else target.set(s*.096,S.y-.014,S.z+.299);
     }
-    if(family==='curl'){
+    if(family==='raise'){
+      // A small forward sweep and constant soft elbow, with a neutral grip.
+      const a=.255+1.31*t,roll=s*(a-pi),flex=.295;
+      E.copy(S).add(tmp.set(s*Math.sin(a),-Math.cos(a),.086).setLength(upper));
+      g.rotation.set(flex,s*pi/2,roll,'ZXY');
+      target.copy(E).add(tmp.set(0,fore,0).applyQuaternion(g.quaternion));
+    }else if(family==='curl'){
       const a=.54+1.87*t;
-      E.copy(S).add(tmp.set(s*.037,-.154,.024).setLength(upper));
+      const lateral=equipment==='ez'?ezGrip.x-.11:.037;
+      E.copy(S).add(tmp.set(s*lateral,-Math.sqrt(upper*upper-lateral*lateral-.024*.024),.024));
       target.copy(E).add(tmp.set(0,-Math.cos(a),Math.sin(a)).multiplyScalar(fore));
     } else {
       const d=tmp.subVectors(target,S),len=d.length();
@@ -82,7 +99,8 @@ function createMotionRig(family,equipment,fit=maleFit) {
       b.upper.setFromUnitVectors(bend.set(s*.039,-.157,.01).normalize(),u).multiply(bind);
       b.lower.setFromUnitVectors(bend.set(s*.022,-.11,.006).normalize(),v).multiply(bind);
     }
-    g.quaternion.setFromAxisAngle(axis,Math.atan2(v.z,v.y));
+    if(family!=='raise')g.quaternion.setFromAxisAngle(axis,Math.atan2(v.z,v.y));
+    if(equipment==='ez')g.rotateY(s*ezGrip.yaw);
   }
   return {solve,skin,arm,origin,kneePt,anklePt};
 }

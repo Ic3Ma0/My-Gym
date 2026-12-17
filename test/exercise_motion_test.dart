@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'memory_training_stores.dart';
 
 void main() {
-  test('首批按器械区分，只有哑铃卧推可调凳角', () {
+  test('两批按器械区分，平板杠铃固定，三项可调凳角', () {
     expect(exerciseMotions.keys.toSet(), {
       '平板哑铃卧推',
       '上斜哑铃卧推',
@@ -20,16 +20,23 @@ void main() {
       '徒手深蹲',
       '杠铃深蹲',
       '高位下拉',
+      '上斜杠铃卧推',
+      '曲杆弯举',
+      '哑铃侧平举',
     });
     expect(exerciseMotions.keys.where((n) => benchAngle(n) != null), [
       '平板哑铃卧推',
       '上斜哑铃卧推',
+      '上斜杠铃卧推',
     ]);
+    expect(benchAngle('上斜杠铃卧推'), 30);
+    expect(exerciseMotions['曲杆弯举']!.equipment, 'ez');
+    expect(exerciseMotions['哑铃侧平举']!.family, 'raise');
     expect(exerciseMotions['平板杠铃卧推']!.equipment, 'bar');
     expect(exerciseMotions['徒手深蹲']!.equipment, 'free');
     expect(exerciseMotions['高位下拉']!.equipment, 'cable');
   });
-  testWidgets('八项 Floor 窄屏大字、关闭动画和缺少 WebView 时按动作回退，不误记组', (t) async {
+  testWidgets('十一项 Floor 窄屏大字、关闭动画和缺少 WebView 时按动作回退，不误记组', (t) async {
     const storage = MethodChannel('45lb/storage');
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       storage,
@@ -70,5 +77,30 @@ void main() {
       expect(t.takeException(), isNull);
     }
     expect(log.rows, isEmpty);
+  });
+
+  testWidgets('新增动作女性形象使用同名原演示', (t) async {
+    for (final name in ['上斜杠铃卧推', '曲杆弯举', '哑铃侧平举']) {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            // The full guide hosts its demo in a scrolling list.
+            body: ListView(
+              children: [
+                BenchMotion(
+                  key: ValueKey(name),
+                  name: name,
+                  figure: DemoFigure.female,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      final demo = t.widget<PoseDemo>(find.byType(PoseDemo));
+      expect(demo.figure, DemoFigure.female);
+      expect(demo.demo, poseDemos[name]);
+      expect(find.byType(Slider), findsNothing);
+    }
   });
 }

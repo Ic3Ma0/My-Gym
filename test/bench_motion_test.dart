@@ -18,7 +18,7 @@ import 'memory_training_stores.dart';
 const flat = '平板哑铃卧推', incline = '上斜哑铃卧推';
 
 void main() {
-  test('只对两项哑铃卧推启用，默认角度独立', () {
+  test('卧推按具体动作区分可调与固定凳角', () {
     expect(benchAngle(flat), 0);
     expect(benchAngle(incline), 30);
     for (final name in ['卧推', '平板杠铃卧推', '上斜器械推胸']) {

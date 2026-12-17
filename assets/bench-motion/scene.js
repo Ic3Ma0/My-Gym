@@ -61,7 +61,8 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
   function contact(x,z,w,d) {
     add(scene,new T.PlaneGeometry(w,d),shade,x,0,z).rotation.x=-pi/2;
   }
-  const place=createEquipment({scene,box,axle,steel,rubber,leather,trim},equipment,family);
+  const bar=new T.Group();
+  const place=createEquipment({scene,bar,box,axle,steel,rubber,leather,trim},equipment,family);
   contact(0,0,.78,bench?1.34:.56);
   if(bench)for(const z of [-.41,.142]) contact(0,z,.51,.144);
   const arms=[-1,1].map(side=>{
@@ -77,7 +78,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
         axle(grip,rubber,s*.091,0,0,.037,.003);
         axle(grip,trim,s*.093,0,0,.012,.004);
       }
-      if(curl)for(const part of grip.children){part.position.x*=.79;part.scale.set(.75,.79,.75);}
+      if(curl||family==="raise")for(const part of grip.children){part.position.x*=.79;part.scale.set(.75,.79,.75);}
     }
     // Rotate only the palm for an underhand curl, leaving the wrist seam
     // and the implement in their original frame. This puts thumbs lateral.
@@ -150,7 +151,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
     const lat=(1-arm)*smooth(-.005,-.032,z)*smooth(.015,.055,u)*smooth(.592,.666,y)*smooth(.775,.73,y);
     const quad=(1-arm)*smooth(.004,.042,z)*smooth(.28,.331,y)*smooth(.474,.414,y);
     const glute=(1-arm)*smooth(.01,-.025,z)*smooth(.389,.441,y)*smooth(.565,.515,y);
-    const main=bench?pec:curl?biceps:pull?lat:Math.max(glute,quad);
+    const main=bench?pec:curl?biceps:pull?lat:family==='raise'?delt:Math.max(glute,quad);
     return {x,y,z,side,arm,base,pec:main,delt:bench?delt:0,tri:bench?tri:pull?biceps:0,ao:shade*Math.pow(Math.max(.16,raw[7*i+6]/30000),1.18),
       elbow:smooth(.652,.585,y),cut:limb && y<.504};
   });
@@ -213,6 +214,13 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
     leather.color.setHex(light?0x76777c:0x424347);
     steel.color.setHex(light?0x909095:0x606166);
     shade.opacity=light ? .26:.62;
+    // Hands use the same matte shader and exposure as the forearm.
+    for(const {grip} of arms)for(const finger of grip.children[grip.children.length-1].children){
+      const color=finger.geometry.attributes.color;
+      const bind=finger.userData.bindColor??=color.array.slice();
+      for(let k=0;k<bind.length;k++)color.array[k]=bind[k]*(light?1.11:.84);
+      color.needsUpdate=true;
+    }
   }
   function pose(angle,lift) {
     const a=angle*pi/180, c=Math.cos(a), s=Math.sin(a);
@@ -220,7 +228,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
       motion.solve(lift);
       centerY=.50;
     }else{
-      centerY=.30+.04*angle/45;
+      centerY=.30+(equipment==='bar'?.102:.04)*angle/45;
       legs.solve(a);
       pad.rotation.x=a;
       const anchor=new V(0,-.068,-.354).applyAxisAngle(new V(1,0,0),a).add(pad.position);
@@ -235,7 +243,7 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
     for(const bone of arms) {
       if(bench)torso(bone.shoulder,.11*bone.side,.777,.012);
       if(bench && equipment==='db')pressRig.solve(angle,lift,bone);
-      else motion.arm(bone,lift);
+      else motion.arm(bone,lift,angle);
     }
     const cable=place(arms);
     for(let i=0;i<count;i++){
@@ -252,9 +260,22 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
         q.lerp(r,v.elbow);
         // Tuck the irregular cut ring into the palm, matching the lifted wrist axis.
         if(y<.543){
-          const taper=1-.42*smooth(.527,.512,y);
-          r.set((x-side*.171)*.91*taper,(.62-y)*1.07-.143,(.026-z)*.84*taper)
-            .applyQuaternion(bone.grip.quaternion).add(bone.grip.position);
+          const depth=smooth(.528,.505,y);
+          const dx=(x-side*(.171-.007*depth))*.95;
+          const dz=(.029+.003*depth-z)*.91;
+          // Keep the open mesh edge inside the heel of the sculpted palm.
+          const taper=Math.min(1,(.019-.013*depth)/Math.hypot(dx,dz));
+          // Preserve the forearm cross section through pronation. Mixing
+          // vertices with opposing roll angles used to pinch the wrist.
+          const along=(.62-y)*1.07-.143;
+          if(family==='raise'){
+            r.set(dx*taper,-dz*taper,0).applyQuaternion(bone.lower)
+              .addScaledVector(bone.elbow,-along/.143)
+              .addScaledVector(bone.grip.position,1+along/.143);
+          }else{
+            r.set(dx*taper,along,dz*taper)
+              .applyQuaternion(bone.grip.quaternion).add(bone.grip.position);
+          }
           q.lerp(r,smooth(.543,.515,y));
         }
         p.lerp(q,arm);
@@ -273,7 +294,9 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))
       renderer.setSize(w,h,false);
-    const size=Math.max(bench?1.045:1.145,1.15*h/w)/zoom;
+    // Allow for the far plate at lockout, including oblique views.
+    const wide=bench && equipment==='bar';
+    const size=Math.max(wide?1.19:bench?1.045:1.145,1.15*h/w)/zoom;
     camera.top=size/2; camera.bottom=-size/2;
     camera.right=size*w/h/2;camera.left=-camera.right;
     camera.updateProjectionMatrix();
@@ -291,5 +314,5 @@ function createPress(canvas,vertices,indices,family='press',equipment='db') {
     renderer.dispose();
     renderer.forceContextLoss();
   }
-  return {pose,render,dispose,theme,arms,motion,pos,rig};
+  return {pose,render,dispose,theme,arms,motion,pos,rig,bar};
 }

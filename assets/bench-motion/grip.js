@@ -39,8 +39,8 @@ function wrapGrip(group,side,material,free=false) {
     const colors=new Float32Array(positions.length);
     for(let k=0;k<positions.length;k+=3) {
       const exposure=Math.min(1,Math.max(0,(positions[k+1]+.03)/.04));
-      const tone=.46+.13*exposure;
-      colors.set([tone,tone*.99,tone*.96],k);
+      const tone=.74+.065*exposure;
+      colors.set([tone,tone,tone*1.024],k);
     }
     geo.setAttribute('color',new T.BufferAttribute(colors,3));
     geo.setIndex(faces);
