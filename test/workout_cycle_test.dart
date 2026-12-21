@@ -116,12 +116,13 @@ void main() {
     await tap('已练 1 组 · 1 个动作');
     await tap('结束训练');
     expect(find.text('训练完成'), findsOneWidget);
-    await t.enterText(find.byType(TextField), '今天握距很稳');
-    await tap('保存备注');
-    expect(find.text('备注已保存'), findsOneWidget);
-    expect(find.text('今天握距很稳'), findsOneWidget);
-    expect(log.rows.single.note, '今天握距很稳');
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('保存备注'), findsNothing);
+    expect(find.textContaining('训练备注'), findsNothing);
     expect(log.rows.single.finished, isNotNull);
+    // Simulate a session written by a previous version.
+    final id = log.rows.single.workout!;
+    await log.saveNote(id, '今天握距很稳');
     await tap('完成');
     await tap('Week');
     await t.tap(
@@ -133,18 +134,15 @@ void main() {
     await t.pumpAndSettle();
     await tap('${DateTime.now().month} 月 ${DateTime.now().day} 日 · 平板杠铃卧推');
     expect(find.text('分享训练卡'), findsOneWidget);
-    expect(find.text('训练备注'), findsOneWidget);
-    expect(find.text('今天握距很稳'), findsOneWidget);
-    await t.enterText(find.byType(TextField), '下次保持');
-    await tap('保存备注');
+    expect(find.text('训练备注：今天握距很稳'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('保存备注'), findsNothing);
     await tap('完成');
-    await tap('${DateTime.now().month} 月 ${DateTime.now().day} 日 · 平板杠铃卧推');
-    expect(find.text('下次保持'), findsOneWidget);
-    await t.enterText(find.byType(TextField), '   ');
-    await tap('保存备注');
-    expect(find.text('备注已清空'), findsOneWidget);
-    expect(log.rows.single.note, isEmpty);
-    await tap('完成');
+    expect(log.rows.single.note, '今天握距很稳');
+    await log.saveNote(id, '下次保持');
+    expect((await log.read()).single.note, '下次保持');
+    await log.saveNote(id, '   ');
+    expect((await log.read()).single.note, isEmpty);
     await tap('Home');
     await t.tap(find.byTooltip('个人中心'));
     await t.pumpAndSettle();

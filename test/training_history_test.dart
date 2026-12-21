@@ -167,13 +167,11 @@ void main() {
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('训练备注窄屏大字可读、保存失败保留草稿并重试 $brightness', (t) async {
+    testWidgets('历史训练备注窄屏大字只读且完整显示 $brightness', (t) async {
       await t.binding.setSurfaceSize(const Size(320, 640));
       addTearDown(() => t.binding.setSurfaceSize(null));
       const note = '保持握距，最后一组控制下放速度。\n下次训练继续保持，注意动作节奏。';
       final records = [rows[1].noted(note)];
-      var attempts = 0;
-      String? saved;
       await t.pumpWidget(
         MaterialApp(
           theme: FloorTheme.theme(brightness),
@@ -188,23 +186,19 @@ void main() {
               rows: records,
               figure: DemoFigure.male,
               options: const GymOptions(),
-              onSaveNote: (id, value) async {
-                if (++attempts == 1) throw StateError('busy');
-                saved = '$id/$value';
-              },
             ),
           ),
         ),
       );
       await t.pumpAndSettle();
-      expect(find.text(note), findsOneWidget);
-      await t.enterText(find.byType(TextField), '调整握距');
-      await tap(t, find.text('保存备注'));
-      expect(find.text('备注未保存，请重试'), findsOneWidget);
-      expect(find.text('调整握距'), findsOneWidget);
-      await tap(t, find.text('保存备注'));
-      expect(saved, 'b/调整握距');
-      expect(find.text('备注已保存'), findsOneWidget);
+      final legacy = find.text('训练备注：$note');
+      await t.ensureVisible(legacy);
+      await t.pumpAndSettle();
+      expect(legacy, findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('保存备注'), findsNothing);
+      expect(find.text('分享训练卡'), findsOneWidget);
+      expect(records.single.note, note);
       expect(t.takeException(), isNull);
     });
   }

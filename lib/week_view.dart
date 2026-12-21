@@ -22,14 +22,12 @@ class WeekView extends StatefulWidget {
     required this.figure,
     required this.options,
     required this.onTrainMuscle,
-    this.onSaveNote,
   });
   final List<TrainingSet> rows;
   final TrainingOverview data;
   final DemoFigure figure;
   final GymOptions options;
   final ValueChanged<Muscle> onTrainMuscle;
-  final Future<void> Function(String workout, String note)? onSaveNote;
   @override
   State<WeekView> createState() => _WeekViewState();
 }
@@ -441,7 +439,6 @@ class _WeekViewState extends State<WeekView>
                           rows: records,
                           figure: widget.figure,
                           options: widget.options,
-                          onSaveNote: widget.onSaveNote,
                         ),
                       ),
                     ),
