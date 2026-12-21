@@ -10,6 +10,7 @@ import 'package:forty_five_lb/training_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'memory_training_stores.dart';
+import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
 
 class _Log extends MemoryLog {
   Completer<void>? pending;
@@ -109,22 +110,23 @@ void main() {
     await save(t);
     expect(log.rows, hasLength(2));
     expect(calls, hasLength(2));
-    await t.tap(find.byTooltip('撤销上一组'));
+    await t.tap(find.text('今日训练'));
     await t.pumpAndSettle();
+    await deleteLatestSetAndClose(t);
     expect(log.rows, hasLength(1));
     expect(find.textContaining('第 2 组完成'), findsNothing);
     expect(calls, hasLength(2));
   });
-  testWidgets('末组确认与撤销，超目标不再重复达标触感', (t) async {
+  testWidgets('末组确认与删除末组，超目标不再重复达标触感', (t) async {
     await open(t);
-    for (final f in [
-      find.bySemanticsLabel(RegExp('本场已完成 [0-9]+ 组，目标 3 组')),
-      find.byKey(const ValueKey('set-goal-1')),
-      find.text('确定 · 1 组'),
-    ]) {
-      await t.tap(f);
-      await t.pumpAndSettle();
-    }
+    final bar = find.bySemanticsLabel(RegExp('本场已完成 .*，目标 .* 组'));
+    await t.ensureVisible(bar);
+    await t.pumpAndSettle();
+    await t.drag(bar, Offset(-80, 0));
+    await t.pumpAndSettle();
+    expect(calls, isNotEmpty);
+    expect(calls, everyElement('HapticFeedbackType.selectionClick'));
+    calls.clear();
     await save(t);
     expect(find.bySemanticsLabel('本场已完成 1 组，目标 1 组'), findsOneWidget);
     expect(calls, ['HapticFeedbackType.heavyImpact']);
@@ -134,17 +136,19 @@ void main() {
     await save(t);
     expect(calls.last, 'HapticFeedbackType.mediumImpact');
     expect(find.text('第 2 组完成 · 自重 × 8 次'), findsOneWidget);
-    await t.tap(find.byTooltip('撤销上一组'));
+    await t.tap(find.text('今日训练'));
     await t.pumpAndSettle();
+    await deleteLatestSetAndClose(t);
     expect(log.rows, hasLength(1));
     expect(calls, hasLength(2));
   });
-  testWidgets('卧推确认期间撤销，取消庆祝和倒计时，不触发额外反馈', (t) async {
+  testWidgets('卧推确认期间删除末组，取消庆祝和倒计时，不触发额外反馈', (t) async {
     await open(t, name: '平板哑铃卧推');
     await save(t);
     expect(find.text('第 1 组完成 · 5 kg × 8 次'), findsOneWidget);
-    await t.tap(find.byTooltip('撤销上一组'));
+    await t.tap(find.text('今日训练'));
     await t.pumpAndSettle();
+    await deleteLatestSetAndClose(t);
     expect(log.rows, isEmpty);
     expect(find.textContaining('已完成'), findsNothing);
     expect(find.byTooltip('跳过休息'), findsNothing);

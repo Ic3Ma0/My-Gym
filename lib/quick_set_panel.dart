@@ -143,10 +143,12 @@ class QuickSetPanel extends StatelessWidget {
   }
 
   Widget get progress => SetGoalPicker(
+    key: ValueKey(name),
     goal: goal,
     completed: completed,
-    onChanged: writing || completed >= goal ? null : onGoal,
-    summary: SetProgress(completed: completed, goal: goal, feedback: feedback),
+    onChanged: writing ? null : onGoal,
+    summary: (goal) =>
+        SetProgress(completed: completed, goal: goal, feedback: feedback),
   );
 
   Widget values(BuildContext context) => FloorControls(

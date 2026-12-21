@@ -36,24 +36,22 @@ class ReportCard extends StatelessWidget {
     final record = reports.where((r) => r.best).firstOrNull;
     final gain = reports.where((r) => (r.change ?? 0) > 0).firstOrNull;
     final lift = record ?? gain;
-    final value = record != null
-        ? options.weight(record.peak)
-        : gain != null
-        ? signed(gain.change!)
-        : '${totalReps(sets)}';
-    final title = record != null
-        ? '个人重量新高'
-        : gain != null
-        ? '同重量突破'
-        : '累计完成';
     final volume = loadVolume(sets);
+    final value = volume > 0 ? options.weight(volume) : '${totalReps(sets)}';
+    final elapsed = timing.duration;
+    final time = elapsed == Duration.zero
+        ? '—'
+        : elapsed.inMinutes == 0
+        ? '<1m'
+        : [
+            if (elapsed.inHours > 0) '${elapsed.inHours}h',
+            '${elapsed.inMinutes % 60}m',
+          ].join(' ');
     final detail = record != null
-        ? '最高重量完成 ${record.sets.firstWhere((s) => s.kg == record.peak).reps} 次'
+        ? '${options.weight(record.peak)} ${options.unit}${perDumbbell(record.name) ? "/只" : ""} × ${record.sets.firstWhere((s) => s.kg == record.peak).reps}'
         : gain != null
-        ? '${gain.sets.last.kg == 0 ? "无负重" : "${options.weight(gain.sets.last.kg)} ${options.unit}"} · ${totalReps(gain.working(gain.previous))} → ${totalReps(gain.working(gain.sets))} 次'
-        : volume > 0
-        ? '负重总量 ${options.weight(volume)} ${options.unit}'
-        : '无负重训练';
+        ? '${totalReps(gain.working(gain.previous))} → ${totalReps(gain.working(gain.sets))} 次'
+        : '';
     final content = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -84,6 +82,7 @@ class ReportCard extends StatelessWidget {
           child: Text(
             sets.isEmpty ? '今天还没有训练记录' : '训练完成',
             style: TextStyle(
+              color: scheme.onSurface,
               fontSize: sets.isEmpty ? 22 : 30,
               fontWeight: FontWeight.bold,
             ),
@@ -103,7 +102,7 @@ class ReportCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              title,
+                              volume > 0 ? "总训练量" : "总次数",
                               style: TextStyle(
                                 color: (export ? gold : scheme.tertiary),
                                 fontWeight: FontWeight.w600,
@@ -120,18 +119,15 @@ class ReportCard extends StatelessWidget {
                                     value,
                                     style: TextStyle(
                                       color: scheme.onSurface,
-                                      fontSize: 46,
+                                      fontSize: 58,
+                                      fontFamily: trainingNumberFont,
                                       height: 1.15,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    record == null
-                                        ? '次'
-                                        : perDumbbell(record.name)
-                                        ? '${options.unit}/只'
-                                        : options.unit,
+                                    volume > 0 ? options.unit : '次',
                                     style: TextStyle(
                                       color: scheme.onSurfaceVariant,
                                       fontSize: 16,
@@ -140,45 +136,61 @@ class ReportCard extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            if (lift != null)
-                              Text(
-                                lift.name,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            Text(
-                              detail,
-                              style: TextStyle(
-                                color: scheme.onSurfaceVariant,
-                                height: 1.5,
-                              ),
-                            ),
                           ],
                         ),
                       ),
                       const SizedBox(width: 8),
                       SizedBox(
-                        width: export ? 120 : 92,
+                        width: export ? 108 : 92,
                         child: FittedBox(
                           fit: BoxFit.contain,
                           child: BodyMap(
                             figure: figure,
                             counts: muscleCounts(sets, options),
                             summary: true,
+                            brightBase: scheme.brightness == Brightness.dark,
                           ),
                         ),
                       ),
                     ],
                   ),
+                  if (lift != null) ...[
+                    const SizedBox(height: 12),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        children: [
+                          Text(
+                            record != null ? '个人重量新高' : '同重量突破',
+                            style: TextStyle(
+                              color: export ? gold : scheme.tertiary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            lift.name,
+                            style: TextStyle(color: scheme.onSurface),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            detail,
+                            style: TextStyle(
+                              color: scheme.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   Divider(height: 30, color: scheme.outlineVariant),
                 ],
                 Row(
                   children: [
                     for (final item in [
-                      (timing.text, timing.label),
+                      (time, timing.label),
                       (sets.length, '组'),
                       (reports.length, '个动作'),
                     ])
@@ -189,17 +201,21 @@ class ReportCard extends StatelessWidget {
                               fit: BoxFit.scaleDown,
                               child: Text(
                                 '${item.$1}',
-                                style: const TextStyle(
+                                style: TextStyle(
+                                  color: scheme.onSurface,
                                   fontSize: 23,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
-                            Text(
-                              item.$2,
-                              style: TextStyle(
-                                color: scheme.onSurfaceVariant,
-                                fontSize: 13,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                item.$2,
+                                style: TextStyle(
+                                  color: scheme.onSurfaceVariant,
+                                  fontSize: 13,
+                                ),
                               ),
                             ),
                           ],
@@ -214,13 +230,17 @@ class ReportCard extends StatelessWidget {
       ],
     );
     if (!export) return content;
-    return ColoredBox(
-      color: scheme.surface,
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: FittedBox(
-          fit: BoxFit.contain,
-          child: SizedBox(width: 324, child: content),
+    // TrainingCard and BodyMap also read the inherited palette.
+    return Theme(
+      data: buildBrandTheme(),
+      child: ColoredBox(
+        color: scheme.surface,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(width: 324, child: content),
+          ),
         ),
       ),
     );

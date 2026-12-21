@@ -54,11 +54,13 @@ void main() {
     await t.pumpWidget(app());
     await t.pumpAndSettle();
     Brightness current() =>
-        Theme.of(t.element(find.byType(NavigationBar))).brightness;
-    for (final name in ['Home', 'Floor', 'Week', 'Progress', 'Me']) {
+        Theme.of(t.element(find.byType(Scaffold).first)).brightness;
+    for (final name in ['Home', 'Floor', 'Week', 'Progress']) {
       await tap(t, find.text(name));
       expect(current(), Brightness.light);
     }
+    await tap(t, find.text('Home'));
+    await tap(t, find.byTooltip('个人中心'));
     await tap(t, find.text('深色'));
     expect(prefs.mode, ThemeMode.dark);
     platform.platformBrightnessTestValue = Brightness.light;
@@ -68,7 +70,7 @@ void main() {
     await t.pumpWidget(app());
     await t.pumpAndSettle();
     expect(current(), Brightness.dark);
-    await tap(t, find.text('Me'));
+    await tap(t, find.byTooltip('个人中心'));
     await tap(t, find.text('跟随系统'));
     expect(current(), Brightness.light);
     platform.platformBrightnessTestValue = Brightness.dark;
@@ -102,9 +104,10 @@ void main() {
     await tap(t, find.byTooltip('增加重量'));
     final save = find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 30 kg × 9 次'));
     expect(save, findsOneWidget);
-    for (final name in ['Me', '深色', 'Floor']) {
-      await tap(t, find.text(name));
-    }
+    await tap(t, find.byTooltip('个人中心'));
+    await tap(t, find.text('深色'));
+    await t.pageBack();
+    await t.pumpAndSettle();
     expect(t.state(find.byType(TrainingPage)), same(page));
     expect(Theme.of(t.element(save)).brightness, Brightness.dark);
     await tap(t, save);
@@ -132,8 +135,11 @@ void main() {
     );
     await t.pumpAndSettle();
     for (final mode in ['深色', '跟随系统', '浅色']) {
-      await tap(t, find.text('Me'));
+      await tap(t, find.text('Home'));
+      await tap(t, find.byTooltip('个人中心'));
       await tap(t, find.text(mode));
+      await t.pageBack();
+      await t.pumpAndSettle();
       for (final name in ['Home', 'Week', 'Floor', 'Progress']) {
         await tap(t, find.text(name));
         expect(t.takeException(), isNull);

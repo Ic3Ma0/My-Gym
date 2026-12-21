@@ -7,6 +7,7 @@ import 'package:forty_five_lb/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'memory_training_stores.dart';
+import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
 
 void main() {
   const row = '杠铃俯身划船';
@@ -85,7 +86,9 @@ void main() {
       await tap(find.byTooltip('跳过休息'));
       await tap(save);
       expect(log.rows, hasLength(4));
-      await tap(find.byTooltip('撤销上一组'));
+      await t.tap(find.text('今日训练'));
+      await t.pumpAndSettle();
+      await deleteLatestSetAndClose(t);
       expect(log.rows, [first, prior, history]);
     });
   }

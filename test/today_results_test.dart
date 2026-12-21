@@ -1,15 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/figure_picker.dart';
-import 'package:forty_five_lb/floor_sets.dart';
+import 'package:forty_five_lb/floor_progress_bar.dart';
 import 'package:forty_five_lb/main.dart';
 import 'package:forty_five_lb/training_log.dart';
 import 'package:forty_five_lb/workout.dart';
 
 import 'memory_figure_store.dart';
 import 'memory_training_stores.dart';
+import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
 
 void main() {
+  void expectFloorTitle() {
+    expect(find.text('今日训练'), findsOneWidget);
+    expect(find.text('热身'), findsNothing);
+    expect(find.byIcon(Icons.local_fire_department_outlined), findsNothing);
+  }
+
   testWidgets('点今日总量可查看今天所有场次的训练总结，返回仍能继续训练', (t) async {
     final now = DateTime.now();
     final midnight = DateTime(now.year, now.month, now.day);
@@ -39,13 +46,17 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Floor'));
     await t.pumpAndSettle();
+    expectFloorTitle();
     expect(find.text('胸 · 0 组'), findsNothing);
     expect(find.text('背 · 2 组'), findsNothing);
-    expect(find.text('· 2 个动作'), findsOneWidget);
-    expect(find.widgetWithText(FloorSets, '44.1 lb × 10 次'), findsOneWidget);
-    expect(find.widgetWithText(FloorSets, '33.1 lb × 12 次'), findsOneWidget);
-    expect(find.widgetWithText(FloorSets, '66.1 lb × 9 次'), findsNothing);
-    await t.tap(find.text('今天已练'));
+    await t.tap(find.text('已练 2 组 · 2 个动作'));
+    await t.pumpAndSettle();
+    expect(find.bySemanticsLabel('44.1 lb'), findsOneWidget);
+    expect(find.bySemanticsLabel('33.1 lb'), findsOneWidget);
+    expect(find.bySemanticsLabel('66.1 lb'), findsNothing);
+    await t.tap(find.byTooltip('关闭'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('今日训练'));
     await t.pumpAndSettle();
     expect(find.text('训练完成'), findsOneWidget);
     expect(find.text('2'), findsNWidgets(2)); // 两组、两个动作
@@ -54,16 +65,17 @@ void main() {
     expect(find.text('分享训练卡'), findsOneWidget);
     await t.tap(find.text('完成'));
     await t.pumpAndSettle();
-    expect(find.text('结束训练'), findsOneWidget);
+    expect(find.byType(FloorProgressBar), findsOneWidget);
     expect(log.rows.first.finished, isNull);
-    await t.tap(find.text('热身'));
-    await t.pumpAndSettle();
-    expect(find.text('训练前热身'), findsOneWidget);
+    expectFloorTitle();
     expect(find.text('分享训练卡'), findsNothing);
   });
-  testWidgets('当天没有记录时点卡片可查看空状态', (t) async {
+  testWidgets('深色小屏当天没有记录时点标题可查看空状态', (t) async {
+    await t.binding.setSurfaceSize(const Size(320, 667));
+    addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(
       TrainingApp(
+        initialMode: ThemeMode.dark,
         log: MemoryLog(),
         gymStore: MemoryGym(),
         figureStore: MemoryFigureStore(DemoFigure.female),
@@ -72,16 +84,17 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Floor'));
     await t.pumpAndSettle();
+    expectFloorTitle();
     expect(find.text('胸 · 0 组'), findsNothing);
-    expect(find.byType(FloorSets), findsNothing);
-    await t.tap(find.text('今天已练'));
+    expect(find.byType(FloorProgressBar), findsNothing);
+    await t.tap(find.text('今日训练'));
     await t.pumpAndSettle();
     expect(find.text('0'), findsNWidgets(2));
     expect(find.text('—'), findsOneWidget);
     expect(find.text('今天还没有训练记录'), findsOneWidget);
   });
 
-  testWidgets('手动选动作连记相同两组，撤销第三组后回到 Floor 首屏', (t) async {
+  testWidgets('手动选动作连记相同两组，删除第三组后回到 Floor 首屏', (t) async {
     final yesterday = DateTime.now().subtract(const Duration(days: 1));
     final log = MemoryLog()..rows = [TrainingSet('平板杠铃卧推', 80, 8, yesterday)];
     await t.pumpWidget(
@@ -101,29 +114,21 @@ void main() {
     }
 
     await tap(find.text('Floor'));
-    await tap(find.text('手动选动作'));
+    await tap(find.text('添加动作'));
     await tap(find.widgetWithText(ActionChip, '平板杠铃卧推'));
     await tap(find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 80 kg × 8 次')));
     await tap(find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 80 kg × 8 次')));
     await tap(find.byTooltip('增加重量'));
     await tap(find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 85 kg × 8 次')));
-    await tap(find.byTooltip('撤销上一组'));
+    await t.tap(find.text('今日训练'));
+    await t.pumpAndSettle();
+    await deleteLatestSetAndClose(t);
     await tap(find.text('Floor'));
-    final actual = find.widgetWithText(FloorSets, '平板杠铃卧推');
-    expect(actual.hitTestable(), findsOneWidget);
-    expect(
-      t.getTopLeft(actual).dy,
-      lessThan(t.getTopLeft(find.text('训练部位')).dy),
-    );
-    expect(
-      find.descendant(of: actual, matching: find.text('80 kg × 8 次')),
-      findsOneWidget,
-    );
-    await tap(find.descendant(of: actual, matching: find.text('平板杠铃卧推')));
-    expect(find.bySemanticsLabel('第1组，80 kg × 8 次'), findsOneWidget);
-    expect(find.bySemanticsLabel('第2组，80 kg × 8 次'), findsOneWidget);
-    expect(find.text('85 kg × 8 次'), findsNothing);
-    expect(find.text('上次 80 kg × 8'), findsOneWidget);
+    expect(find.text('2 组已完成').hitTestable(), findsOneWidget);
+    await tap(find.text('已练 2 组 · 1 个动作'));
+    expect(find.bySemanticsLabel('80 kg'), findsNWidgets(2));
+    expect(find.bySemanticsLabel('8 次'), findsNWidgets(2));
+    expect(find.bySemanticsLabel('85 kg'), findsNothing);
     expect(find.textContaining('目标 '), findsNothing);
   });
 
@@ -149,18 +154,20 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Floor'));
     await t.pumpAndSettle();
-    expect(
-      t.getTopLeft(find.text('高位下拉')).dy,
-      lessThan(t.getTopLeft(find.text('哑铃弯举')).dy),
-    );
-    expect(find.text('末组 121.3 lb × 6 次'), findsOneWidget);
-    expect(find.text('杠铃深蹲'), findsOneWidget);
-    expect(find.text('22 lb × 8 次'), findsNothing);
-    await t.tap(find.text('高位下拉'));
+    await t.tap(find.byType(FloorProgressBar));
     await t.pumpAndSettle();
-    expect(find.bySemanticsLabel('第5组，121.3 lb × 6 次'), findsOneWidget);
-    expect(find.bySemanticsLabel('第1组，22 lb × 8 次'), findsOneWidget);
-    expect(find.text('杠铃深蹲'), findsOneWidget);
-    expect(find.text('220.5 lb × 5 次'), findsOneWidget);
+    Finder group(String name) => find.descendant(
+      of: find.byType(FloorEditor),
+      matching: find.text(name),
+    );
+    expect(
+      t.getTopLeft(group('高位下拉')).dy,
+      lessThan(t.getTopLeft(group('哑铃弯举')).dy),
+    );
+    expect(find.bySemanticsLabel('121.3 lb'), findsOneWidget);
+    expect(find.bySemanticsLabel('22 lb'), findsNWidgets(2));
+    expect(find.byTooltip('删除高位下拉第5组'), findsOneWidget);
+    expect(group('杠铃深蹲'), findsOneWidget);
+    expect(find.bySemanticsLabel('220.5 lb'), findsOneWidget);
   });
 }

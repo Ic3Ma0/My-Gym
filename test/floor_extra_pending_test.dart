@@ -118,6 +118,43 @@ void main() {
       t.widget<FloorRestPanel>(find.byType(FloorRestPanel)).clock.end,
       end,
     );
+    final bar = find.bySemanticsLabel(RegExp('本场已完成 .*，目标 .* 组'));
+    await t.drag(bar, const Offset(40, 0));
+    await t.pumpAndSettle();
+    progress(4, 6);
+    calls.clear();
+    final gesture = await t.startGesture(t.getCenter(bar));
+    await gesture.moveBy(const Offset(-80, 0));
+    await t.pump();
+    expect(find.bySemanticsLabel('本场已完成 4 组，目标 4 组'), findsOneWidget);
+    expect(calls, isEmpty);
+    await gesture.cancel();
+    await t.pumpAndSettle();
+    progress(4, 6);
+    await t.drag(bar, const Offset(-84, 0));
+    await t.pumpAndSettle();
+    progress(4, 4);
+    expect(calls.single.method, 'sync');
+    expect(calls.single.arguments['next'], '$name · 已达目标');
+    expect(find.byTooltip('撤销上一组'), findsNothing);
+    await t.drag(bar, const Offset(80, 0));
+    await t.pumpAndSettle();
+    progress(4, 6);
+    await t.drag(find.text('今日训练'), const Offset(-48, 0));
+    await t.pumpAndSettle();
+    progress(4, 5);
+    await tap(t, find.text('− 减一组'));
+    progress(4, 4);
+    expect(find.text('− 减一组'), findsNothing);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(log.rows, same(before));
+    expect(
+      t.widget<FloorRestPanel>(find.byType(FloorRestPanel)).clock.end,
+      end,
+    );
+    await t.drag(bar, const Offset(40, 0));
+    await t.pumpAndSettle();
+    expect(calls.last.arguments['next'], '接下来 · $name · 第5组');
     await tap(t, find.bySemanticsLabel('记下第 5 组 · 30 kg × 10 次'));
     progress(5, 5);
     expect(log.rows, hasLength(5));
@@ -142,13 +179,11 @@ void main() {
       expect(find.text('第 ${count + 1} 组').hitTestable(), findsOneWidget);
       await open(t, dark: true);
       progress(count, count + 1);
-      await tap(t, find.bySemanticsLabel('本场已完成 $count 组，目标 ${count + 1} 组'));
-      if (count > 12) {
-        await tap(t, find.text('取消待练组'));
-      } else {
-        await tap(t, find.byKey(ValueKey('set-goal-$count')));
-        await tap(t, find.text('确定 · $count 组'));
-      }
+      final bar = find.bySemanticsLabel(RegExp('本场已完成 .*，目标 .* 组'));
+      await t.ensureVisible(bar);
+      await t.pumpAndSettle();
+      await t.drag(bar, Offset(-40, 0));
+      await t.pumpAndSettle();
       expect(log.rows, same(before));
       await tap(t, find.text('加练一组'));
       progress(count, count + 1);

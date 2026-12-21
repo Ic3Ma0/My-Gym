@@ -43,6 +43,7 @@ private class Fixture(val mode: String, val delay: Long = 0) {
             if (mode=="tamper") body[0]++
             return object: ByteArrayInputStream(body) {
                 override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    if (mode=="loss" && end-from>65536 && pos>=65536) throw IOException()
                     if (mode=="drop" && attempt==1 && pos>=65536) throw IOException()
                     if (mode=="short" && pos >= 32768) return -1
                     if (delay>0) Thread.sleep(delay)
@@ -86,6 +87,43 @@ fun main() {
             val f=Fixture(mode)
             check(runCatching { check(sha256(job(f).fetch())==digest) }.isFailure) { mode }
             if (mode=="redirect") check(f.requests.get()==1)
+        }
+        fun pair(primary:Fixture, backup:Fixture, label:String) {
+            val events=java.util.Collections.synchronizedList(mutableListOf<String>())
+            val job=UpdateDownload(File(root,primary.mode+label),source,payload.size.toLong(),digest,{_,_->},
+                { url -> if(url.host=="mirror.test") backup.open(url) else primary.open(url) },
+                "https://mirror.test/v1.0.2/My-Gym-3.apk","mirror.test",{ events.add(it) })
+            check(sha256(job.fetch())==digest)
+            check(events.first()=="probe" && events.last()==label) { events }
+            check(primary.bytes.get()+backup.bytes.get()<=payload.size+2*65536)
+            println("$events primary=${primary.bytes} backup=${backup.bytes}")
+        }
+        pair(Fixture("slow",60),Fixture("fast"),"mirror")
+        pair(Fixture("offline"),Fixture("online"),"mirror")
+        pair(Fixture("loss"),Fixture("slow",15),"switchMirror")
+        pair(Fixture("fast"),Fixture("redirect"),"github")
+        val keys=java.security.KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val signed=java.security.Signature.getInstance("SHA256withRSA").run {
+            initSign(keys.private)
+            update(payload)
+            sign()
+        }
+        verifyManifest(payload,signed,keys.public.encoded)
+        signed[0]++
+        check(runCatching { verifyManifest(payload,signed,keys.public.encoded) }.isFailure)
+        check(race(listOf("api","mirror"),1000,100) {
+            if (it=="api") throw IOException() else "signed"
+        }==listOf("signed"))
+        val full=Release("1.0.3",4,104343010,digest,source,"")
+        val known=Catalog("",full,full)
+        val newer=known.copy(full=full.copy(code=5))
+        check(selectCatalog(listOf(known,newer),known,4)==newer)
+        check(runCatching { selectCatalog(listOf(known),newer,5) }.isFailure)
+        val conflict=known.copy(full=full.copy(digest="0".repeat(64)))
+        check(runCatching { selectCatalog(listOf(conflict),known,4) }.isFailure)
+        for (url in listOf("http://mirror.test/a","https://mirror.test:8080/a",
+            "https://mirror.test.evil/a","https://user@mirror.test/a")) {
+            check(runCatching { validateUrl(java.net.URI(url).toURL(),setOf("mirror.test")) }.isFailure)
         }
         val interrupted=Fixture("resume",35)
         lateinit var attempt:UpdateDownload

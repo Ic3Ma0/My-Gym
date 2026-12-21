@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/brand_theme.dart';
 import 'package:forty_five_lb/figure_picker.dart';
+import 'package:forty_five_lb/floor_theme.dart';
 import 'package:forty_five_lb/muscle_map.dart';
 import 'package:forty_five_lb/progress_view.dart';
 import 'package:forty_five_lb/training_calendar.dart';
@@ -9,6 +10,7 @@ import 'package:forty_five_lb/training_log.dart';
 import 'package:forty_five_lb/training_overview.dart';
 import 'package:forty_five_lb/week_view.dart';
 import 'package:forty_five_lb/workout.dart';
+import 'package:forty_five_lb/workout_summary.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -129,6 +131,83 @@ void main() {
     expect(history.last.sets.last.kg, 40);
     expect(history.first.sets.first.kg, 80);
   });
+
+  test('历史场次可读取持久化备注，空备注不产生展示内容', () {
+    final records = [
+      row(2025, 1, 3, 10, 40, 'b'),
+      TrainingSet(
+        '高位下拉',
+        45,
+        8,
+        DateTime(2025, 1, 3, 10, 30),
+        workout: 'b',
+        finished: DateTime(2025, 1, 3, 11),
+        note: '握距更窄，动作更稳',
+      ),
+      TrainingSet('高位下拉', 30, 8, DateTime(2025, 1, 3, 7), workout: 'a'),
+    ];
+    final visits = exerciseHistory(records)['高位下拉']!;
+    expect(visits.firstWhere((visit) => visit.id == 'b').note, '握距更窄，动作更稳');
+    expect(visits.firstWhere((visit) => visit.id == 'a').note, isNull);
+  });
+
+  testWidgets('训练日详情按场次展示备注，没有备注的场次不占位', (t) async {
+    await mount(t, records: [rows[1].noted('最后一组稍慢'), rows[2], rows[3]]);
+    await tap(t, find.text('3'));
+    expect(find.textContaining('训练备注'), findsOneWidget);
+    final note = find.text('训练备注：最后一组稍慢');
+    expect(
+      t.getTopLeft(note).dy,
+      greaterThan(t.getTopLeft(find.textContaining('第 2 场')).dy),
+    );
+    expect(
+      t.getTopLeft(note).dy,
+      lessThan(t.getTopLeft(find.textContaining('第 1 场')).dy),
+    );
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('训练备注窄屏大字可读、保存失败保留草稿并重试 $brightness', (t) async {
+      await t.binding.setSurfaceSize(const Size(320, 640));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      const note = '保持握距，最后一组控制下放速度。\n下次训练继续保持，注意动作节奏。';
+      final records = [rows[1].noted(note)];
+      var attempts = 0;
+      String? saved;
+      await t.pumpWidget(
+        MaterialApp(
+          theme: FloorTheme.theme(brightness),
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 640),
+              textScaler: TextScaler.linear(1.4),
+              disableAnimations: true,
+            ),
+            child: WorkoutSummary(
+              visits: Workout.group(records),
+              rows: records,
+              figure: DemoFigure.male,
+              options: const GymOptions(),
+              onSaveNote: (id, value) async {
+                if (++attempts == 1) throw StateError('busy');
+                saved = '$id/$value';
+              },
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text(note), findsOneWidget);
+      await t.enterText(find.byType(TextField), '调整握距');
+      await tap(t, find.text('保存备注'));
+      expect(find.text('备注未保存，请重试'), findsOneWidget);
+      expect(find.text('调整握距'), findsOneWidget);
+      await tap(t, find.text('保存备注'));
+      expect(saved, 'b/调整握距');
+      expect(find.text('备注已保存'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets('切周跟手、不可向未来、空周可继续、场次和肌群同步', (t) async {
     await mount(t);

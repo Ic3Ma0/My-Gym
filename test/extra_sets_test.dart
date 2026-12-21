@@ -6,6 +6,7 @@ import 'package:forty_five_lb/training_page.dart';
 import 'package:forty_five_lb/training_log.dart';
 
 import 'memory_training_stores.dart';
+import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
 
 const name = '引体向上';
 const extra = '加练一组';
@@ -48,12 +49,19 @@ void main() {
     int to, {
     bool cancel = false,
   }) async {
-    await tap(t, find.bySemanticsLabel(RegExp('本场已完成 [0-9]+ 组，目标 $from 组')));
-    await tap(t, find.byKey(ValueKey('set-goal-$to')));
-    await tap(t, find.text(cancel ? '取消' : '确定 · $to 组'));
+    final bar = find.bySemanticsLabel(RegExp('本场已完成 [0-9]+ 组，目标 $from 组'));
+    final gesture = await t.startGesture(t.getCenter(bar));
+    await gesture.moveBy(Offset((to - from) * 40.0, 0));
+    await t.pump();
+    if (cancel) {
+      await gesture.cancel();
+    } else {
+      await gesture.up();
+    }
+    await t.pumpAndSettle();
   }
 
-  testWidgets('计划3，实做4、5，防连点、失败重试及连续撤回至未达标', (t) async {
+  testWidgets('计划3，实做4、5，防连点、失败重试及连续删除至未达标', (t) async {
     await open(t);
     for (int i = 0; i < 3; i++) {
       await tap(t, find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 自重 × 8 次')));
@@ -92,7 +100,9 @@ void main() {
     expect(find.bySemanticsLabel('本场已完成 5 组，目标 5 组'), findsOneWidget);
     expect(find.textContaining('已练 1 项 · 5 组'), findsNothing);
     for (final count in [4, 3, 2]) {
-      await tap(t, find.byTooltip('撤销上一组'));
+      await t.tap(find.text('今日训练'));
+      await t.pumpAndSettle();
+      await deleteLatestSetAndClose(t);
       expect(find.bySemanticsLabel('本场已完成 $count 组，目标 5 组'), findsOneWidget);
     }
     expect(find.text(extra), findsNothing);

@@ -39,9 +39,9 @@ void main() {
     expect(find.text('My Gym'), findsOneWidget);
     expect(find.byType(FigurePicker), findsNothing);
     expect(store.figure, isNull);
-    await t.tap(find.text('Me'));
+    await t.tap(find.byTooltip('个人中心'));
     await t.pumpAndSettle();
-    expect(find.text('训练偏好'), findsNothing);
+    expect(find.text('训练偏好'), findsOneWidget);
     Future<void> tap(Finder target) async {
       await t.ensureVisible(target);
       await t.tap(target);

@@ -7,10 +7,12 @@ class FloorFocusPicker extends StatefulWidget {
     super.key,
     required this.selected,
     this.previous = const {},
+    this.allowClear = false,
     required this.counts,
     required this.onApply,
   });
 
+  final bool allowClear;
   final Set<TrainingFocus> selected, previous;
   final Map<TrainingFocus, int> counts;
   final Future<void> Function(Set<TrainingFocus>) onApply;
@@ -24,7 +26,7 @@ class _FloorFocusPickerState extends State<FloorFocusPicker> {
   bool saving = false, failed = false;
 
   Future<void> apply() async {
-    if (saving || draft.isEmpty) return;
+    if (saving || (draft.isEmpty && !widget.allowClear)) return;
     setState(() {
       saving = true;
       failed = false;
@@ -152,13 +154,99 @@ class _FloorFocusPickerState extends State<FloorFocusPicker> {
             },
           ),
           const SizedBox(height: 16),
+          if (widget.allowClear)
+            TextButton(
+              onPressed: saving ? null : () => setState(draft.clear),
+              child: const Text('清空'),
+            ),
           if (failed) const Text('选择未能保存，请重试。'),
           FilledButton(
-            onPressed: saving || draft.isEmpty ? null : apply,
+            onPressed: saving || (draft.isEmpty && !widget.allowClear)
+                ? null
+                : apply,
             child: Text(draft.isEmpty ? '应用选择' : '应用选择 · ${draft.length} 个部位'),
           ),
         ],
       ),
     ),
   );
+}
+
+class FloorFocusStrip extends StatelessWidget {
+  const FloorFocusStrip({
+    super.key,
+    required this.selection,
+    required this.onTap,
+    required this.onFilter,
+  });
+  final Set<TrainingFocus> selection;
+  final VoidCallback? onTap;
+  final ValueChanged<Set<TrainingFocus>> onFilter;
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: 7,
+              children: [
+                for (final focus in const [
+                  TrainingFocus.chest,
+                  TrainingFocus.back,
+                  TrainingFocus.legs,
+                  TrainingFocus.shoulders,
+                  TrainingFocus.triceps,
+                  TrainingFocus.biceps,
+                  TrainingFocus.glutes,
+                  TrainingFocus.core,
+                ])
+                  Semantics(
+                    selected: selection.contains(focus),
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        backgroundColor: selection.contains(focus)
+                            ? (c.brightness == Brightness.dark
+                                  ? const Color(0xff404145)
+                                  : const Color(0xff202124))
+                            : c.surfaceContainerHigh,
+                        foregroundColor: selection.contains(focus)
+                            ? Colors.white
+                            : c.onSurfaceVariant,
+                        minimumSize: const Size(0, 40),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                      ),
+                      onPressed: onTap == null
+                          ? null
+                          : () {
+                              final next = {...selection};
+                              if (!next.remove(focus)) next.add(focus);
+                              onFilter(next);
+                            },
+                      child: Text(switch (focus) {
+                        TrainingFocus.core => '腹部',
+                        TrainingFocus.triceps ||
+                        TrainingFocus.biceps => focus.label,
+                        _ => '${focus.label}部',
+                      }),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: '训练部位',
+          onPressed: onTap,
+          icon: const Icon(Icons.tune, size: 19),
+        ),
+      ],
+    );
+  }
 }

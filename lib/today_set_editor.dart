@@ -28,16 +28,25 @@ class SetCorrection {
     if (trainingDay(row.time) != trainingDay(now) || row.time.isAfter(now)) {
       throw StateError('日期已变化');
     }
+    final id = workoutKey(row);
     if (addition != null) {
+      var added = row;
+      final source = result.indexWhere(
+        (s) => workoutKey(s) == id && s.note.isNotEmpty,
+      );
+      if (source >= 0 && !result[source].time.isAfter(row.time)) {
+        added = row.noted(result[source].note);
+        result[source] = result[source].noted('');
+      }
       if (row.finished != null) {
         // Only the last set carries the end of the visit.
         final previous = result.indexWhere(
-          (s) => workoutKey(s) == workoutKey(row) && s.finished != null,
+          (s) => workoutKey(s) == id && s.finished != null,
         );
         if (previous >= 0) result[previous] = result[previous].withoutFinish();
       }
       final first = result.indexWhere((s) => !s.time.isAfter(row.time));
-      result.insert(first < 0 ? result.length : first, row);
+      result.insert(first < 0 ? result.length : first, added);
       return result;
     }
     final index = result.indexWhere((s) => identical(s, row));
@@ -46,10 +55,15 @@ class SetCorrection {
       result[index] = row.corrected(kg!, reps!);
     } else {
       result.removeAt(index);
-      // A finished workout stores its end on its last surviving set.
-      if (row.finished case final end?) {
-        final last = result.indexWhere((s) => workoutKey(s) == workoutKey(row));
-        if (last >= 0) result[last] = result[last].finish(end);
+      // A note can predate the end marker if more sets were recorded later.
+      if (row.finished != null || row.note.isNotEmpty) {
+        final last = result.indexWhere((s) => workoutKey(s) == id);
+        if (last >= 0) {
+          if (row.finished case final end?) {
+            result[last] = result[last].finish(end);
+          }
+          if (row.note.isNotEmpty) result[last] = result[last].noted(row.note);
+        }
       }
     }
     return result;
@@ -363,4 +377,31 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
       ),
     ),
   );
+}
+
+/// The log is newest first and uses stable time sorting. Insert immediately
+/// before the source, even for tied timestamps, without replaying a lock event.
+List<TrainingSet> copyFloorSet(
+  List<TrainingSet> rows,
+  TrainingSet source,
+  DateTime now,
+) {
+  final index = rows.indexOf(source);
+  if (index < 0 ||
+      source.time.isAfter(now) ||
+      trainingDay(source.time) != trainingDay(now)) {
+    throw StateError('记录或日期已变化');
+  }
+  final next = [...rows];
+  next[index] = source.withoutFinish().noted('');
+  next.insert(
+    index,
+    // Carry optional exercise identifiers from imported records as well.
+    TrainingSet.fromJson(
+      source.toJson()
+        ..remove('eventId')
+        ..['supplemental'] = true,
+    ),
+  );
+  return next;
 }

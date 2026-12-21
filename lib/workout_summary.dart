@@ -16,6 +16,7 @@ import 'system_workout.dart';
 import 'figure_picker.dart';
 import 'pose_demo.dart';
 import 'training_log.dart';
+import 'training_history.dart';
 import 'workout.dart';
 
 class WorkoutSummary extends StatefulWidget {
@@ -26,19 +27,91 @@ class WorkoutSummary extends StatefulWidget {
     required this.rows,
     required this.figure,
     required this.options,
+    this.onSaveNote,
   });
   final List<Workout> visits;
   final DateTime? day;
   final List<TrainingSet> rows;
   final DemoFigure figure;
   final GymOptions options;
+  final Future<void> Function(String workout, String note)? onSaveNote;
   @override
   State<WorkoutSummary> createState() => _WorkoutSummaryState();
 }
 
 class _WorkoutSummaryState extends State<WorkoutSummary> {
   final card = GlobalKey();
-  bool sharing = false;
+  late final TextEditingController noteController = TextEditingController(
+    text: widget.visits.length == 1 ? widget.visits.single.note ?? '' : '',
+  );
+  bool sharing = false, savingNote = false;
+  String? noteFeedback;
+
+  @override
+  void dispose() {
+    noteController.dispose();
+    super.dispose();
+  }
+
+  Future<void> saveNote() async {
+    final callback = widget.onSaveNote;
+    if (callback == null || savingNote) return;
+    final note = noteController.text.trim();
+    setState(() {
+      savingNote = true;
+      noteFeedback = null;
+    });
+    try {
+      await callback(widget.visits.single.id, note);
+      if (!mounted) return;
+      noteController.text = note;
+      noteFeedback = note.isEmpty ? '备注已清空' : '备注已保存';
+      FocusScope.of(context).unfocus();
+    } catch (_) {
+      noteFeedback = '备注未保存，请重试';
+    } finally {
+      if (mounted) setState(() => savingNote = false);
+    }
+  }
+
+  Widget noteSection() => widget.onSaveNote == null
+      ? Text('训练备注：${noteController.text}')
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: noteController,
+              readOnly: savingNote,
+              minLines: 2,
+              maxLines: null,
+              onChanged: (_) {
+                if (noteFeedback != null) {
+                  setState(() => noteFeedback = null);
+                }
+              },
+              textInputAction: TextInputAction.done,
+              decoration: const InputDecoration(
+                labelText: '训练备注',
+                hintText: '记录今天的状态、动作感受或下次提醒',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              children: [
+                if (noteFeedback case final message?)
+                  Semantics(liveRegion: true, child: Text(message)),
+                FilledButton.tonal(
+                  onPressed: savingNote ? null : saveNote,
+                  child: const Text('保存备注'),
+                ),
+              ],
+            ),
+          ],
+        );
+
   Future<void> share() async {
     if (sharing) return;
     setState(() => sharing = true);
@@ -177,6 +250,13 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
                         summary(),
                         const SizedBox(height: 20),
                         if (sets.isNotEmpty) ...[
+                          if (widget.visits.length == 1 &&
+                              (widget.onSaveNote != null ||
+                                  noteController.text.isNotEmpty))
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: noteSection(),
+                            ),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: Wrap(

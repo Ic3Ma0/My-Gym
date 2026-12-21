@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'training_log.dart';
 import 'training_overview.dart';
+import 'training_history.dart';
 import 'workout.dart';
 
 class TrainingCalendar extends StatefulWidget {
@@ -221,6 +222,11 @@ Future<void> showTrainingDay(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
+              if (visit.note case final note?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text('训练备注：$note'),
+                ),
               for (final exercise in visit.counts.keys) ...[
                 const SizedBox(height: 12),
                 Text(

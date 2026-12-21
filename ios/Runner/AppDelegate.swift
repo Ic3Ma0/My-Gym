@@ -2,9 +2,10 @@ import Flutter
 import UIKit
 import UserNotifications
 import PhotosUI
+import UniformTypeIdentifiers
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, PHPickerViewControllerDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, PHPickerViewControllerDelegate, UIDocumentPickerDelegate {
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -28,6 +29,42 @@ import PhotosUI
         result(url.path)
       } catch {
         result(FlutterError(code: "storage", message: error.localizedDescription, details: nil))
+      }
+    }
+  }
+
+  private var documentResult: FlutterResult?
+  private var exportURL: URL?
+
+  private func finishDocument(_ value: Any?) {
+    let callback = documentResult
+    documentResult = nil
+    if let url = exportURL { try? FileManager.default.removeItem(at: url) }
+    exportURL = nil
+    callback?(value)
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    finishDocument(nil)
+  }
+
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    guard let url = urls.first else { finishDocument(nil); return }
+    if exportURL != nil { finishDocument(true); return }
+    DispatchQueue.global(qos: .userInitiated).async {
+      let access = url.startAccessingSecurityScopedResource()
+      defer { if access { url.stopAccessingSecurityScopedResource() } }
+      do {
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        let limit = 64 * 1024 * 1024
+        guard try file.seekToEnd() <= UInt64(limit) else { throw CocoaError(.fileReadTooLarge) }
+        try file.seek(toOffset: 0)
+        let data = try file.read(upToCount: limit + 1) ?? Data()
+        guard data.count <= limit else { throw CocoaError(.fileReadTooLarge) }
+        DispatchQueue.main.async { self.finishDocument(FlutterStandardTypedData(bytes: data)) }
+      } catch {
+        DispatchQueue.main.async { self.finishDocument(FlutterError(code: "document", message: nil, details: nil)) }
       }
     }
   }
@@ -81,6 +118,26 @@ import PhotosUI
     let args = call.arguments as? [String: Any] ?? [:]
     let center = UNUserNotificationCenter.current()
     switch call.method {
+    case "openData", "saveData":
+      guard let root = presenter, root.presentedViewController == nil, documentResult == nil else {
+        result(FlutterError(code: "busy", message: nil, details: nil)); return
+      }
+      let picker: UIDocumentPickerViewController
+      if call.method == "saveData" {
+        let ext = args["type"] as? String == "csv" ? "csv" : "json"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("MyGym-\(UUID().uuidString).\(ext)")
+        do {
+          guard let bytes = args["bytes"] as? FlutterStandardTypedData else { throw CocoaError(.fileWriteUnknown) }
+          try bytes.data.write(to: url, options: .atomic)
+        } catch { result(FlutterError(code: "document", message: nil, details: nil)); return }
+        exportURL = url
+        picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+      } else {
+        picker = UIDocumentPickerViewController(forOpeningContentTypes: [.json], asCopy: false)
+      }
+      documentResult = result
+      picker.delegate = self
+      root.present(picker, animated: true)
     case "photo":
       guard let root = presenter, photoResult == nil else { result(FlutterError(code:"busy",message:nil,details:nil));return }
       var config = PHPickerConfiguration(); config.filter = .images; config.selectionLimit = 1

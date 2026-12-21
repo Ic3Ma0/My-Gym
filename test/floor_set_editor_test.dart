@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/floor_set_editor.dart';
-import 'package:forty_five_lb/floor_sets.dart';
+import 'package:forty_five_lb/floor_progress_bar.dart';
 import 'package:forty_five_lb/main.dart';
 import 'package:forty_five_lb/rest_notification.dart';
 import 'package:forty_five_lb/training_log.dart';
@@ -154,61 +154,60 @@ void main() {
     );
     await t.pumpAndSettle();
     await tap(t, find.text('Floor'));
+    await tap(t, find.byType(FloorProgressBar));
   }
 
   Finder inCard(String name) =>
-      find.descendant(of: find.byType(FloorSets), matching: find.text(name));
-  testWidgets('展开、取消、多场移除、撤销、再移除，今日统计同步', (t) async {
+      find.descendant(of: find.byType(FloorEditor), matching: find.text(name));
+  Future<void> remove(WidgetTester t, Finder f) async {
+    await t.ensureVisible(f);
+    await t.pumpAndSettle();
+    await t.longPress(f);
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('长按、取消、多场移除、连续移除，今日统计同步', (t) async {
     final log = MemoryLog()..rows = sample(DateTime.now());
     await launch(t, log);
-    expect(find.text('11 组'), findsOneWidget);
+    expect(find.text('11 组　·　5 个动作'), findsOneWidget);
     expect(find.text('从今天移除'), findsNothing);
-    await tap(t, inCard(curl));
-    await tap(t, find.text('从今天移除'));
+    await remove(t, inCard(curl));
+
     expect(find.textContaining('全部 2 场中「杠铃弯举」的 2 组'), findsOneWidget);
     await tap(t, find.text('取消'));
     expect(log.rows, hasLength(11));
-    await tap(t, find.text('从今天移除'));
+    await remove(t, inCard(curl));
+
     await tap(t, find.text('确认移除'));
     expect(log.rows, hasLength(9));
-    await tap(t, find.text('撤销'));
-    expect(log.rows, hasLength(11));
-    for (final name in [curl, row]) {
-      await tap(t, inCard(name));
-      await tap(t, find.text('从今天移除'));
-      await tap(t, find.text('确认移除'));
-      expect(inCard(name), findsNothing);
-    }
-    expect(find.text('8 组'), findsOneWidget);
-    expect(find.text('· 3 个动作'), findsOneWidget);
+    expect(inCard(curl), findsNothing);
+    await remove(t, inCard(row));
+    await tap(t, find.text('确认移除'));
+    expect(inCard(row), findsNothing);
+    expect(find.text('8 组　·　3 个动作'), findsOneWidget);
+    expect(find.text('已练 8 组 · 3 个动作'), findsOneWidget);
   });
-  testWidgets('深色窄屏大字编辑重量次数，删除确认、最后一组与恢复', (t) async {
+  testWidgets('深色窄屏大字编辑重量次数，直接删除、最后一组与返回', (t) async {
     final log = MemoryLog()..rows = [sample(DateTime.now()).first];
     await launch(t, log, dark: true);
-    await tap(t, inCard('坐姿器械推胸'));
-    await tap(t, inCard('第 1 组'));
     await tap(t, find.byTooltip('减少次数'));
     await tap(t, find.byTooltip('增加重量'));
-    await tap(t, find.text('保存修改'));
     expect(log.rows.single.reps, 9);
     expect(log.rows.single.kg, greaterThan(25));
-    await tap(t, inCard('第 1 组'));
-    await tap(t, find.text('删除此组'));
-    await tap(t, find.text('取消').last);
-    expect(log.rows, hasLength(1));
-    await tap(t, find.text('删除此组'));
-    await tap(t, find.text('确认删除'));
-    expect(find.byType(FloorSets), findsNothing);
-    await tap(t, find.text('撤销'));
-    expect(log.rows.single.reps, 9);
+    await tap(t, find.byTooltip('删除坐姿器械推胸第1组'));
+    expect(log.rows, isEmpty);
+    expect(find.byType(FloorProgressBar), findsNothing);
+    expect(find.textContaining('撤回'), findsNothing);
+    await tap(t, find.text('返回动作列表'));
+    expect(log.rows, isEmpty);
   });
   testWidgets('写入失败保留原记录', (t) async {
     final log = FailingLog()..rows = sample(DateTime.now());
     await launch(t, log);
-    await tap(t, inCard(curl));
-    await tap(t, find.text('从今天移除'));
+    await remove(t, inCard(curl));
+
     await tap(t, find.text('确认移除'));
-    expect(find.textContaining('未能移除'), findsOneWidget);
+    expect(find.textContaining('未能保存'), findsOneWidget);
     expect(log.rows, hasLength(11));
   });
 }

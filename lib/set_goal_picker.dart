@@ -1,9 +1,10 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'design_system.dart';
-import 'floor_theme.dart';
-
-class SetGoalPicker extends StatelessWidget {
+class SetGoalPicker extends StatefulWidget {
   const SetGoalPicker({
     super.key,
     required this.goal,
@@ -11,125 +12,79 @@ class SetGoalPicker extends StatelessWidget {
     required this.onChanged,
     required this.summary,
   });
-  final Widget summary;
+  final Widget Function(int) summary;
   final int goal, completed;
   final ValueChanged<int>? onChanged;
+  @override
+  State<SetGoalPicker> createState() => _SetGoalPickerState();
+}
 
-  Future<void> choose(BuildContext context) async {
-    var draft = goal;
-    final selected = await showModalBottomSheet<int>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      showDragHandle: false,
-      sheetAnimationStyle: GymDesign.sheetMotion(context),
-      builder: floorSheet(
-        (sheet) => StatefulBuilder(
-          builder: (context, update) => SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    '目标组数',
-                    style: GymDesign.heading.copyWith(
-                      color: context.floorColors.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '只调整计划，已记组数不变',
-                    style: TextStyle(
-                      color: context.floorColors.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  if (completed > 12)
-                    TextButton(
-                      onPressed: () => Navigator.pop(sheet, completed),
-                      child: const Text('取消待练组'),
-                    ),
-                  for (int start = 1; start <= 9; start += 4)
-                    Row(
-                      children: [
-                        for (int n = start; n < start + 4; n++)
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.all(3),
-                              child: Semantics(
-                                selected: draft == n,
-                                label: '$n 组',
-                                child: TextButton(
-                                  key: ValueKey('set-goal-$n'),
-                                  style: FilledButton.styleFrom(
-                                    padding: EdgeInsets.zero,
-                                    minimumSize: const Size(0, 48),
-                                    backgroundColor: draft == n
-                                        ? context.floorColors.onSurface
-                                        : context
-                                              .floorColors
-                                              .surfaceContainerHigh,
-                                    foregroundColor: draft == n
-                                        ? context.floorColors.surface
-                                        : context.floorColors.onSurface,
-                                  ),
-                                  onPressed: () => update(() => draft = n),
-                                  child: ExcludeSemantics(
-                                    child: Text('$n', style: GymDesign.title),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(sheet),
-                        child: const Text('取消'),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: () => Navigator.pop(sheet, draft),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text('确定 · $draft 组'),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    if (context.mounted && selected != null && selected != goal) {
-      onChanged?.call(selected);
+class _SetGoalPickerState extends State<SetGoalPicker> {
+  double? origin;
+  int? preview;
+  int get minimum => math.max(1, widget.completed);
+  int get base => math.max(minimum, widget.goal);
+
+  @override
+  void didUpdateWidget(SetGoalPicker old) {
+    super.didUpdateWidget(old);
+    if (old.goal != widget.goal ||
+        old.completed != widget.completed ||
+        widget.onChanged == null) {
+      origin = null;
+      preview = null;
+    }
+  }
+
+  void finish(bool commit) {
+    final target = preview;
+    origin = null;
+    setState(() => preview = null);
+    if (commit && target != null && target != base) {
+      widget.onChanged?.call(target);
     }
   }
 
   @override
-  Widget build(BuildContext context) => onChanged == null
-      ? SizedBox(height: 48, child: Center(child: summary))
-      : TextButton(
-          style: TextButton.styleFrom(
-            backgroundColor: Colors.transparent,
-            foregroundColor: context.floorColors.onSurface,
-            minimumSize: const Size(0, 48),
-            padding: EdgeInsets.zero,
+  Widget build(BuildContext context) {
+    final enabled = widget.onChanged != null;
+    return Semantics(
+      hint: '左滑减组，右滑加组，只调整待练组',
+      onIncrease: enabled && base < 12
+          ? () => widget.onChanged?.call(base + 1)
+          : null,
+      onDecrease: enabled && base > minimum
+          ? () => widget.onChanged?.call(base - 1)
+          : null,
+      child: Listener(
+        onPointerCancel: (_) => finish(false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          dragStartBehavior: DragStartBehavior.down,
+          onHorizontalDragStart: enabled
+              ? (d) => origin = d.globalPosition.dx
+              : null,
+          onHorizontalDragUpdate: enabled
+              ? (d) {
+                  if (origin == null) return;
+                  final steps = ((d.globalPosition.dx - origin!) / 40).round();
+                  final target = (base + steps)
+                      .clamp(minimum, math.max(base, 12))
+                      .toInt();
+                  if (target == (preview ?? base)) return;
+                  HapticFeedback.selectionClick();
+                  setState(() => preview = target);
+                }
+              : null,
+          onHorizontalDragEnd: enabled ? (_) => finish(true) : null,
+          onHorizontalDragCancel: enabled ? () => finish(false) : null,
+          child: SizedBox(
+            height: 56,
+            child: Center(child: widget.summary(preview ?? widget.goal)),
           ),
-          onPressed: () => choose(context),
-          child: Semantics(hint: '调整目标组数', child: summary),
-        );
+        ),
+      ),
+    );
+  }
 }

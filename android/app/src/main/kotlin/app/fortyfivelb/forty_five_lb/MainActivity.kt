@@ -1,5 +1,6 @@
 package app.fortyfivelb.forty_five_lb
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 
@@ -64,9 +65,61 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private var documentResult: MethodChannel.Result? = null
+    private var documentBytes: ByteArray? = null
+
+    private fun document(result: MethodChannel.Result, bytes: ByteArray?, csv: Boolean) {
+        if (documentResult != null) return result.error("busy", null, null)
+        val intent = Intent(if (bytes == null) Intent.ACTION_OPEN_DOCUMENT else Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+        intent.type = if (bytes == null) "*/*" else if (csv) "text/csv" else "application/json"
+        if (bytes != null) intent.putExtra(Intent.EXTRA_TITLE, "MyGym-${System.currentTimeMillis()}." + if (csv) "csv" else "json")
+        documentResult = result
+        documentBytes = bytes
+        try { startActivityForResult(intent, 4582) }
+        catch (_: Exception) {
+            documentResult = null
+            documentBytes = null
+            result.error("document", null, null)
+        }
+    }
+
+    private fun finishDocument(code: Int, data: Intent?) {
+        val result = documentResult ?: return
+        val bytes = documentBytes
+        documentResult = null
+        documentBytes = null
+        if (code != RESULT_OK) return result.success(null)
+        val uri = data?.data
+        if (uri == null || uri.scheme != "content") return result.error("document", null, null)
+        Thread {
+            try {
+                val value: Any = if (bytes == null) {
+                    requireNotNull(contentResolver.openInputStream(uri)).use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(65536)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            require(out.size() + count <= 64 * 1024 * 1024)
+                            out.write(buffer, 0, count)
+                        }
+                        out.toByteArray()
+                    }
+                } else {
+                    requireNotNull(contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+                    true
+                }
+                runOnUiThread { result.success(value) }
+            } catch (_: Exception) { runOnUiThread { result.error("document", null, null) } }
+        }.start()
+    }
+
     private var photoResult: MethodChannel.Result? = null
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:android.content.Intent?) {
         super.onActivityResult(requestCode,resultCode,data)
+        if (requestCode == 4582) return finishDocument(resultCode, data)
         if(requestCode!=452) return
         val result=photoResult ?: return
         photoResult=null
@@ -102,6 +155,8 @@ class MainActivity : FlutterActivity() {
         AppUpdate(this, flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger,"45lb/workout").setMethodCallHandler { call,result ->
             when(call.method) {
+                "openData" -> document(result, null, false)
+                "saveData" -> document(result, call.argument<ByteArray>("bytes"), call.argument<String>("type") == "csv")
                 "photo" -> {
                     photoResult=result
                     startActivityForResult(android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(android.content.Intent.CATEGORY_OPENABLE),452)

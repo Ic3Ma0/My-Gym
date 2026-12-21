@@ -67,17 +67,15 @@ class ProfilePage extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 600),
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(16),
           children: [
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
                   '我的健身房',
-                  style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 24),
-                const AppearancePicker(),
                 const SizedBox(height: 8),
                 GymActionCard(
                   icon: Icons.accessibility_new,
@@ -87,6 +85,7 @@ class ProfilePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 ...gymControls,
+                const AppearancePicker(),
                 if (UpdateCard.supported) ...[
                   const SizedBox(height: 8),
                   UpdateCard(appUpdate),
@@ -103,6 +102,22 @@ class ProfilePage extends StatelessWidget {
           ],
         ),
       ),
+    ),
+  );
+}
+
+class ProfileButton extends StatelessWidget {
+  const ProfileButton(this.open, {super.key});
+  final VoidCallback? open;
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: '个人中心',
+    onPressed: open,
+    icon: CircleAvatar(
+      radius: 17,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+      foregroundColor: Theme.of(context).colorScheme.onSurface,
+      child: const Icon(Icons.person_outline_rounded, size: 22),
     ),
   );
 }

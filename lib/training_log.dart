@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show mergeSort, mapEquals;
 import 'local_directory.dart';
 import 'rest_notification.dart';
 import 'exercise_catalog.dart';
+import 'workout.dart' show Workout, workoutKey;
 
 class TrainingSet {
   TrainingSet(
@@ -18,32 +19,42 @@ class TrainingSet {
     this.finished,
     this.targetSets,
     this.eventId,
+    this.exerciseId,
     this.supplemental = false,
+    this.note = '',
   }) : exercise = exerciseName(name);
   final bool supplemental;
   final String exercise;
   final double kg;
   final int reps;
   final DateTime time;
-  final String? workout, eventId;
+  final String? workout, eventId, exerciseId;
+
+  /// A user note for the workout session, stored on its final set.
+  final String note;
   final DateTime? finished;
   final int? targetSets;
-  TrainingSet finish(DateTime at) => _copy(kg, reps, at);
+  TrainingSet finish(DateTime at, {String? note}) =>
+      _copy(kg, reps, at, note: note);
   TrainingSet withoutFinish() => _copy(kg, reps, null);
   TrainingSet corrected(double weight, int count) =>
       _copy(weight, count, finished);
+  TrainingSet noted(String value) => _copy(kg, reps, finished, note: value);
 
-  TrainingSet _copy(double kg, int reps, DateTime? at) => TrainingSet(
-    exercise,
-    kg,
-    reps,
-    time,
-    workout: workout,
-    finished: at,
-    targetSets: targetSets,
-    eventId: eventId,
-    supplemental: supplemental,
-  );
+  TrainingSet _copy(double kg, int reps, DateTime? at, {String? note}) =>
+      TrainingSet(
+        exercise,
+        kg,
+        reps,
+        time,
+        workout: workout,
+        finished: at,
+        targetSets: targetSets,
+        eventId: eventId,
+        exerciseId: exerciseId,
+        supplemental: supplemental,
+        note: note ?? this.note,
+      );
 
   String get weight =>
       kg == kg.truncateToDouble() ? kg.toInt().toString() : kg.toString();
@@ -58,7 +69,9 @@ class TrainingSet {
     if (finished != null) 'finished': finished!.toUtc().toIso8601String(),
     'targetSets': ?targetSets,
     'eventId': ?eventId,
+    'exerciseId': ?exerciseId,
     if (supplemental) 'supplemental': true,
+    if (note.isNotEmpty) 'note': note,
   };
   factory TrainingSet.fromJson(Map<String, dynamic> data) => TrainingSet(
     data['exercise'] as String,
@@ -69,7 +82,9 @@ class TrainingSet {
     finished: DateTime.tryParse(data['finished'] ?? '')?.toLocal(),
     targetSets: data['targetSets'],
     eventId: data['eventId'],
+    exerciseId: data['exerciseId'],
     supplemental: data['supplemental'] == true,
+    note: data['note'] as String? ?? '',
   );
 }
 
@@ -89,6 +104,8 @@ class TrainingLog {
     final rows = raw
         .map((r) => TrainingSet.fromJson(r as Map<String, dynamic>))
         .toList();
+    // Keep pending inbox events out of the persisted snapshot comparison.
+    _placeNotes(rows);
     final seen = rows.map((s) => s.eventId).whereType<String>().toSet();
     final inbox = Directory('${file.parent.path}/lock-sets');
     if (await inbox.exists()) {
@@ -105,6 +122,29 @@ class TrainingLog {
     return rows;
   }
 
+  // Quick logging may append sets after a note. Move it before the editor
+  // captures row identities, so a batch deleting oldest first never replaces
+  // a later deletion target while passing the note on.
+  static void _placeNotes(List<TrainingSet> rows) {
+    if (!rows.any((s) => s.note.isNotEmpty)) return;
+    final latest = <String, int>{};
+    for (final (i, row) in rows.indexed) {
+      final id = workoutKey(row);
+      final previous = latest[id];
+      if (previous == null || row.time.isAfter(rows[previous].time)) {
+        latest[id] = i;
+      }
+    }
+    for (final (i, row) in rows.indexed) {
+      if (row.note.isEmpty) continue;
+      final last = latest[workoutKey(row)]!;
+      if (rows[last].note.isEmpty) {
+        rows[last] = rows[last].noted(row.note);
+        rows[i] = row.noted('');
+      }
+    }
+  }
+
   File _removed(Directory inbox, String id) =>
       File('${inbox.path}/${base64Url.encode(utf8.encode(id))}.removed');
 
@@ -112,6 +152,9 @@ class TrainingLog {
   // Its own save calls may re-enter, but another screen must reload and retry.
   static final _writerKey = Object();
   static final _writers = <String, Object>{};
+
+  Future<T> withBackupLock<T>(Future<T> Function() operation) =>
+      _exclusive(operation);
 
   Future<T> _exclusive<T>(Future<T> Function() write) async {
     final path = directory?.absolute.path ?? '';
@@ -158,8 +201,12 @@ class TrainingLog {
       }
     }
     final existing = latest.where((s) => !incoming.contains(s)).toList();
-    if (existing.length != original.length ||
-        !original.asMap().entries.every(
+    // The active page may still hold the snapshot from its own quick save.
+    final expected = [...original];
+    _placeNotes(expected);
+    _placeNotes(existing);
+    if (existing.length != expected.length ||
+        !expected.asMap().entries.every(
           (e) =>
               identical(e.value, existing[e.key]) ||
               mapEquals(e.value.toJson(), existing[e.key].toJson()),
@@ -189,6 +236,30 @@ class TrainingLog {
   }
 
   Future<void> save(List<TrainingSet> sets) => _exclusive(() => _save(sets));
+
+  /// Save the note for one workout session and return the resulting records.
+  /// Empty or whitespace-only input clears the note.
+  Future<List<TrainingSet>> saveNote(String id, String value) =>
+      _exclusive(() async {
+        final rows = await read();
+        final next = [...rows];
+        final note = value.trim();
+        var found = false;
+        // read() is newest first. Use the same ordering for tied timestamps as
+        // deletion and backfill, and clear any previous copy on an earlier set.
+        for (final (i, row) in rows.indexed) {
+          if (workoutKey(row) != id) continue;
+          final text = found ? '' : note;
+          if (row.note != text) next[i] = row.noted(text);
+          found = true;
+        }
+        if (!found) throw StateError('训练场次不存在');
+        await save(next);
+        return next;
+      });
+
+  Future<List<TrainingSet>> saveWorkoutNote(Workout workout, String value) =>
+      saveNote(workout.id, value);
 
   Future<void> _save(List<TrainingSet> sets) async {
     final file = await _file();

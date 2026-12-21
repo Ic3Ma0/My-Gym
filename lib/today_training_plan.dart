@@ -61,3 +61,22 @@ class TodayTraining {
   String get summary =>
       '已练 ${actual.length} 项 · $count 组 · ${metrics.estimated && count > 1 && metrics.duration > Duration.zero ? "约" : ""}${metrics.timeText}';
 }
+
+/// Live targets are scoped to a log and visit. A pending extra set never
+/// changes the saved target or creates an actual set.
+class SessionTargets {
+  SessionTargets._(this.id);
+  final String id;
+  final goals = <String, int>{}, extras = <String, int>{};
+  static final _live = Expando<SessionTargets>();
+  static SessionTargets forVisit(TrainingLog log, String id) {
+    final previous = _live[log];
+    if (previous != null && previous.id == id) return previous;
+    return _live[log] = SessionTargets._(id);
+  }
+
+  static SessionTargets? lookup(TrainingLog log, String? id) {
+    final value = _live[log];
+    return value?.id == id ? value : null;
+  }
+}
