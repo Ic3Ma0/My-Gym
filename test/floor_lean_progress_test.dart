@@ -8,6 +8,7 @@ import 'package:forty_five_lb/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'memory_training_stores.dart';
+import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
 
 class _Plan extends TodayTrainingPlan {
   @override
@@ -16,7 +17,7 @@ class _Plan extends TodayTrainingPlan {
 
 void main() {
   for (final brightness in Brightness.values) {
-    testWidgets('$brightness 分段条边缘可调组数，短时撤销消失后从今日训练撤销', (t) async {
+    testWidgets('$brightness 分段条边缘可调组数，从今日训练删除末组', (t) async {
       await t.binding.setSurfaceSize(const Size(320, 600));
       addTearDown(() => t.binding.setSurfaceSize(null));
       final log = MemoryLog();
@@ -82,19 +83,23 @@ void main() {
       check(3);
       await tap(find.text('第 1 组'));
       check(3);
-      expect(find.byTooltip('撤销上一组'), findsOneWidget);
+      expect(find.text('− 减一组'), findsOneWidget);
       await tap(find.text('暂停'));
       await t.ensureVisible(picker);
       await t.tapAt(t.getRect(picker).centerRight - const Offset(4, 0));
       await t.pumpAndSettle();
-      await tap(find.byKey(const ValueKey('set-goal-12')));
-      await tap(find.text('确定 · 12 组'));
+      expect(find.byType(BottomSheet), findsNothing);
+      final bar = find.bySemanticsLabel(RegExp('本场已完成 .*，目标 .* 组'));
+      await t.ensureVisible(bar);
+      await t.pumpAndSettle();
+      await t.drag(bar, Offset(360, 0));
+      await t.pumpAndSettle();
       check(12);
       expect(find.text('继续'), findsOneWidget);
       await t.pump(const Duration(seconds: 7));
       expect(find.byTooltip('撤销上一组'), findsNothing);
       await tap(find.text('今日训练'));
-      await tap(find.byTooltip('撤销上一组'));
+      await deleteLatestSetAndClose(t);
       expect(log.rows, isEmpty);
       expect(find.byTooltip('跳过休息'), findsNothing);
       expect(find.bySemanticsLabel('本场已完成 0 组，目标 12 组'), findsOneWidget);

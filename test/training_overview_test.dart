@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/exercise_catalog.dart';
 import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/gym_equipment.dart';
-import 'package:forty_five_lb/floor_sets.dart';
+import 'package:forty_five_lb/floor_progress_bar.dart';
 import 'package:forty_five_lb/main.dart';
 import 'package:forty_five_lb/training_log.dart';
 import 'package:forty_five_lb/training_overview.dart';
@@ -96,17 +96,34 @@ void main() {
     expect(log.rows.single.exercise, '平板杠铃卧推');
     await t.pageBack();
     await t.pumpAndSettle();
-    expect(find.text('胸 · 1 组'), findsOneWidget);
+    // Back keeps the selected row in view. Scroll up to inspect the filter.
+    await t.drag(find.byType(ListView).first, const Offset(0, 500));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('训练部位'));
+    await t.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.widgetWithText(OutlinedButton, '胸'),
+        matching: find.text('1 组'),
+      ),
+      findsOneWidget,
+    );
+    await t.tap(find.byTooltip('关闭'));
+    await t.pumpAndSettle();
     await tap('Week');
     expect(find.text('1 组 · 1 个训练日'), findsOneWidget);
     await tap('Progress');
     await tap('平板杠铃卧推');
     expect(find.text('20 kg'), findsNWidgets(2));
-    await tap('Me');
-    await tap('可用器械');
+    await tap('Home');
+    await t.tap(find.byTooltip('个人中心'));
+    await t.pumpAndSettle();
+    await tap('我的器械');
     await tap('杠铃');
     await tap('保存');
     expect(gym.excluded, {'杠铃'});
+    await t.pageBack();
+    await t.pumpAndSettle();
     await tap('Floor');
     final ranked = TrainingOverview(
       log.rows,
@@ -114,9 +131,12 @@ void main() {
     ).ranked(gym.excluded, {TrainingFocus.chest});
     expect(ranked.any((e) => e.name == '平板杠铃卧推'), isFalse);
     expect(find.byKey(const ValueKey('平板杠铃卧推')), findsNothing);
-    expect(find.text('平板杠铃卧推'), findsOneWidget);
-    expect(find.widgetWithText(FloorSets, '平板杠铃卧推'), findsOneWidget);
-    await tap('今天已练');
+    expect(find.text('平板杠铃卧推'), findsNothing);
+    await tap('已练 1 组 · 1 个动作');
+    expect(find.widgetWithText(FloorEditor, '平板杠铃卧推'), findsOneWidget);
+    await t.tap(find.byTooltip('关闭'));
+    await t.pumpAndSettle();
+    await tap('今日训练');
     expect(find.text('平板杠铃卧推'), findsOneWidget, reason: '本次已完成动作仍保留在训练摘要');
     await tap('完成');
     await tap('Progress');

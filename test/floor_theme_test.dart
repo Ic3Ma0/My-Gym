@@ -10,10 +10,11 @@ import 'package:forty_five_lb/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'memory_training_stores.dart';
+import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
 
 void main() {
   for (final initial in Brightness.values) {
-    testWidgets('卧推 $initial 冷启，切换明暗保留视图、录入、目标草稿、暂停与撤销', (t) async {
+    testWidgets('卧推 $initial 冷启，切换明暗保留视图、录入、目标、暂停与删除末组', (t) async {
       final other = initial == Brightness.light
           ? Brightness.dark
           : Brightness.light;
@@ -76,20 +77,14 @@ void main() {
       await tap(find.byTooltip('增加重量'));
       await tap(find.byTooltip('增加次数'));
       final kg = t.widget<BenchWheel>(weight).value;
-      await tap(find.bySemanticsLabel('本场已完成 0 组，目标 3 组'));
-      await tap(find.byKey(const ValueKey('set-goal-4')));
+      final bar = find.bySemanticsLabel(RegExp('本场已完成 .*，目标 .* 组'));
+      await t.ensureVisible(bar);
+      await t.pumpAndSettle();
+      await t.drag(bar, Offset(40, 0));
+      await t.pumpAndSettle();
       await change(other);
-      check(find.text('目标组数'), other);
-      final sheet = find.byKey(const ValueKey('floor-sheet'));
-      expect(
-        t.widget<Material>(sheet).color,
-        Theme.of(t.element(sheet)).colorScheme.surfaceContainer,
-      );
-      expect(
-        t.widget<BottomSheet>(find.byType(BottomSheet)).backgroundColor,
-        Colors.transparent,
-      );
-      await tap(find.text('确定 · 4 组'));
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.bySemanticsLabel('本场已完成 0 组，目标 4 组'), findsOneWidget);
       check(motion, other);
       expect(t.state(motion), same(state));
       expect(t.widget<BenchWheel>(weight).value, kg);
@@ -110,7 +105,9 @@ void main() {
       check(rest, other);
       expect(t.widget<FloorRestPanel>(rest).clock, same(clock));
       expect(clock.paused, isNotNull);
-      await tap(find.byTooltip('撤销上一组'));
+      await t.tap(find.text('今日训练'));
+      await t.pumpAndSettle();
+      await deleteLatestSetAndClose(t);
       expect(log.rows, isEmpty);
       expect(rest, findsNothing);
       expect(t.takeException(), isNull);

@@ -10,13 +10,15 @@ import 'exercise_guide.dart';
 import 'exercise_library.dart';
 import 'figure_picker.dart';
 import 'floor_theme.dart';
+import 'floor_training_session.dart';
 import 'gym_equipment.dart';
 import 'lift_progress.dart';
 import 'next_exercise.dart';
 import 'quick_set_panel.dart';
+import 'profile.dart';
 import 'rest_notification.dart';
 import 'system_workout.dart';
-import 'today_set_editor.dart';
+import 'floor_progress_bar.dart';
 import 'today_training_card.dart';
 import 'today_training_plan.dart';
 import 'training_log.dart';
@@ -29,25 +31,33 @@ class TrainingPage extends StatefulWidget {
     required this.log,
     required this.figure,
     this.initialExercise,
+    this.draft,
+    this.onLeave,
+    this.onChooseNext,
+    this.onHistory,
     this.plan,
     this.showNavigation = false,
-    this.profileBuilder,
+    this.openProfile,
     this.options = const GymOptions(),
     // Kept for existing callers. Training only reads the supplied options.
     GymStore? gymStore,
   });
+  final VoidCallback? onChooseNext;
+  final FloorTrainingSession? draft;
+  final void Function(int? tab, bool finished)? onLeave;
+  final ValueChanged<List<TrainingSet>>? onHistory;
   final bool showNavigation;
-  final WidgetBuilder? profileBuilder;
+  final Future<(DemoFigure, GymOptions)> Function()? openProfile;
   final GymOptions options;
   final DemoFigure figure;
   final String? initialExercise;
   final TrainingLog log;
   final TodayTrainingPlan? plan;
   @override
-  State<TrainingPage> createState() => _TrainingPageState();
+  State<TrainingPage> createState() => TrainingPageState();
 }
 
-class _TrainingPageState extends State<TrainingPage>
+class TrainingPageState extends State<TrainingPage>
     with WidgetsBindingObserver, TickerProviderStateMixin {
   // Keep the replacement save button from accepting the second tap of a double tap.
   late final extraGuard = AnimationController(
@@ -61,7 +71,22 @@ class _TrainingPageState extends State<TrainingPage>
     duration: const Duration(milliseconds: 300),
     animationBehavior: AnimationBehavior.preserve,
   );
-  late final GymOptions options = widget.options;
+  late GymOptions options = widget.options;
+  late DemoFigure figure = widget.figure;
+
+  Widget get profileButton => ProfileButton(
+    writing
+        ? null
+        : () async {
+            final next = await widget.openProfile!();
+            if (mounted) {
+              setState(() {
+                figure = next.$1;
+                options = next.$2;
+              });
+            }
+          },
+  );
   String? workoutId;
   RestClock? clock;
   Set<String> planned = {};
@@ -115,6 +140,31 @@ class _TrainingPageState extends State<TrainingPage>
     }
   }
 
+  FloorTrainingSession? previousDraft;
+  FloorTrainingSession? get draft => exercise == null
+      ? previousDraft
+      : FloorTrainingSession(
+          workoutId!,
+          exercise!,
+          kg,
+          reps,
+          sets.any((r) => r.workout == workoutId),
+        );
+
+  void changeExercise() {
+    previousDraft = draft;
+    setState(() => exercise = null);
+  }
+
+  void leave(int? tab, {bool finished = false}) {
+    if (writing) return;
+    if (widget.onLeave != null) {
+      widget.onLeave!(tab, finished);
+    } else {
+      Navigator.pop(context, tab);
+    }
+  }
+
   void advance() {
     if (writing || exercise == null) return;
     final previous = exercise!;
@@ -140,7 +190,8 @@ class _TrainingPageState extends State<TrainingPage>
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
     if (widget.showNavigation) {
-      Navigator.pop(context, 0);
+      widget.onChooseNext?.call();
+      leave(0);
     } else {
       setState(() => exercise = null);
     }
@@ -267,6 +318,7 @@ class _TrainingPageState extends State<TrainingPage>
         setState(() {
           // Refreshed lock-screen records have new identities.
           sets = next;
+          widget.onHistory?.call(next);
           _saved.clear();
           best = null;
         });
@@ -293,10 +345,9 @@ class _TrainingPageState extends State<TrainingPage>
   int reps = 8;
   // Floor can be popped and reopened during a workout. Keep the temporary
   // targets in memory only, separate from saved targets and Today totals.
-  static final _extras =
-      Expando<({String workout, Map<String, int> targets})>();
-  final goals = <String, int>{};
-  late final Map<String, int> extraTargets;
+  late SessionTargets targets;
+  Map<String, int> get goals => targets.goals;
+  Map<String, int> get extraTargets => targets.extras;
   Map<String, int> get sessionGoals => {...goals, ...extraTargets};
   Exercise? get selectedEntry => options.custom.containsKey(exercise)
       ? Exercise(exercise!, options.custom[exercise]!.region, '自定义')
@@ -324,21 +375,31 @@ class _TrainingPageState extends State<TrainingPage>
   Future<void> load() async {
     try {
       final data = await widget.log.read();
+      final resume = widget.draft?.valid(data, DateTime.now()) == true
+          ? widget.draft
+          : null;
+      if (mounted && widget.draft != null && resume == null) {
+        leave(0, finished: true);
+        return;
+      }
       if (mounted) {
         setState(() {
           sets = data;
           workoutId =
               Workout.active(data, DateTime.now())?.id ??
+              resume?.id ??
               DateTime.now().toUtc().toIso8601String();
-          final previous = _extras[widget.log];
-          extraTargets = previous?.workout == workoutId
-              ? previous!.targets
-              : {};
-          _extras[widget.log] = (workout: workoutId!, targets: extraTargets);
+          targets = SessionTargets.forVisit(widget.log, workoutId!);
           loading = false;
           readFailed = false;
         });
-        if (widget.initialExercise case final name?) select(name);
+        if (widget.initialExercise case final name?) {
+          select(name);
+          if (resume != null) {
+            kg = resume.kg;
+            reps = resume.reps;
+          }
+        }
         readRest();
       }
     } catch (_) {
@@ -411,6 +472,7 @@ class _TrainingPageState extends State<TrainingPage>
           if (nextUndo == null) clock = null;
           best = nextUndo == null ? null : weightBest(nextUndo, sets);
           sets = next;
+          widget.onHistory?.call(next);
           if (nextUndo == null) {
             _saved.removeLast();
           } else {
@@ -445,51 +507,69 @@ class _TrainingPageState extends State<TrainingPage>
     }
   }
 
-  Future<List<TrainingSet>> correct(
-    List<TrainingSet> shown,
-    SetCorrection change,
-  ) async {
-    if (writing || !identical(shown, sets)) throw StateError('记录已变化');
-    final next = change.apply(shown, DateTime.now());
-    setState(() => writing = true);
-    try {
-      final updated = await widget.log.saveCorrection(shown, next);
-      if (mounted) {
-        feedback.value = 1;
+  void editorSaved(List<TrainingSet> updated) {
+    if (!mounted) return;
+    TrainingSet? current(List<TrainingSet> rows) => rows
+        .where((s) => s.exercise == exercise && s.workout == workoutId)
+        .firstOrNull;
+    final before = current(sets), last = current(updated);
+    feedback.value = 1;
+    setState(() {
+      sets = updated;
+      widget.onHistory?.call(updated);
+      _saved.removeWhere((r) => !updated.contains(r));
+      best = null;
+      error = null;
+      if (last != null && last != before) {
+        kg = last.kg;
+        reps = last.reps;
+      }
+    });
+    readRest();
+  }
+
+  Future<void> openToday(String name, String? insight) async {
+    final finished = await showFloorEditor(
+      context,
+      FloorEditor(
+        rows: sets,
+        now: DateTime.now(),
+        log: widget.log,
+        options: options,
+        figure: figure,
+        current: name,
+        currentId: workoutId,
+        store: planStore,
+        insight: insight,
+        onSaved: editorSaved,
+        onSelect: (next) {
+          if (mounted && exercise != next) select(next);
+        },
+        onPlanned: (day, names) {
+          if (!mounted) return;
+          planVersion++;
+          planDay = day;
+          planned = names;
+          planFailed = false;
+          syncHint();
+        },
+      ),
+    );
+    if (!mounted) return;
+    if (finished) {
+      if (widget.onLeave != null || Navigator.canPop(context)) {
+        leave(0, finished: true);
+      } else {
         setState(() {
-          sets = updated;
-          final name = change.original?.exercise ?? change.addition!.exercise;
-          goals.putIfAbsent(
-            name,
-            () =>
-                shown
-                    .where((s) => s.exercise == name)
-                    .firstOrNull
-                    ?.targetSets ??
-                change.addition?.targetSets ??
-                3,
-          );
-          _saved.removeWhere((row) => !updated.contains(row));
-          best = null;
-          error = null;
-          final before = shown
-              .where((s) => s.exercise == name && s.workout == workoutId)
-              .firstOrNull;
-          final last = updated
-              .where((s) => s.exercise == name && s.workout == workoutId)
-              .firstOrNull;
-          if (name == exercise && last != null && last != before) {
-            kg = last.kg;
-            reps = last.reps;
-          }
+          exercise = null;
+          clock = null;
+          _saved.clear();
         });
+        await load();
       }
-      if (mounted) {
-        syncHint(removed: change.kg == null ? change.original : null);
-      }
-      return updated;
-    } finally {
-      if (mounted) setState(() => writing = false);
+    } else {
+      await refreshAfterLock();
+      if (mounted) readRest();
     }
   }
 
@@ -621,39 +701,37 @@ class _TrainingPageState extends State<TrainingPage>
     } else if (previous != null && saved?.kg == kg) {
       insight = repFeedback(previous.sets, current, goal, options);
     }
+    void adjust(int value) {
+      if (writing ||
+          exercise != name ||
+          value < 1 ||
+          value < current.length ||
+          value == goal) {
+        return;
+      }
+      setState(() {
+        if (extraTargets.containsKey(name) || current.length >= goal) {
+          extraTargets[name] = value;
+        } else {
+          goals[name] = value;
+        }
+      });
+      syncHint();
+    }
+
     return QuickSetPanel(
       feedback: feedback,
       bodyweight: entry?.equipment == '自重',
       today: TodayTrainingCard(
-        currentId: workoutId!,
-        correct: correct,
-        latest: () => sets,
-        figure: widget.figure,
-        saved: saved,
-        onUndo: writing || saved == null
-            ? null
-            : () {
-                if (identical(saved, undoTarget)) undo();
-              },
-        insight: insight,
-        current: name,
-        options: options,
-        goals: goals,
-        store: planStore,
-        onPlanned: (day, names) {
-          if (!mounted) return;
-          planVersion++;
-          planDay = day;
-          planned = names;
-          planFailed = false;
-          syncHint();
-        },
-        onSelect: writing ? null : select,
+        onReduce: goal > 1 && goal > current.length && !writing
+            ? () => adjust(goal - 1)
+            : null,
+        onOpen: writing ? null : () => openToday(name, insight),
       ),
       bench: !exerciseMotions.containsKey(name)
           ? null
           : BenchPreferences(directory: widget.log.directory),
-      figure: widget.figure,
+      figure: figure,
       restClock: active,
       onRest: (action) {
         if (active == null || !identical(active, clock) || writing) return;
@@ -688,14 +766,7 @@ class _TrainingPageState extends State<TrainingPage>
         setState(() => extraTargets[name] = current.length + 1);
         syncHint();
       },
-      onGoal: (v) {
-        setState(() {
-          if (extraTargets.remove(name) == null || v != current.length) {
-            goals[name] = v;
-          }
-        });
-        syncHint();
-      },
+      onGoal: adjust,
       onSave: record,
       onNext: advance,
     );
@@ -727,10 +798,16 @@ class _TrainingPageState extends State<TrainingPage>
   Widget build(BuildContext context) =>
       FloorTheme(child: Builder(builder: screen));
   Widget screen(BuildContext context) => PopScope(
-    canPop: !writing && (exercise == null || widget.initialExercise != null),
+    canPop:
+        widget.onLeave == null &&
+        !writing &&
+        (exercise == null || widget.initialExercise != null),
     onPopInvokedWithResult: (popped, _) {
-      if (!popped && !writing && exercise != null) {
-        setState(() => exercise = null);
+      if (popped || writing) return;
+      if (exercise != null && widget.initialExercise == null) {
+        changeExercise();
+      } else if (widget.onLeave != null) {
+        leave(null);
       }
     },
     child: Scaffold(
@@ -739,23 +816,18 @@ class _TrainingPageState extends State<TrainingPage>
               index: 0,
               onSelect: (i) async {
                 if (writing) return;
-                final profile = widget.profileBuilder;
-                if (i == 4 && profile != null) {
-                  // Keep the current exercise, wheel positions and rest clock mounted.
-                  final next = await Navigator.push<int>(
-                    context,
-                    MaterialPageRoute(builder: profile),
-                  );
-                  if (!context.mounted || next == null || next == 0) return;
-                  Navigator.pop(context, next);
-                  return;
-                }
-                Navigator.pop(context, i);
+                leave(i);
               },
             )
           : null,
       appBar: exercise == null
-          ? AppBar(title: const Text('训练记录'))
+          ? AppBar(
+              leading: widget.onLeave == null
+                  ? null
+                  : BackButton(onPressed: () => leave(null)),
+              title: const Text('训练记录'),
+              actions: [if (widget.openProfile != null) profileButton],
+            )
           : AppBar(
               bottom: !showOffer
                   ? null
@@ -794,20 +866,21 @@ class _TrainingPageState extends State<TrainingPage>
                   TextButton(
                     onPressed: writing
                         ? null
-                        : () =>
-                              openExerciseGuide(context, entry, widget.figure),
+                        : () => openExerciseGuide(context, entry, figure),
                     child: const Text('看指导'),
                   ),
+                if (widget.openProfile != null) profileButton,
               ],
               toolbarHeight: 48,
+              leading: widget.onLeave != null && widget.initialExercise != null
+                  ? BackButton(onPressed: () => leave(null))
+                  : null,
               automaticallyImplyLeading: widget.initialExercise != null,
               centerTitle: false,
               titleSpacing: 12,
               title: widget.initialExercise == null
                   ? TextButton.icon(
-                      onPressed: writing
-                          ? null
-                          : () => setState(() => exercise = null),
+                      onPressed: writing ? null : changeExercise,
                       icon: const Icon(Icons.arrow_back_ios_new, size: 18),
                       label: const Text('换动作'),
                     )

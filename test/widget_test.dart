@@ -8,6 +8,8 @@ import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/training_page.dart';
 import 'package:forty_five_lb/training_log.dart';
 
+import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
+
 void main() {
   test('两次写入后，从新实例读回两组及各自的时间', () async {
     final dir = await Directory.systemTemp.createTemp('sets-test-');
@@ -20,7 +22,7 @@ void main() {
     final rows = await TrainingLog(directory: dir).read();
     expect(rows.map((s) => s.toJson()), [b.toJson(), a.toJson()]);
   });
-  testWidgets('选择动作，沿用同动作数值，加减、连记和精准撤销', (t) async {
+  testWidgets('选择动作，沿用同动作数值，加减、连记和精准删除末组', (t) async {
     final bench = TrainingSet.fromJson({
       'exercise': 'Bench press',
       'kg': 42.5,
@@ -66,7 +68,9 @@ void main() {
     final first = log.rows.first;
     await tap(save);
     expect(log.rows.length, 4);
-    await tap(find.byTooltip('撤销上一组'));
+    await t.tap(find.text('今日训练'));
+    await t.pumpAndSettle();
+    await deleteLatestSetAndClose(t);
     expect(log.rows, [first, squat, bench]);
     await tap(find.text('换动作'));
     await tap(find.widgetWithText(ActionChip, '深蹲'));

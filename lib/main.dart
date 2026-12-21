@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'appearance.dart';
+import 'local_directory.dart';
+import 'data_backup.dart';
 import 'app_update.dart';
 import 'brand_intro.dart';
 import 'design_system.dart';
@@ -9,13 +11,29 @@ import 'figure_picker.dart';
 import 'figure_store.dart';
 import 'navigation_home.dart';
 import 'rest_notification.dart';
-import 'training_page.dart';
 import 'workout.dart';
 import 'training_log.dart';
 import 'gym_equipment.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await BackupStore(const TrainingLog(), await localDirectory()).recover();
+  } catch (_) {
+    runApp(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: main,
+              child: const Text('数据恢复未完成，请检查存储空间后点此重试'),
+            ),
+          ),
+        ),
+      ),
+    );
+    return;
+  }
   var initial = ThemeMode.light;
   try {
     initial = await const AppearanceStore().read();
@@ -68,7 +86,7 @@ class _TrainingAppState extends State<TrainingApp> {
   }
 
   final navigator = GlobalKey<NavigatorState>();
-  int homeVersion = 0;
+  final homeKey = GlobalKey<NavigationHomeState>();
   DemoFigure? _figure;
 
   Future<void> openRest() async {
@@ -80,7 +98,7 @@ class _TrainingAppState extends State<TrainingApp> {
       return;
     }
     try {
-      final options = await widget.gymStore.readOptions();
+      await homeKey.currentState?.loadGym();
       final rows = await widget.log.read();
       final active = Workout.active(rows, DateTime.now());
       if (!mounted ||
@@ -90,20 +108,7 @@ class _TrainingAppState extends State<TrainingApp> {
       }
       final nav = navigator.currentState!;
       nav.popUntil((r) => r.isFirst);
-      await nav.push<int>(
-        MaterialPageRoute(
-          builder: (_) => TrainingPage(
-            log: widget.log,
-            figure: _figure ?? DemoFigure.male,
-            initialExercise: rest.exercise,
-            // A cold launch has no Floor route waiting for a tab result.
-            showNavigation: false,
-            options: options,
-            gymStore: widget.gymStore,
-          ),
-        ),
-      );
-      if (mounted) setState(() => homeVersion++);
+      homeKey.currentState?.train(rest.exercise);
     } catch (_) {
       // Keep normal navigation available if local data could not be loaded.
     }
@@ -170,9 +175,18 @@ class _TrainingAppState extends State<TrainingApp> {
       );
     }
     return NavigationHome(
-      key: ValueKey(homeVersion),
+      key: homeKey,
       figure: _figure ?? DemoFigure.male,
       onSaveFigure: _save,
+      beforeData: () => pending,
+      onImported: (backup) {
+        if (mounted) {
+          setState(() {
+            mode = backup.mode;
+            _figure = backup.figure;
+          });
+        }
+      },
       log: widget.log,
       gymStore: widget.gymStore,
     );

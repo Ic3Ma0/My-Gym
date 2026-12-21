@@ -57,3 +57,14 @@ Map<String, List<Workout>> exerciseHistory(List<TrainingSet> rows) {
       e.key: Workout.group(e.value).reversed.toList(),
   };
 }
+
+/// The note belonging to a historical workout, if one was saved.
+extension WorkoutHistoryNote on Workout {
+  String? get note {
+    for (final set in sets.reversed) {
+      final value = set.note.trim();
+      if (value.isNotEmpty) return value;
+    }
+    return null;
+  }
+}

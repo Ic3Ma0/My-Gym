@@ -58,6 +58,21 @@ void main() {
     await tap('检查更新');
     expect(find.textContaining('10.0 MB'), findsOneWidget);
     await tap('下载更新');
+    Future<void> route(String value) async {
+      await t.binding.defaultBinaryMessenger.handlePlatformMessage(
+        '45lb/update',
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall('route', value),
+        ),
+        (_) {},
+      );
+      await t.pump();
+    }
+
+    await route('probe');
+    expect(find.textContaining('自动选择线路'), findsOneWidget);
+    await route('switchMirror');
+    expect(find.textContaining('已切换至备用线路'), findsOneWidget);
     u.receive(2097152, 1048576);
     await t.pump();
     expect(find.text('1.0 MB/s · 约剩 8 秒'), findsOneWidget);

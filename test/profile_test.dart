@@ -17,14 +17,18 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    await t.tap(find.text('Me'));
+    await t.tap(find.byTooltip('个人中心'));
     await t.pumpAndSettle();
     expect(find.text('我的形象'), findsOneWidget);
     expect(find.text('昵称'), findsNothing);
+    await t.pageBack();
+    await t.pumpAndSettle();
     await t.tap(find.text('Floor'));
     await t.pumpAndSettle();
     expect(find.text('今日训练'), findsOneWidget);
-    await t.tap(find.text('Me'));
+    await t.tap(find.text('Home'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('个人中心'));
     await t.pumpAndSettle();
     expect(find.text('昵称'), findsNothing);
   });
@@ -53,7 +57,8 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(find.text('My Gym'), findsOneWidget);
-      await tapText('Me');
+      await t.tap(find.byTooltip('个人中心'));
+      await t.pumpAndSettle();
       await t.scrollUntilVisible(
         find.text('我的形象'),
         120,

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forty_five_lb/floor_set_editor.dart';
+import 'package:forty_five_lb/training_history.dart';
 import 'package:forty_five_lb/training_log.dart';
 import 'package:forty_five_lb/today_set_editor.dart';
 import 'package:forty_five_lb/workout.dart';
@@ -120,12 +122,21 @@ void main() {
       day.subtract(const Duration(days: 1)),
       workout: 'night',
     );
-    final last = TrainingSet(name, 40, 9, day, workout: 'night', finished: day);
+    final last = TrainingSet(
+      name,
+      40,
+      9,
+      day,
+      workout: 'night',
+      finished: day,
+      note: '跨日',
+    );
     final other = TrainingSet(name, 40, 9, day, workout: 'another');
     final rows = [other, last, old];
     final changed = SetCorrection.delete(last).apply(rows, day);
     expect(changed.first, same(other));
     expect(changed.last.finished, day);
+    expect(changed.last.note, '跨日');
     expect(changed.last.time, old.time);
     expect(() => SetCorrection.delete(old).apply(rows, day), throwsStateError);
     expect(
@@ -140,5 +151,158 @@ void main() {
     await log.save([TrainingSet(name, 20, 8, day)]);
     await expectLater(log.saveCorrection(original, []), throwsStateError);
     expect((await log.read()).single.kg, 20);
+  });
+
+  test('场次备注持久化、编辑并可安全清空，旧记录仍可读取', () async {
+    final start = day.subtract(const Duration(minutes: 10));
+    final rows = [
+      TrainingSet(name, 40, 8, start, workout: 'session'),
+      TrainingSet(name, 42.5, 8, day, workout: 'session', finished: day),
+    ];
+    await log.save(rows);
+
+    final saved = await log.saveNote('session', '  今天状态很好  ');
+    expect(saved.first.note, '今天状态很好');
+    expect((await TrainingLog(directory: dir).read()).first.note, '今天状态很好');
+    expect((await log.saveNote('session', '调整握距')).first.note, '调整握距');
+    await expectLater(
+      log.saveCorrection(
+        saved,
+        SetCorrection.delete(saved.first).apply(saved, day),
+      ),
+      throwsStateError,
+    );
+    expect((await log.read()).first.note, '调整握距');
+    final cleared = await log.saveNote('session', '   ');
+    expect(cleared.every((row) => row.note.isEmpty), isTrue);
+    expect(cleared.map((row) => row.summary), ['42.5 kg × 8 次', '40 kg × 8 次']);
+
+    final legacy = jsonDecode(
+      jsonEncode(rows.map((row) => row.toJson()).toList()),
+    ) as List;
+    expect(legacy.every((row) => !row.containsKey('note')), isTrue);
+    expect((await TrainingLog(directory: dir).read()).length, 2);
+  });
+
+  test('场次备注随末组删除转移，修改与补组再删后重读，隔离同日另一场', () async {
+    final now = day.add(const Duration(hours: 2));
+    final other = TrainingSet(name, 60, 8, now, workout: 'pm', note: '下午');
+    await log.save([
+      other,
+      TrainingSet(name, 40, 8, day, workout: 'am', finished: day),
+      TrainingSet(
+        '引体向上',
+        0,
+        6,
+        day.subtract(const Duration(minutes: 2)),
+        workout: 'am',
+        eventId: 'original',
+      ),
+    ]);
+    var rows = await log.saveNote('am', '上午');
+    Future<void> correct(SetCorrection change) async {
+      final next = change.apply(rows, now);
+      await log.saveCorrection(rows, next);
+      rows = await TrainingLog(directory: dir).read();
+      expect(rows.first.toJson(), other.toJson());
+    }
+
+    await correct(SetCorrection.delete(rows[1]));
+    expect(rows.last.note, '上午');
+    expect(rows.last.finished, day);
+    expect(rows.last.eventId, 'original');
+    await correct(SetCorrection.edit(rows.last, 5, 7));
+    expect(rows.last.note, '上午');
+    final visit = Workout.group(rows).singleWhere((w) => w.id == 'am');
+    final extra = supplement(
+      name: name,
+      kg: 45,
+      reps: 8,
+      goal: 3,
+      visit: visit,
+      currentId: 'pm',
+      now: now,
+    );
+    await correct(SetCorrection.add(extra));
+    expect(rows[1].supplemental, isTrue);
+    expect(rows[1].note, '上午');
+    expect(rows.last.note, isEmpty);
+    rows = await log.saveNote('am', '调整握距');
+    await correct(SetCorrection.delete(rows[1]));
+    expect(Workout.group(rows).last.note, '调整握距');
+    expect(rows.last.finished, day);
+    expect(rows.last.summary, '5 kg × 7 次');
+    await correct(SetCorrection.delete(rows.last));
+    expect(rows, hasLength(1));
+  });
+
+  test('场次备注独立于结束标记，旧记录按本地日期隔离，清空后删除不恢复', () async {
+    final yesterday = day.subtract(const Duration(days: 1));
+    await log.save([
+      TrainingSet(name, 40, 8, day),
+      TrainingSet(name, 40, 8, day.subtract(const Duration(minutes: 1))),
+      TrainingSet(name, 40, 8, day.subtract(const Duration(minutes: 2))),
+      TrainingSet(name, 20, 8, yesterday, note: '昨天'),
+    ]);
+    final id = workoutKey((await log.read()).first);
+    var rows = await log.saveNote(id, '今天');
+    rows = await log.saveCorrection(
+      rows,
+      SetCorrection.delete(rows.first).apply(rows, day),
+    );
+    expect(rows.first.note, '今天');
+    expect(rows.first.finished, isNull);
+    rows = await log.saveNote(id, '  ');
+    await log.saveCorrection(
+      rows,
+      SetCorrection.delete(rows.first).apply(rows, day),
+    );
+    final visits = Workout.group(await log.read());
+    expect(visits.first.note, isNull);
+    expect(visits.last.note, '昨天');
+  });
+
+  test('备注后继续速记同动作，整项移除保留同场其他动作的备注', () async {
+    final first = TrainingSet('引体向上', 0, 8, day, workout: 'live');
+    final before = TrainingSet(
+      name,
+      40,
+      8,
+      day.add(const Duration(minutes: 1)),
+      workout: 'live',
+      note: '握距',
+    );
+    final now = day.add(const Duration(minutes: 2));
+    final last = TrainingSet(name, 40, 9, now, workout: 'live');
+    final logged = [last, before, first];
+    await log.save(logged);
+    await log.saveCorrection(
+      logged,
+      SetCorrection.edit(last, 42, 9).apply(logged, now),
+    );
+    final rows = await log.read();
+    final next = removeTodayExercise(
+      rows,
+      rows.where((s) => s.exercise == name).toList(),
+      now,
+    );
+    await log.saveCorrection(rows, next);
+    expect((await log.read()).single.note, '握距');
+  });
+
+  test('可用 Workout 对象保存场次备注，不误改其他场次', () async {
+    final other = TrainingSet(name, 30, 10, day, workout: 'other');
+    final current = TrainingSet(
+      name,
+      40,
+      8,
+      day.add(const Duration(minutes: 1)),
+      workout: 'current',
+    );
+    await log.save([other, current]);
+    final visit = Workout.group([other, current]).first;
+    final changed = await log.saveWorkoutNote(visit, '主场记录');
+    expect(changed.first.note, '主场记录');
+    expect(changed.last.note, isEmpty);
   });
 }

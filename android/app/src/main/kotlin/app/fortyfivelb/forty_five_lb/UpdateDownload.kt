@@ -40,7 +40,10 @@ internal class UpdateDownload(
     private val size: Long,
     private val digest: String,
     private val progress: (Long, Long) -> Unit,
-    private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }
+    private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
+    private val mirror: String? = null,
+    private val allowedMirror: String = mirrorHost,
+    private val status: (String) -> Unit = {}
 ) {
     private val dir = File(root, digest)
     private val data = File(dir, "payload.apk")
@@ -50,7 +53,9 @@ internal class UpdateDownload(
     private val durable = LongArray(count)
     private val active = ConcurrentHashMap.newKeySet<HttpURLConnection>()
     private val failure = AtomicReference<Throwable>()
-    @Volatile private var direct: URL? = null
+    private val direct = ConcurrentHashMap<String, URL>()
+    private var routes = listOf(source)
+    @Volatile private var preferred = source
     @Volatile private var cancelled = false
     private var sample = 0L
     private var last = 0L
@@ -66,7 +71,7 @@ internal class UpdateDownload(
         for (connection in active) runCatching { connection.disconnect() }
     }
     private fun checkActive() {
-        if (cancelled || failure.get() != null) throw IOException("stopped")
+        if (Thread.currentThread().isInterrupted || cancelled || failure.get() != null) throw IOException("stopped")
     }
 
     private fun start(index: Int) = size * index / count
@@ -107,6 +112,42 @@ internal class UpdateDownload(
         progress(done, rate)
     }
 
+    private fun probe(route: String): Long {
+        val bytes = minOf(size, 65536L)
+        val begin = System.nanoTime()
+        var first = 0L
+        request(route, 0, bytes, true, true) { http ->
+            require(http.responseCode == 206 &&
+                http.getHeaderField("Content-Range") == "bytes 0-${bytes-1}/$size")
+            require(http.contentEncoding == null || http.contentEncoding.equals("identity", true))
+            http.getHeaderField("Content-Length")?.let { require(it.toLongOrNull() == bytes) }
+            http.inputStream.use { input ->
+                val buffer = ByteArray(8192)
+                var left = bytes
+                while (left > 0) {
+                    checkActive()
+                    val n = input.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
+                    if (n <= 0) throw IOException("probe")
+                    if (first == 0L) first = System.nanoTime()
+                    left -= n
+                }
+                require(input.read() == -1)
+            }
+        }
+        // Estimate time to receive 1 MiB, including the initial handshake once.
+        return first - begin + (System.nanoTime() - first) * MIB / bytes
+    }
+
+    private fun selectRoute() {
+        val other = mirror ?: return
+        status("probe")
+        val candidates = listOf(source, other)
+        val scores = race(candidates, 4500, 650) { it to probe(it) }.toMap()
+        routes = candidates.sortedBy { scores[it] ?: Long.MAX_VALUE }
+        preferred = routes.first()
+        status(if (preferred == source) "github" else "mirror")
+    }
+
     fun fetch(): File {
         require(size in 1..512*MIB && digest.matches(Regex("[a-f0-9]{64}")))
         if (!dir.isDirectory && !dir.mkdirs()) throw IOException("storage")
@@ -115,6 +156,7 @@ internal class UpdateDownload(
         report(0, offsets[0], true)
         val first = offsets.indices.firstOrNull { offsets[it] < length(it) } ?: return data
         if (dir.usableSpace < size - offsets.sum() + 8*MIB) throw LowSpace()
+        selectRoute()
         val pool = ThreadPoolExecutor(1, count, 0L, TimeUnit.SECONDS, LinkedBlockingQueue())
         var launched = false
         try {
@@ -139,7 +181,7 @@ internal class UpdateDownload(
         val error = failure.get()
         if (error is NoRanges && !cancelled) {
             failure.set(null)
-            direct = null
+            direct.clear()
             transfer(0, false) {}
         } else if (error != null) throw error
         checkActive()
@@ -151,19 +193,20 @@ internal class UpdateDownload(
     }
 
     private fun transfer(index: Int, ranged: Boolean, onRange: (Boolean) -> Unit) {
+        var route = preferred
         for (attempt in 0..2) {
             checkActive()
             val from = if (ranged) start(index) + offsets[index] else 0
             val end = if (ranged) start(index+1) else size
             if (from == end) return
             try {
-                request(from, end, ranged) { http ->
+                request(route, from, end, ranged, false) { http ->
                     val partial = http.responseCode == 206
                     if (partial) {
                         require(ranged && http.getHeaderField("Content-Range") == "bytes $from-${end-1}/$size")
                     } else {
                         require(http.getHeaderField("Content-Range") == null)
-                        if (ranged && (from != 0L || attempt > 0)) throw NoRanges()
+                        if (ranged && (mirror != null || from != 0L || attempt > 0)) throw NoRanges()
                         rangeIgnored = true
                     }
                     val bytes = if (partial) end-from else size
@@ -178,11 +221,20 @@ internal class UpdateDownload(
                     copy(http, index, if (partial) from else 0L, bytes, partial, attempt, onRange)
                 }
                 return
-            } catch (e: IOException) {
-                if (e is NoRanges || e is LowSpace || attempt == 2 || !ranged || rangeIgnored) throw e
+            } catch (e: Exception) {
+                if (e !is IOException && e !is IllegalArgumentException) throw e
+                if (e is LowSpace || attempt == 2 || rangeIgnored ||
+                    (mirror == null && (e is NoRanges || e is IllegalArgumentException || !ranged))) throw e
                 if (dir.usableSpace < 4*MIB) throw LowSpace()
                 checkActive()
-                direct = null
+                direct.remove(route)
+                if (mirror != null) {
+                    route = routes.first { it != route }
+                    if (preferred != route) {
+                        preferred = route
+                        status(if (route == source) "switchGithub" else "switchMirror")
+                    }
+                }
                 Thread.sleep(250L * (attempt+1))
             }
         }
@@ -240,23 +292,24 @@ internal class UpdateDownload(
         }
     }
 
-    private fun request(from: Long, end: Long, ranged: Boolean, read: (HttpURLConnection) -> Unit) {
-        var url = direct ?: URI(source).toURL()
+    private fun request(route: String, from: Long, end: Long, ranged: Boolean, probing: Boolean, read: (HttpURLConnection) -> Unit) {
+        val hosts = if (route == mirror) setOf(allowedMirror) else assetHosts
+        var url = direct[route] ?: URI(route).toURL()
         repeat(5) {
-            require(url.protocol == "https" && url.host in assetHosts && url.port in listOf(-1,443) && url.userInfo == null)
+            validateUrl(url, hosts)
             val http = open(url)
             active.add(http)
             try {
                 checkActive()
                 http.instanceFollowRedirects = false
-                http.connectTimeout = 10000
-                http.readTimeout = 12000
+                http.connectTimeout = if (probing) 3000 else 6000
+                http.readTimeout = if (probing) 3000 else 7000
                 http.setRequestProperty("User-Agent", "My-Gym-Updater")
                 http.setRequestProperty("Accept-Encoding", "identity")
                 if (ranged) http.setRequestProperty("Range", "bytes=$from-${end-1}")
                 when (http.responseCode) {
                     200,206 -> {
-                        direct = url
+                        direct[route] = url
                         read(http)
                         return
                     }

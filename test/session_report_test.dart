@@ -1,3 +1,4 @@
+import 'package:forty_five_lb/floor_theme.dart';
 import 'package:forty_five_lb/workout_duration.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/brand_theme.dart';
@@ -80,7 +81,7 @@ void main() {
   testWidgets('分享图使用纯黑背景、白色主数字和原标志', (t) async {
     await t.pumpWidget(
       MaterialApp(
-        theme: buildBrandTheme(),
+        theme: FloorTheme.theme(Brightness.light),
         home: Scaffold(
           body: ReportCard(
             date: later.first.time,
@@ -96,10 +97,18 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.image(brandLogo), findsOneWidget);
-    expect(t.widget<Text>(find.text('75')).style?.color, bodyWhite);
+    expect(find.text('75 kg × 8'), findsOneWidget);
+    expect(find.text('总训练量'), findsOneWidget);
+    for (final label in ['训练完成', '1800', '20m', '3', '1']) {
+      expect(t.widget<Text>(find.text(label)).style?.color, bodyWhite);
+    }
+    expect(
+      find.byWidgetPredicate((w) => w is Material && w.color == panel),
+      findsOneWidget,
+    );
     expect(
       find.ancestor(
-        of: find.text('75'),
+        of: find.text('1800'),
         matching: find.byWidgetPredicate(
           (w) => w is ColoredBox && w.color == inkBlack,
         ),
@@ -107,6 +116,55 @@ void main() {
       findsOneWidget,
     );
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('无纪录时按本场负重或总次数展示，卡片时长精确到分钟', (t) async {
+    const lb = GymOptions(pounds: true);
+    for (final (kg, duration, time) in [
+      (999.5, const Duration(hours: 1, minutes: 25, seconds: 54), '1h 25m'),
+      (0.0, const Duration(minutes: 25, seconds: 54), '25m'),
+      (0.0, const Duration(seconds: 54), '<1m'),
+    ]) {
+      final sets = visit(8, kg, [99, 99, 99]);
+      final timing = WorkoutDuration(Workout.group(sets))..duration = duration;
+      for (final export in [false, true]) {
+        await t.pumpWidget(
+          MaterialApp(
+            theme: FloorTheme.theme(Brightness.light),
+            home: Scaffold(
+              body: SizedBox(
+                width: 288,
+                height: 360,
+                child: ReportCard(
+                  date: sets.first.time,
+                  timing: timing,
+                  reports: LiftReport.build(
+                    sets,
+                    [...sets, ...later],
+                    lb,
+                    single: true,
+                  ),
+                  sets: sets,
+                  options: lb,
+                  figure: DemoFigure.male,
+                  export: export,
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(find.text(time), findsOneWidget);
+        expect(find.text(timing.text), findsNothing);
+        expect(
+          find.text(kg == 0 ? '297' : lb.weight(kg * 297)),
+          findsOneWidget,
+        );
+        expect(find.text(kg == 0 ? '次' : 'lb'), findsOneWidget);
+        expect(find.text('个人重量新高'), findsNothing);
+        expect(t.takeException(), isNull);
+      }
+    }
   });
 
   testWidgets('小屏成绩单显示同重量提升及下一场目标', (t) async {
@@ -132,7 +190,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('45 LB'), findsNothing);
-    expect(find.text('+4'), findsOneWidget);
+    expect(find.text('1920'), findsOneWidget);
+    expect(find.text('同重量突破'), findsOneWidget);
     expect(find.textContaining('28 → 32 次'), findsOneWidget);
     expect(find.textContaining('争取合计 33 次'), findsOneWidget);
     expect(t.takeException(), isNull);
@@ -162,7 +221,7 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.text('个人重量新高'), findsOneWidget);
-    expect(find.text('75'), findsOneWidget);
+    expect(find.text('1800'), findsOneWidget);
     await t.ensureVisible(find.text('动作明细'));
     await t.pumpAndSettle();
     expect(find.text('动作明细').hitTestable(), findsOneWidget);

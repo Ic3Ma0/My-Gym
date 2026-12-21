@@ -10,6 +10,8 @@ class AppUpdate extends ChangeNotifier {
   static const _channel = MethodChannel('45lb/update');
   String version = '…';
   String message = '';
+  bool probing = false;
+  String route = '';
   String? next;
   String notes = '';
   int size = 0;
@@ -38,6 +40,8 @@ class AppUpdate extends ChangeNotifier {
     if (!downloading || cancelling || verifying || size <= 0) return;
     bytes = received.clamp(0, size);
     speed = perSecond;
+    probing = false;
+    route = '';
     progress = bytes * 100 ~/ size;
     _silence?.cancel();
     _silence = Timer(const Duration(seconds: 3), () {
@@ -64,6 +68,18 @@ class AppUpdate extends ChangeNotifier {
       if (call.method == 'progress' && downloading && !cancelling) {
         final data = call.arguments as Map;
         receive(data['bytes'] as int, data['speed'] as int);
+      } else if (call.method == 'route' && downloading && !cancelling) {
+        probing = call.arguments == 'probe';
+        route = switch (call.arguments) {
+          'probe' => '正在测速，自动选择线路…',
+          'github' => 'GitHub 线路',
+          'mirror' => '备用线路',
+          'switchGithub' => '原线路不稳定，已切换至 GitHub',
+          'switchMirror' => '原线路不稳定，已切换至备用线路',
+          _ => '',
+        };
+        speed = 0;
+        notifyListeners();
       } else if (call.method == 'verifying' && downloading && !cancelling) {
         verifying = true;
         _silence?.cancel();
@@ -94,6 +110,8 @@ class AppUpdate extends ChangeNotifier {
     if (busy) return;
     busy = true;
     downloading = action == 'download';
+    probing = false;
+    route = '';
     progress = bytes = speed = 0;
     verifying = false;
     message = auto || downloading
@@ -198,7 +216,8 @@ class UpdateCard extends StatelessWidget {
                     if (u.message.isNotEmpty)
                       Semantics(liveRegion: true, child: Text(u.message)),
                     if (u.downloading) ...[
-                      Text(u.transfer),
+                      if (u.route.isNotEmpty && !u.verifying) Text(u.route),
+                      if (!u.probing || u.verifying) Text(u.transfer),
                       const SizedBox(height: 8),
                       LinearProgressIndicator(
                         value: u.verifying ? null : u.progress / 100,

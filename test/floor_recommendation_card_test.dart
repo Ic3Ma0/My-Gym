@@ -12,7 +12,11 @@ void main() {
   const name = '平板杠铃卧推';
   final card = find.byKey(const ValueKey(name));
   final labels = find.descendant(of: card, matching: find.byType(Text));
-  Future<void> launch(WidgetTester t, List<(double, int)> history) async {
+  Future<MemoryLog> launch(
+    WidgetTester t,
+    List<(double, int)> history, {
+    ThemeMode mode = ThemeMode.light,
+  }) async {
     final day = DateTime.now().subtract(const Duration(days: 2));
     final log = MemoryLog()
       ..rows = [
@@ -28,6 +32,7 @@ void main() {
       ];
     await t.pumpWidget(
       TrainingApp(
+        initialMode: mode,
         log: log,
         gymStore: MemoryGym()
           ..options = const GymOptions(floorSelection: {TrainingFocus.chest}),
@@ -39,6 +44,7 @@ void main() {
     await t.pumpAndSettle();
     await t.ensureVisible(card);
     await t.pumpAndSettle();
+    return log;
   }
 
   testWidgets('无历史只显示名称，保留缩略图和占用菜单', (t) async {
@@ -54,25 +60,67 @@ void main() {
     expect(find.text('训练凳 暂时被占用'), findsOneWidget);
   });
 
-  testWidgets('同重记录紧凑展示，点动作仍可查看目标并速记', (t) async {
-    await launch(t, [(45, 8), (45, 9), (45, 9)]);
-    expect(t.widgetList<Text>(labels).map((w) => w.data), [
-      name,
-      '上次 45 kg × 8/9/9',
-    ]);
-    await t.tap(find.text(name));
-    await t.pumpAndSettle();
-    expect(find.byTooltip('增加目标组数'), findsNothing);
-    await t.tap(find.bySemanticsLabel(RegExp('本场已完成 [0-9]+ 组，目标 3 组')));
-    await t.pumpAndSettle();
-    expect(find.text('确定 · 3 组'), findsOneWidget);
-    await t.tap(find.text('取消'));
-    await t.pumpAndSettle();
-    expect(
-      find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 45 kg')),
-      findsOneWidget,
-    );
-  });
+  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets('同重记录紧凑展示，点动作仍可查看目标并速记 $mode', (t) async {
+      final log = await launch(t, [(45, 8), (45, 9), (45, 9)], mode: mode);
+      expect(t.widgetList<Text>(labels).map((w) => w.data), [
+        name,
+        '上次 45 kg × 8/9/9',
+      ]);
+      await t.tap(find.text(name));
+      await t.binding.setSurfaceSize(const Size(320, 740));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await t.pumpAndSettle();
+      expect(find.byTooltip('增加目标组数'), findsNothing);
+      Finder goal(int done, int total) =>
+          find.bySemanticsLabel('本场已完成 $done 组，目标 $total 组');
+      Finder record(int n) => find.bySemanticsLabel(RegExp('记下第 $n 组 · 45 kg'));
+      Future<void> tap(Finder control) async {
+        await t.ensureVisible(control);
+        await t.pumpAndSettle();
+        await t.tap(control);
+        await t.pumpAndSettle();
+      }
+
+      void checkGoal(int done, int total) {
+        expect(goal(done, total), findsOneWidget);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.textContaining('确定 ·'), findsNothing);
+      }
+
+      await tap(goal(0, 3));
+      checkGoal(0, 3);
+      await t.drag(goal(0, 3), const Offset(-80, 0));
+      await t.pumpAndSettle();
+      checkGoal(0, 1);
+      await tap(record(1));
+      if (find.byTooltip('跳过休息').evaluate().isNotEmpty) {
+        await tap(find.byTooltip('跳过休息'));
+      }
+      checkGoal(1, 1);
+      final saved = log.rows;
+      expect(saved, hasLength(4));
+      expect(saved.first.exercise, name);
+      expect(saved.first.kg, 45);
+      expect(saved.first.finished, isNull);
+      await tap(find.text('加练一组'));
+      checkGoal(1, 2);
+      await t.ensureVisible(goal(1, 2));
+      await t.pumpAndSettle();
+      final swipe = await t.startGesture(t.getCenter(goal(1, 2)));
+      await swipe.moveBy(const Offset(40, 0));
+      await t.pump();
+      checkGoal(1, 3);
+      await swipe.up();
+      await t.pumpAndSettle();
+      checkGoal(1, 3);
+      await t.drag(goal(1, 3), const Offset(-40, 0));
+      await t.pumpAndSettle();
+      checkGoal(1, 2);
+      expect(log.rows, same(saved));
+      expect(record(2), findsOneWidget);
+    });
+  }
 
   testWidgets('变重记录明确展示末组', (t) async {
     await launch(t, [(90, 8), (80, 8)]);

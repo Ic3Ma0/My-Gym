@@ -7,6 +7,7 @@ import 'package:forty_five_lb/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'memory_training_stores.dart';
+import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
 
 void main() {
   late MemoryLog log;
@@ -64,19 +65,21 @@ void main() {
       find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 5 kg × 9 次')),
       findsOneWidget,
     );
-    await t.tap(find.byTooltip('撤销上一组'));
+    await t.tap(find.text('今日训练'));
     await t.pumpAndSettle();
+    await deleteLatestSetAndClose(t);
     expect(log.rows, isEmpty);
   });
-  testWidgets('提前记组替换计时，撤销不恢复上一个倒计时，减到零仅结束休息', (t) async {
+  testWidgets('提前记组替换计时，删除末组不恢复上一个倒计时，减到零仅结束休息', (t) async {
     await open(t, seconds: 15);
     await tap(t, save);
     await tap(t, '暂停');
     await tap(t, save);
     expect(find.text('暂停'), findsOneWidget);
     expect(log.rows, hasLength(2));
-    await t.tap(find.byTooltip('撤销上一组'));
+    await t.tap(find.text('今日训练'));
     await t.pumpAndSettle();
+    await deleteLatestSetAndClose(t);
     expect(rest, findsNothing);
     expect(log.rows, hasLength(1));
     await tap(t, save);

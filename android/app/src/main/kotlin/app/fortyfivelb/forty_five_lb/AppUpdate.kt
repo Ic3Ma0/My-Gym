@@ -17,13 +17,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.ZipFile
 
-private const val latest = "https://api.github.com/repos/Ic3Ma0/My-Gym/releases/latest"
-private const val releases = "https://github.com/Ic3Ma0/My-Gym/releases/download/"
-private val hosts = setOf("api.github.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
-
-private data class Release(val version: String, val code: Long, val size: Long,
-                           val digest: String, val url: String, val notes: String, val abi: String? = null)
-
 private val PackageInfo.code get() = if (Build.VERSION.SDK_INT >= 28) longVersionCode else versionCode.toLong()
 private val PackageInfo.signers get() = if (Build.VERSION.SDK_INT >= 28)
     signingInfo?.apkContentsSigners else signatures
@@ -41,7 +34,7 @@ internal class AppUpdate(private val activity: Activity, engine: FlutterEngine) 
     @Volatile private var job: UpdateDownload? = null
     private var busy = false
     @Volatile private var cancelled = false
-    @Volatile private var connection: HttpURLConnection? = null
+
 
     init {
         channel.setMethodCallHandler { call, result ->
@@ -50,8 +43,6 @@ internal class AppUpdate(private val activity: Activity, engine: FlutterEngine) 
                 "cancel" -> {
                     cancelled = true
                     job?.cancel()
-                    val active = connection
-                    Thread { active?.disconnect() }.start()
                     result.success(null)
                 }
                 "check", "download", "install", "universal" -> {
@@ -95,59 +86,70 @@ internal class AppUpdate(private val activity: Activity, engine: FlutterEngine) 
         }
     }
 
-    private fun <T> request(address: String, read: (HttpURLConnection) -> T): T {
+    private fun catalog(address: String): Catalog {
+        val github = address == latest
+        val hosts = setOf(if (github) "api.github.com" else mirrorHost)
         var url = URL(address)
-        repeat(5) {
-            require(url.protocol == "https" && url.host in hosts && url.port in listOf(-1,443) && url.userInfo == null)
+        repeat(4) {
+            validateUrl(url, hosts)
             val http = url.openConnection() as HttpURLConnection
-            connection = http
             try {
-                check(!cancelled)
                 http.instanceFollowRedirects = false
-                http.connectTimeout = 12000
-                http.readTimeout = 20000
+                http.connectTimeout = 4500
+                http.readTimeout = 6000
                 http.setRequestProperty("User-Agent", "My-Gym-Updater")
                 when (http.responseCode) {
-                    200 -> return read(http)
-                    301,302,303,307,308 -> url = URL(url, http.getHeaderField("Location"))
-                    404 -> if (address == latest) return read(http) else throw java.io.IOException()
+                    200 -> {
+                        val raw = http.inputStream.bufferedReader().use { reader ->
+                            val buffer = CharArray(4096)
+                            buildString {
+                                while (true) {
+                                    if (Thread.currentThread().isInterrupted) throw java.io.IOException()
+                                    val n = reader.read(buffer)
+                                    if (n < 0) break
+                                    require(length + n <= 512000)
+                                    append(buffer, 0, n)
+                                }
+                            }
+                        }
+                        try {
+                            if (github) return parse(raw)
+                            val envelope = JSONObject(raw)
+                            fun decode(value: String) = android.util.Base64.decode(value, android.util.Base64.DEFAULT)
+                            val payload = decode(envelope.getString("payload"))
+                            verifyManifest(payload, decode(envelope.getString("signature")), decode(manifestKey))
+                            return parse(String(payload, Charsets.UTF_8))
+                        } catch (e: Exception) {
+                            throw IllegalArgumentException("manifest", e)
+                        }
+                    }
+                    301,302,303,307,308 -> url = URL(url, requireNotNull(http.getHeaderField("Location")))
                     else -> throw java.io.IOException()
                 }
             } finally {
-                connection = null
                 http.disconnect()
             }
         }
-        error("redirects")
+        throw java.io.IOException("redirects")
     }
 
     private fun checkLatest(auto: Boolean): Map<String,Any>? {
         val now = System.currentTimeMillis()
         directory.listFiles()?.filter { now - it.lastModified() > 7 * 86400000L }?.forEach { it.delete() }
         partials.listFiles()?.filter { now - it.lastModified() > 7 * 86400000L }?.forEach { it.deleteRecursively() }
-        val cached = prefs.getString("latest", null)
-        val raw = if (auto && now - prefs.getLong("time", 0) in 0L until 86400000L) {
-            cached ?: return null
-        } else {
-            prefs.edit().putLong("time", now).apply()
-            request(latest) { http ->
-                if (http.responseCode == 404) "" else http.inputStream.bufferedReader().use { reader ->
-                    buildString {
-                        val buffer = CharArray(4096)
-                        while (true) {
-                            val n = reader.read(buffer)
-                            if (n < 0) break
-                            require(length + n <= 512000)
-                            append(buffer, 0, n)
-                        }
-                    }
-                }
-            }
+        val cached = prefs.getString("latest", null)?.let { runCatching { parse(it) }.getOrNull() }
+        val floor = maxOf(prefs.getLong("highest", 0), cached?.full?.code ?: 0)
+        val next = if (auto && cached != null && cached.full.code >= floor &&
+            now - prefs.getLong("time", 0) in 0L until 86400000L) cached else {
+            val addresses = listOfNotNull(latest, mirrorRoot?.plus("latest.json"))
+            val results = race(addresses, 11000, 1200, ::catalog)
+            val best = selectCatalog(results, cached, floor)
+            prefs.edit().putLong("time", now).putLong("highest", best.full.code)
+                .putString("latest", best.raw).apply()
+            best
         }
-        val next = if (raw.isEmpty()) null else parse(JSONObject(raw))
-        prefs.edit().putString("latest", raw).apply()
-        if (next == null) universal = null
-        return describe(next)
+        universal = next.full.takeIf { it.code > current.code }
+        return describe(next.selected.takeIf { it.code > current.code })
     }
 
     private fun describe(next: Release?): Map<String,Any>? {
@@ -159,7 +161,8 @@ internal class AppUpdate(private val activity: Activity, engine: FlutterEngine) 
         }
     }
 
-    private fun parse(json: JSONObject): Release? {
+    private fun parse(raw: String): Catalog {
+        val json = JSONObject(raw)
         require(!json.getBoolean("draft") && !json.getBoolean("prerelease"))
         val tag = json.getString("tag_name")
         require(tag.matches(Regex("""v[0-9]+\.[0-9]+\.[0-9]+""")))
@@ -169,7 +172,6 @@ internal class AppUpdate(private val activity: Activity, engine: FlutterEngine) 
         val name = asset.getString("name")
         require(name.matches(Regex("""My-Gym-[1-9][0-9]*\.apk""")))
         val code = name.removePrefix("My-Gym-").removeSuffix(".apk").toLong()
-        if (code <= current.code) return null
         fun candidate(item: JSONObject, abi: String?): Release {
             val size = item.getLong("size")
             val digest = item.getString("digest")
@@ -179,14 +181,13 @@ internal class AppUpdate(private val activity: Activity, engine: FlutterEngine) 
             return Release(tag.drop(1), code, size, digest.drop(7), url, json.optString("body").take(3000), abi)
         }
         val full = candidate(asset, null)
-        universal = full
-        val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: return full
-        if (abi !in setOf("arm64-v8a", "armeabi-v7a", "x86_64")) return full
-        val split = (0 until assets.length()).map { assets.getJSONObject(it) }
-            .singleOrNull { it.optString("name") == "My-Gym-$code-$abi.bin" } ?: return full
-        return runCatching { candidate(split, abi) }.getOrNull()?.takeIf {
-            it.size < full.size && it.digest != full.digest
-        } ?: full
+        val abi = Build.SUPPORTED_ABIS.firstOrNull()
+        val split = if (abi in setOf("arm64-v8a", "armeabi-v7a", "x86_64"))
+            (0 until assets.length()).map { assets.getJSONObject(it) }
+                .singleOrNull { it.optString("name") == "My-Gym-$code-$abi.bin" } else null
+        val selected = split?.let { runCatching { candidate(it, abi) }.getOrNull() }
+            ?.takeIf { it.size < full.size && it.digest != full.digest } ?: full
+        return Catalog(raw, full, selected)
     }
 
     private fun file(r: Release) = File(directory, r.digest + ".apk")
@@ -197,6 +198,10 @@ internal class AppUpdate(private val activity: Activity, engine: FlutterEngine) 
         val worker = UpdateDownload(partials, r.url, r.size, r.digest, { done, rate ->
             activity.runOnUiThread {
                 if (!cancelled) channel.invokeMethod("progress", mapOf("bytes" to done, "speed" to rate))
+            }
+        }, mirror = mirrorRoot?.plus(r.url.removePrefix(releases)), status = { route ->
+            activity.runOnUiThread {
+                if (!cancelled) channel.invokeMethod("route", route)
             }
         })
         job = worker

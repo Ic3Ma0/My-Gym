@@ -14,6 +14,7 @@ import 'package:forty_five_lb/training_page.dart';
 import 'package:forty_five_lb/workout.dart';
 
 import 'memory_training_stores.dart';
+import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
 
 const flat = '平板哑铃卧推', incline = '上斜哑铃卧推';
 
@@ -36,7 +37,7 @@ void main() {
     expect(await BenchPreferences(directory: dir).read(), isTrue);
     expect((await log.read()).single.summary, '20 kg × 9 次');
   });
-  testWidgets('窄屏大字、女性回退、纵向拖动不调值，折叠后保留真实记组和撤销', (t) async {
+  testWidgets('窄屏大字、女性回退、纵向拖动不调值，折叠后保留真实记组和删除末组', (t) async {
     const storage = MethodChannel('45lb/storage');
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       storage,
@@ -86,14 +87,12 @@ void main() {
     await scroll('reps', -27);
     await t.ensureVisible(find.bySemanticsLabel('本场已完成 0 组，目标 3 组'));
     await t.pumpAndSettle();
-    for (final f in [
-      find.bySemanticsLabel('本场已完成 0 组，目标 3 组'),
-      find.byKey(const ValueKey('set-goal-4')),
-      find.text('确定 · 4 组'),
-    ]) {
-      await t.tap(f);
-      await t.pumpAndSettle();
-    }
+    final bar = find.bySemanticsLabel(RegExp('本场已完成 .*，目标 .* 组'));
+    await t.ensureVisible(bar);
+    await t.pumpAndSettle();
+    await t.drag(bar, Offset(40, 0));
+    await t.pumpAndSettle();
+
     expect(value('reps'), 9);
     expect(find.bySemanticsLabel('本场已完成 0 组，目标 4 组'), findsOneWidget);
     expect(log.rows, isEmpty);
@@ -106,8 +105,9 @@ void main() {
     expect(log.rows.single.reps, 9);
     expect(log.rows.single.kg, closeTo(old + 2.25, .00001));
     expect(find.bySemanticsLabel('本场已完成 1 组，目标 4 组'), findsOneWidget);
-    await t.tap(find.byTooltip('撤销上一组'));
+    await t.tap(find.text('今日训练'));
     await t.pumpAndSettle();
+    await deleteLatestSetAndClose(t);
     expect(log.rows, isEmpty);
     expect(t.takeException(), isNull);
   });
@@ -203,8 +203,9 @@ void main() {
       await t.tap(find.byTooltip('跳过休息'));
       await checkFrames(resting: false);
       expect(log.rows.map((r) => r.reps), [9, 8]);
-      await t.tap(find.byTooltip('撤销上一组'));
+      await t.tap(find.text('今日训练'));
       await t.pumpAndSettle();
+      await deleteLatestSetAndClose(t);
       await t.tap(find.text('第 2 组'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 48));

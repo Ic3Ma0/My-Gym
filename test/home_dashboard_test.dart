@@ -43,10 +43,12 @@ void main() {
   Future<void> launch(
     WidgetTester t,
     MemoryGym gym,
-    List<TrainingSet> rows,
-  ) async {
+    List<TrainingSet> rows, {
+    ThemeMode mode = ThemeMode.light,
+  }) async {
     await t.pumpWidget(
       TrainingApp(
+        initialMode: mode,
         gymStore: gym,
         log: MemoryLog()..rows = rows,
         figureStore: MemoryFigureStore(DemoFigure.female),
@@ -131,7 +133,7 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('窄屏五个入口单行显示，首次没有默认部位或推荐，手动选动作可返回 Home', (t) async {
+  testWidgets('窄屏四个入口单行显示，首次没有默认部位或推荐，手动选动作可返回 Home', (t) async {
     await t.binding.setSurfaceSize(const Size(320, 568));
     addTearDown(() => t.binding.setSurfaceSize(null));
     final gym = MemoryGym();
@@ -140,7 +142,7 @@ void main() {
       t.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       2,
     );
-    for (final name in ['Floor', 'Week', 'Home', 'Progress', 'Me']) {
+    for (final name in ['Floor', 'Week', 'Home', 'Progress']) {
       expect(t.getSize(find.text(name)).height, lessThan(18));
     }
     final title = t.widget<Text>(find.text('My Gym')).style!;
@@ -179,9 +181,9 @@ void main() {
     await t.tap(find.byTooltip('关闭'));
     await t.pumpAndSettle();
     await tap(t, 'Floor');
-    expect(find.text('今日推荐'), findsNothing);
-    expect(find.text('平板杠铃卧推'), findsNothing);
-    await tap(t, '手动选动作');
+    expect(find.text('常用动作'), findsOneWidget);
+    expect(find.textContaining('其他可练动作'), findsOneWidget);
+    await tap(t, '添加动作');
     expect(find.text('全部动作'), findsOneWidget);
     await tap(t, 'Home');
     expect(find.text('开始训练'), findsOneWidget);
@@ -201,20 +203,31 @@ void main() {
     await tap(t, '应用选择 · 1 个部位');
     expect(gym.options.floorSelection, {TrainingFocus.back});
     expect(find.text('今日训练'), findsOneWidget);
-    expect(find.text('今日推荐'), findsOneWidget);
+    expect(find.textContaining('筛选结果'), findsOneWidget);
   });
 
-  testWidgets('当天腿部计划仍包含腿和臀，不写入手动选择', (t) async {
-    final day = DateTime.now().weekday;
-    final gym = MemoryGym()
-      ..options = GymOptions(days: {day}, dayFocus: {day: TrainingFocus.legs});
-    await launch(t, gym, []);
-    await tap(t, 'Floor');
-    expect(find.text('腿 · 0 组'), findsOneWidget);
-    expect(find.text('臀 · 0 组'), findsOneWidget);
-    expect(find.text('今日推荐'), findsOneWidget);
-    expect(gym.options.floorSelection, isEmpty);
-  });
+  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets('当天腿部计划不强制筛选，手动选择保持为空 $mode', (t) async {
+      await t.binding.setSurfaceSize(const Size(320, 740));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final day = DateTime.now().weekday;
+      final gym = MemoryGym()
+        ..options = GymOptions(
+          days: {day},
+          dayFocus: {day: TrainingFocus.legs},
+        );
+      await launch(t, gym, [], mode: mode);
+      await tap(t, 'Floor');
+      expect(gym.options.focusOn(day), TrainingFocus.legs);
+      expect(find.text('清空'), findsNothing);
+      expect(find.text('常用动作'), findsOneWidget);
+      expect(
+        t.getCenter(find.text('腿部')).dy,
+        closeTo(t.getCenter(find.text('胸部')).dy, 1),
+      );
+      expect(gym.options.floorSelection, isEmpty);
+    });
+  }
 
   testWidgets('磅制重量、肌群及继续训练均来自记录，速记和首页可切换各页', (t) async {
     await t.binding.setSurfaceSize(const Size(320, 667));
@@ -272,7 +285,8 @@ void main() {
     expect(find.text('训练进展'), findsOneWidget);
     await tap(t, 'Home');
     await tap(t, '继续训练');
-    await tap(t, 'Me');
+    await t.tap(find.byTooltip('个人中心'));
+    await t.pumpAndSettle();
     expect(find.text('我的健身房'), findsOneWidget);
   });
 
@@ -347,8 +361,9 @@ void main() {
     expect(find.textContaining('二头'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('训练部位：.*二头')), findsOneWidget);
     expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
-    await tap(t, 'Me');
-    expect(find.byIcon(Icons.person_rounded), findsOneWidget);
+    await t.tap(find.byTooltip('个人中心'));
+    await t.pumpAndSettle();
+    expect(find.text('个人中心'), findsOneWidget);
     expect(find.text('我的健身房'), findsOneWidget);
   });
 }

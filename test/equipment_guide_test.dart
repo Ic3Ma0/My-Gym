@@ -78,11 +78,13 @@ void main() {
       t
           .widgetList<NavigationDestination>(find.byType(NavigationDestination))
           .map((d) => d.label),
-      ['Floor', 'Week', 'Home', 'Progress', 'Me'],
+      ['Floor', 'Week', 'Home', 'Progress'],
     );
-    await t.tap(find.text('Me'));
+    await t.tap(find.byTooltip('个人中心'));
     await t.pumpAndSettle();
-    await t.tap(find.text('动作指导与器械图鉴'));
+    await t.ensureVisible(find.text('动作库与器械图鉴'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('动作库与器械图鉴'));
     await t.pumpAndSettle();
     await t.tap(find.text('器械图鉴'));
     await t.pumpAndSettle();
@@ -120,6 +122,9 @@ void main() {
     await t.pageBack();
     await t.pumpAndSettle();
     expect(find.text('动作指导'), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(find.text('个人中心'), findsOneWidget);
     await t.pageBack();
     await t.pumpAndSettle();
     await t.tap(find.text('Floor'));

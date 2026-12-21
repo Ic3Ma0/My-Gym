@@ -59,18 +59,7 @@ void main() {
   }
 
   Future<void> tap(WidgetTester t, String label, {bool first = false}) async {
-    final parts = label.split(' · ');
-    final matches = label == '补记一组'
-        ? find.byTooltip(label)
-        : parts.length == 2 && int.tryParse(parts.first) != null
-        ? find.bySemanticsLabel(
-            RegExp(
-              RegExp.escape(
-                '第${parts.first}组，${parts.last.replaceFirst(RegExp(r'^0 kg ×'), '自重 ×')}',
-              ),
-            ),
-          )
-        : find.text(label);
+    final matches = find.text(label);
     final f = first ? matches.first : matches.last;
     if (f.hitTestable().evaluate().isEmpty) await t.ensureVisible(f);
     await t.pumpAndSettle();
@@ -90,6 +79,25 @@ void main() {
     await tap(t, '确定');
   }
 
+  Future<void> inline(WidgetTester t, String value, String next) async {
+    final field = find.bySemanticsLabel(value).first;
+    await t.ensureVisible(field);
+    await t.pumpAndSettle();
+    await t.tap(field);
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), next);
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+  }
+
+  Future<void> add(WidgetTester t, {bool last = false}) async {
+    final f = last ? find.text('再来一组').last : find.text('再来一组').first;
+    await t.ensureVisible(f);
+    await t.pumpAndSettle();
+    await t.longPress(f);
+    await t.pumpAndSettle();
+  }
+
   testWidgets('切换前的动作可改、删、补；取消、写失败、连按不重复，原地刷新', (t) async {
     final now = DateTime.now();
     log.rows = [
@@ -98,25 +106,24 @@ void main() {
     ];
     await start(t);
     await tap(t, '今日训练');
-    await tap(t, '1 · 0 kg × 8 次');
-    await exact(t, '次数', '10');
     log.fail = true;
-    await tap(t, '保存修改');
+    await inline(t, '8 次', '10');
     expect(log.rows.last.reps, 8);
     expect(find.textContaining('未能保存'), findsOneWidget);
     log.fail = false;
-    await tap(t, '保存修改');
+    await inline(t, '8 次', '10');
     expect(log.rows.last.reps, 10);
     expect(log.rows.first.reps, 8);
-    await tap(t, '2 · 0 kg × 8 次');
-    await tap(t, '删除此组');
-    await tap(t, '取消');
+    await t.tap(find.byTooltip('删除引体向上第2组'));
+    await t.pumpAndSettle();
+    expect(log.rows.single.reps, 10);
+    await tap(t, '再来一组');
     expect(log.rows.length, 2);
-    await tap(t, '删除此组');
-    await tap(t, '确认删除');
+    await t.tap(find.byTooltip('删除引体向上第2组'));
+    await t.pumpAndSettle();
     expect(log.rows.single.reps, 10);
     expect(find.text('1/2 组'), findsOneWidget);
-    await tap(t, '补记一组', first: true);
+    await add(t);
     await exact(t, '次数', '6');
     log.wait = Completer<void>();
     final p = t.getCenter(find.text('确认补记'));
@@ -124,14 +131,14 @@ void main() {
     await t.pump();
     await t.tapAt(p);
     await t.pump();
-    expect(log.writes, 4);
+    expect(log.writes, 6);
     log.wait!.complete();
     await t.pumpAndSettle();
     expect(log.rows.first.reps, 6);
     expect(log.rows.first.exercise, pull);
     expect(log.rows.first.targetSets, 2);
     expect(find.text('2 组完成'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('第2组，自重 × 6 次')), findsOneWidget);
+    expect(find.bySemanticsLabel('6 次'), findsOneWidget);
     await tap(t, pull);
     expect(find.bySemanticsLabel('本场已完成 2 组，目标 2 组'), findsOneWidget);
     expect(find.text('加练一组'), findsOneWidget);
@@ -141,22 +148,21 @@ void main() {
     await t.tap(find.bySemanticsLabel('记下第 1 组 · 5 kg × 8 次'));
     await t.pumpAndSettle();
     await tap(t, '今日训练');
-    await tap(t, '1 · 5 kg × 8 次');
-    await exact(t, '重量', '7.5');
-    await tap(t, '保存修改');
+    await inline(t, '5 kg', '7.5');
     await tap(t, down);
     expect(find.byTooltip('撤销上一组'), findsNothing);
     expect(find.bySemanticsLabel('记下第 2 组 · 7.5 kg × 8 次'), findsOneWidget);
     await tap(t, '今日训练');
-    await tap(t, '1 · 7.5 kg × 8 次');
-    await tap(t, '删除此组');
-    await tap(t, '确认删除');
-    await tap(t, '补记一组');
+    await t.tap(find.byTooltip('删除高位下拉第1组'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('补记一组').first);
+    await t.pumpAndSettle();
     await exact(t, '重量', '0');
     await exact(t, '次数', '6');
     await tap(t, '确认补记');
     await tap(t, down);
     expect(log.rows.single.supplemental, isTrue);
+    expect(log.rows.single.exercise, down);
     expect(find.byTooltip('跳过休息'), findsNothing);
     expect(find.bySemanticsLabel('本场已完成 1 组，目标 3 组'), findsOneWidget);
   });
@@ -173,18 +179,18 @@ void main() {
     ];
     await start(t, pounds: true, scale: 1.5);
     await tap(t, '今日训练');
-    await tap(t, '1 · 15.7 lb × 9 次');
+    expect(find.bySemanticsLabel('15.7 lb'), findsOneWidget);
     t.view.viewInsets = const FakeViewPadding(bottom: 255);
-    await exact(t, '次数', '0');
-    expect(find.text('次数须为正整数'), findsOneWidget);
+    await t.pumpAndSettle();
+    await inline(t, '9 次', '0');
+    expect(find.textContaining('输入无效'), findsOneWidget);
     expect(log.writes, 0);
-    await exact(t, '次数', '12');
-    await tap(t, '保存修改');
+    await inline(t, '9 次', '12');
     t.view.resetViewInsets();
     await t.pumpAndSettle();
     expect(log.rows.last.kg, 7.125);
     expect(log.rows.last.reps, 12);
-    await tap(t, '补记一组', first: true);
+    await add(t, last: true);
     await exact(t, '重量', '22');
     await tap(t, '确认补记');
     expect(log.rows.first.workout, 'first');

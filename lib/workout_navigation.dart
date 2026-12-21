@@ -24,7 +24,7 @@ class WorkoutNavigation extends StatelessWidget {
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
     )..layout();
-    final width = barWidth / 5;
+    final width = barWidth / 4;
     final size = 12 * ((width - 2) / measure.width).clamp(0.0, 1.0);
     measure.dispose();
     return WidgetStateProperty.resolveWith(
@@ -49,10 +49,10 @@ class WorkoutNavigation extends StatelessWidget {
         builder: (context, box) => Stack(
           children: [
             PositionedDirectional(
-              start: index * box.maxWidth / 5,
+              start: index * box.maxWidth / 4,
               top: 0,
               bottom: 0,
-              width: box.maxWidth / 5,
+              width: box.maxWidth / 4,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: context.accentGold.withValues(alpha: .12),
@@ -93,11 +93,6 @@ class WorkoutNavigation extends StatelessWidget {
                 const NavigationDestination(
                   icon: Icon(Icons.bar_chart_rounded),
                   label: 'Progress',
-                ),
-                const NavigationDestination(
-                  icon: Icon(Icons.person_outline_rounded),
-                  selectedIcon: Icon(Icons.person_rounded),
-                  label: 'Me',
                 ),
               ],
             ),

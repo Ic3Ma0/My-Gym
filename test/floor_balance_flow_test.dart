@@ -11,6 +11,16 @@ import 'memory_figure_store.dart';
 import 'memory_training_stores.dart';
 
 void main() {
+  void expectCount(String name, int count) {
+    expect(
+      find.descendant(
+        of: find.widgetWithText(OutlinedButton, name),
+        matching: find.text('$count 组'),
+      ),
+      findsOneWidget,
+    );
+  }
+
   test('一次复合训练只记一组，Week 和 Floor 共用协同肌群覆盖', () {
     final now = DateTime(2026, 11, 30, 12);
     final d = TrainingOverview([TrainingSet('平板杠铃卧推', 30, 10, now)], now);
@@ -66,20 +76,22 @@ void main() {
     }
 
     await launch();
-    await tap(find.text('选择部位'));
+    await tap(find.byTooltip('训练部位'));
     await tap(find.widgetWithText(OutlinedButton, '胸'));
     expect(
       t
           .widget<FilledButton>(find.widgetWithText(FilledButton, '应用选择'))
           .onPressed,
-      isNull,
+      isNotNull,
     );
     await tap(find.byTooltip('关闭'));
-    expect(find.text('胸 · 1 组'), findsOneWidget);
-    await tap(find.text('选择部位'));
+    expect(find.text('胸部'), findsOneWidget);
+    await tap(find.byTooltip('训练部位'));
+    expectCount('胸', 1);
+    expectCount('三头', 0);
     await tap(find.widgetWithText(OutlinedButton, '三头'));
     await tap(find.text('应用选择 · 2 个部位'));
-    expect(find.text('三头 · 0 组'), findsOneWidget);
+    expect(find.byTooltip('训练部位'), findsOneWidget);
     expect(gym.options.floorSelection, {
       TrainingFocus.chest,
       TrainingFocus.triceps,
@@ -98,9 +110,10 @@ void main() {
     await t.pumpAndSettle();
     await t.pumpWidget(const SizedBox());
     await launch();
-    expect(find.text('胸 · 1 组'), findsOneWidget);
-    expect(find.text('三头 · 1 组'), findsOneWidget);
-    expect(find.text('2 组'), findsOneWidget);
+    expect(find.text('已练 2 组 · 2 个动作'), findsOneWidget);
+    await tap(find.byTooltip('训练部位'));
+    expectCount('胸', 1);
+    expectCount('三头', 1);
   });
   testWidgets('器械占用可恢复，点击 Week 肌群能进入可用动作并完成目标组', (t) async {
     final log = MemoryLog();
@@ -137,7 +150,7 @@ void main() {
     }
 
     Future<void> switchFocus(String oldFocus, String newFocus) async {
-      await tap(find.text('选择部位'));
+      await tap(find.byTooltip('训练部位'));
       await tap(find.widgetWithText(OutlinedButton, oldFocus));
       await tap(find.widgetWithText(OutlinedButton, newFocus));
       await tap(find.text('应用选择 · 1 个部位'));
@@ -162,12 +175,15 @@ void main() {
     expect(find.text('主练 · 股四头肌'), findsOneWidget);
     expect(find.text('平板杠铃卧推'), findsNothing);
     await tap(find.text('坐姿腿屈伸'));
-    await tap(find.bySemanticsLabel(RegExp('本场已完成 [0-9]+ 组，目标 3 组')));
-    await tap(find.byKey(const ValueKey('set-goal-1')));
-    await tap(find.text('确定 · 1 组'));
+    final bar = find.bySemanticsLabel(RegExp('本场已完成 .*，目标 .* 组'));
+    await t.ensureVisible(bar);
+    await t.pumpAndSettle();
+    await t.drag(bar, Offset(-80, 0));
+    await t.pumpAndSettle();
     await tap(find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 5 kg × 8 次')));
     await tap(find.text('下一个动作'));
     expect(log.rows.single.exercise, '坐姿腿屈伸');
-    expect(find.text('腿 · 1 组'), findsOneWidget);
+    await tap(find.byTooltip('训练部位'));
+    expectCount('腿', 1);
   });
 }

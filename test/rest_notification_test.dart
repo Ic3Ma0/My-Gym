@@ -12,6 +12,7 @@ import 'package:forty_five_lb/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'memory_training_stores.dart';
+import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
 
 class _Plan extends TodayTrainingPlan {
   @override
@@ -54,7 +55,7 @@ void main() {
       30,
     );
   });
-  testWidgets('速记关闭也可启动；通知暂停、加时、跳过，提前记组与撤销同步', (t) async {
+  testWidgets('速记关闭也可启动；通知暂停、加时、跳过，提前记组与删除末组同步', (t) async {
     final log = MemoryLog();
     final calls = <MethodCall>[];
     Map<String, dynamic>? active;
@@ -123,8 +124,9 @@ void main() {
     await t.pumpAndSettle();
     expect(active!['next'], '接下来 · 俯卧撑 · 第1组');
     expect(calls.where((c) => c.method == 'start'), hasLength(3));
-    await t.tap(find.byTooltip('撤销上一组'));
+    await t.tap(find.text('今日训练'));
     await t.pumpAndSettle();
+    await deleteLatestSetAndClose(t);
     expect(active, isNull);
     expect(log.rows, hasLength(2));
     active = stale;

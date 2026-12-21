@@ -16,6 +16,7 @@ import 'package:forty_five_lb/workout.dart';
 import 'package:forty_five_lb/workout_duration.dart';
 
 import 'memory_training_stores.dart';
+import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
 
 class _Plan extends TodayTrainingPlan {
   _Plan(this.names);
@@ -94,7 +95,7 @@ void main() {
     expect(find.textContaining('本场安排已完成'), findsOneWidget);
   });
 
-  testWidgets('两场分别3/2和1/2，全日四组，本场撤销后保留上场的加练', (t) async {
+  testWidgets('两场分别3/2和1/2，全日四组，本场删除末组后保留上场的加练', (t) async {
     final log = MemoryLog()
       ..rows = [
         row(a),
@@ -105,14 +106,15 @@ void main() {
     expect(find.textContaining('本场 1/2 组'), findsOneWidget);
     expect(find.text('2 组完成 · 加练 1 组'), findsOneWidget);
     expect(find.textContaining('加练 2 组'), findsNothing);
-    expect(find.textContaining('已练 1 项 · 4 组'), findsWidgets);
+    expect(find.text('4 组　·　1 个动作'), findsOneWidget);
     await tap(t, a);
     await tap(t, '记下 10 kg × 8 次');
-    await t.tap(find.byTooltip('撤销上一组'));
+    await t.tap(find.text('今日训练'));
     await t.pumpAndSettle();
+    await deleteLatestSetAndClose(t);
     await tap(t, '今日训练');
     expect(find.text('本场 1/2 组'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('本场，第1组，10 kg × 8 次')), findsOneWidget);
+    expect(find.byTooltip('删除引体向上第4组'), findsOneWidget);
     expect(restHint(log.rows, 'v', a, {}, [a], now), '接下来 · 引体向上 · 第2组');
   });
 
