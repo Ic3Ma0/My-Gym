@@ -89,9 +89,6 @@ Future<bool> showFloorEditor(BuildContext context, FloorEditor editor) async {
         rows: result.$2,
         figure: editor.figure,
         options: editor.options,
-        onSaveNote: (id, note) async {
-          editor.onSaved(await editor.log.saveNote(id, note));
-        },
       ),
     ),
   );

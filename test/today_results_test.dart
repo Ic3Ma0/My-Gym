@@ -25,7 +25,7 @@ void main() {
     final second = now.toUtc().toIso8601String();
     final log = MemoryLog()
       ..rows = [
-        TrainingSet('坐姿绳索划船', 20, 10, now, workout: second),
+        TrainingSet('坐姿绳索划船', 20, 10, now, workout: second, note: '旧训练备注'),
         TrainingSet(
           '高位下拉',
           15,
@@ -59,6 +59,9 @@ void main() {
     await t.tap(find.text('今日训练'));
     await t.pumpAndSettle();
     expect(find.text('训练完成'), findsOneWidget);
+    expect(find.textContaining('旧训练备注'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('保存备注'), findsNothing);
     expect(find.text('2'), findsNWidgets(2)); // 两组、两个动作
     expect(find.text('—'), findsOneWidget); // 零时长与进行中单组都不补一分钟
     expect(find.text('1 组'), findsNWidgets(2));

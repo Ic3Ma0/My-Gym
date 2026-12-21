@@ -126,6 +126,7 @@ void main() {
       (0.0, const Duration(seconds: 54), '<1m'),
     ]) {
       final sets = visit(8, kg, [99, 99, 99]);
+      sets[0] = sets[0].noted('仅供本人查看');
       final timing = WorkoutDuration(Workout.group(sets))..duration = duration;
       for (final export in [false, true]) {
         await t.pumpWidget(
@@ -154,6 +155,7 @@ void main() {
           ),
         );
         await t.pumpAndSettle();
+        expect(find.textContaining('仅供本人查看'), findsNothing);
         expect(find.text(time), findsOneWidget);
         expect(find.text(timing.text), findsNothing);
         expect(

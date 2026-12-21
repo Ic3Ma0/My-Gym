@@ -473,14 +473,6 @@ class NavigationHomeState extends State<NavigationHome>
     reloadHistory();
   }
 
-  Future<void> saveNote(String id, String note) async {
-    final updated = await widget.log.saveNote(id, note);
-    if (!mounted) return;
-    setState(() {
-      track(Future.value(updated));
-    });
-  }
-
   Widget exerciseRow(
     Exercise e,
     int done, {
@@ -1020,7 +1012,6 @@ class NavigationHomeState extends State<NavigationHome>
                                                   rows: rows,
                                                   figure: widget.figure,
                                                   options: options,
-                                                  onSaveNote: saveNote,
                                                 ),
                                               ),
                                             ),
@@ -1082,7 +1073,6 @@ class NavigationHomeState extends State<NavigationHome>
                               tab = 0;
                               focusMuscle = m;
                             }),
-                            onSaveNote: saveNote,
                           )
                         else if (tab == 2)
                           gymStatus
