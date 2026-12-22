@@ -53,3 +53,35 @@ app.*.map.json
 *.keystore
 key.properties
 /android/.kotlin/
+
+# Local credentials and provisioning
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.pfx
+*.p8
+*.key
+*.mobileprovision
+*.provisionprofile
+id_rsa
+id_ed25519
+*-private.pem
+private*.pem
+/.signing/
+
+# Device exports, restore snapshots and local attachments
+MyGym-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]*.json
+MyGym-????????-????-????-????-????????????.json
+MyGym-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]*.csv
+MyGym-????????-????-????-????-????????????.csv
+training-sets-v1.json
+gym-options-v1.json
+today-plan.json
+gym-equipment.json
+before-import.json
+restore.pending
+/lock-sets/
+/.attachments/
+/.scratch/

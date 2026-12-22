@@ -75,18 +75,28 @@ void main() {
           ),
         ),
       );
-      await t.runAsync(() async {
-        for (
-          int n = 0;
-          n < 100 &&
-              find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
-          n++
-        ) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-          if (t.binding.hasScheduledFrame) break;
+      // The spinner schedules frames too. Give the real decoder time to
+      // finish, then pump its result into the widget tree before checking.
+      final loading = find.byType(CircularProgressIndicator);
+      final title = find.text('组间休息  ·  ${RestMotion.values[persisted].label}');
+      final choices = find.byType(InkWell).hitTestable();
+      for (var attempt = 0; attempt < 500; attempt++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await t.pump();
+        expect(t.takeException(), isNull);
+        if (loading.evaluate().isEmpty &&
+            title.evaluate().isNotEmpty &&
+            choices.evaluate().isNotEmpty) {
+          expect(loading, findsNothing);
+          return;
         }
-      });
-      await t.pumpAndSettle();
+      }
+      fail(
+        '休息动效未就绪：选择 $persisted，加载指示器 ${loading.evaluate().length}，'
+        '标题 ${title.evaluate().length}，可点击选项 ${choices.evaluate().length}',
+      );
     }
 
     await open();
@@ -111,6 +121,8 @@ void main() {
     await t.tap(find.text('杠铃配重'));
     await t.pumpAndSettle();
     expect(persisted, 0);
+    await open();
+    expect(find.text('组间休息  ·  杠铃配重'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }
