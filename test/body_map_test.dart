@@ -60,7 +60,7 @@ void main() {
       final map = find.byType(BodyMap);
       Map<Muscle, double> counts() => t.widget<BodyMap>(map).counts;
       expect(counts()[Muscle.chest], 6);
-      expect(find.text('1 / 10 已达标'), findsOneWidget);
+      expect(find.bySemanticsLabel('6 组 · 1 个训练日'), findsOneWidget);
       for (final back in [false, true]) {
         expect(
           find.image(AssetImage(standingImage(brightness.name, back))),
@@ -74,6 +74,10 @@ void main() {
         await t.tapAt(
           rect.topLeft + Offset(rect.width * .38, rect.height * .25),
         );
+        await t.pumpAndSettle();
+        expect(find.text(back ? '背 · 0 组' : '胸 · 6 组'), findsOneWidget);
+        await t.tap(find.text('去训练'));
+        await t.pumpAndSettle();
         expect(selected, back ? Muscle.back : Muscle.chest);
       }
       await t.dragFrom(
@@ -83,7 +87,7 @@ void main() {
       await t.pumpAndSettle();
       expect(counts()[Muscle.back], 3);
       expect(counts()[Muscle.chest] ?? 0, 0);
-      expect(find.text('0 / 10 已达标'), findsOneWidget);
+      expect(find.bySemanticsLabel('3 组 · 1 个训练日'), findsOneWidget);
       expect(balanceColor(Muscle.back, counts()[Muscle.back]!), nearly);
       expect(find.byType(BodyMap), findsOneWidget);
       expect(t.takeException(), isNull);

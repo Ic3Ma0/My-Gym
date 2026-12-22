@@ -56,6 +56,11 @@ void main() {
           of: find.byType(SetProgress),
           matching: find.byType(ClipRRect),
         );
+        expect(find.text('目标 $n 组'), findsOneWidget);
+        expect(
+          t.getSize(find.byTooltip('减一组')).shortestSide,
+          greaterThanOrEqualTo(48),
+        );
         expect(bars, findsNWidgets(n));
         for (int i = 1; i < n; i++) {
           expect(
@@ -66,7 +71,6 @@ void main() {
         for (final old in [
           '手臂 · 杠铃',
           '暂无上次成绩',
-          '目标 ',
           '记下 ',
           '已练 ',
           '可提前记组',
@@ -83,8 +87,8 @@ void main() {
       check(3);
       await tap(find.text('第 1 组'));
       check(3);
-      expect(find.text('− 减一组'), findsOneWidget);
-      await tap(find.text('暂停'));
+      expect(find.byTooltip('减一组'), findsOneWidget);
+      await tap(find.text('+15 秒'));
       await t.ensureVisible(picker);
       await t.tapAt(t.getRect(picker).centerRight - const Offset(4, 0));
       await t.pumpAndSettle();
@@ -95,7 +99,7 @@ void main() {
       await t.drag(bar, Offset(360, 0));
       await t.pumpAndSettle();
       check(12);
-      expect(find.text('继续'), findsOneWidget);
+      expect(find.text('跳过休息'), findsOneWidget);
       await t.pump(const Duration(seconds: 7));
       expect(find.byTooltip('撤销上一组'), findsNothing);
       await tap(find.text('今日训练'));

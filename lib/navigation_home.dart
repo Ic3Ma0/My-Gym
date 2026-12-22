@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +10,9 @@ import 'data_management_page.dart';
 import 'exercise_catalog.dart';
 import 'exercise_library.dart';
 import 'figure_picker.dart';
+import 'floor_exercise_progress.dart';
 import 'floor_focus_picker.dart';
+import 'floor_header.dart';
 import 'floor_progress_bar.dart';
 import 'today_training_plan.dart';
 import 'floor_theme.dart';
@@ -38,6 +41,7 @@ class NavigationHome extends StatefulWidget {
     super.key,
     required this.figure,
     required this.onSaveFigure,
+    this.currentTime = DateTime.now,
     this.fromTraining = false,
     this.profileOnly = false,
     this.onImported,
@@ -45,6 +49,7 @@ class NavigationHome extends StatefulWidget {
     this.log = const TrainingLog(),
     this.gymStore = const GymStore(),
   });
+  final DateTime Function() currentTime;
   final bool fromTraining, profileOnly;
   final ValueChanged<GymBackup>? onImported;
   final Future<void> Function()? beforeData;
@@ -60,18 +65,18 @@ class NavigationHome extends StatefulWidget {
 class NavigationHomeState extends State<NavigationHome>
     with WidgetsBindingObserver {
   DemoFigure? editedFigure;
-  int tab = 2;
+  WorkoutTab tab = WorkoutTab.home;
   final floorScroll = ScrollController(keepScrollOffset: false);
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    refreshTimer?.cancel();
     floorScroll.dispose();
     super.dispose();
   }
 
   Muscle? focusMuscle;
-  final occupied = <String>{};
-  DateTime floorDay = trainingDay(DateTime.now());
+  late DateTime floorDay = trainingDay(widget.currentTime());
   Set<TrainingFocus> get scope {
     if (focusMuscle case final muscle?) return {muscle.floorFocus};
     return options.floorSelection;
@@ -111,7 +116,7 @@ class NavigationHomeState extends State<NavigationHome>
     builder: floorSheet(
       (_) => FloorFocusPicker(
         selected: scope,
-        allowClear: tab == 0,
+        allowClear: tab == WorkoutTab.floor,
         previous: previous,
         counts: data.todaySetsByFocus,
         onApply: (selection) async {
@@ -123,7 +128,7 @@ class NavigationHomeState extends State<NavigationHome>
           if (mounted) {
             setState(() {
               options = next;
-              tab = 0;
+              tab = WorkoutTab.floor;
               focusMuscle = null;
             });
           }
@@ -132,13 +137,31 @@ class NavigationHomeState extends State<NavigationHome>
     ),
   );
 
+  Timer? refreshTimer;
+  void scheduleRefresh(List<TrainingSet> rows) {
+    if (widget.profileOnly) return;
+    refreshTimer?.cancel();
+    final now = widget.currentTime().toLocal();
+    final midnight = DateTime(now.year, now.month, now.day + 1);
+    final active = Workout.active(rows, now);
+    final expires = active?.sets.last.time.add(Workout.timeout);
+    final next = expires != null && expires.isBefore(midnight)
+        ? expires
+        : midnight;
+    refreshTimer = Timer(next.difference(now), () {
+      if (mounted) reloadHistory();
+    });
+  }
+
   late Future<List<TrainingSet>> history;
   List<TrainingSet>? latest;
   void track(Future<List<TrainingSet>> next) {
     history = next;
     latest = null;
     next.then((rows) {
-      if (identical(history, next)) latest = rows;
+      if (!mounted || !identical(history, next)) return;
+      latest = rows;
+      scheduleRefresh(rows);
     }, onError: (Object _) {});
   }
 
@@ -194,19 +217,14 @@ class NavigationHomeState extends State<NavigationHome>
     if (next != null && mounted) setState(() => excluded = next);
   }
 
-  Future<(DemoFigure, GymOptions)> openProfile({bool training = false}) async {
-    var figure = widget.figure;
+  Future<void> openProfile() async {
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
         builder: (_) => NavigationHome(
           profileOnly: true,
-          fromTraining: training,
-          figure: figure,
-          onSaveFigure: (value) async {
-            await widget.onSaveFigure(value);
-            figure = value;
-          },
+          figure: widget.figure,
+          onSaveFigure: widget.onSaveFigure,
           log: widget.log,
           gymStore: widget.gymStore,
           onImported: widget.onImported,
@@ -218,7 +236,6 @@ class NavigationHomeState extends State<NavigationHome>
       reloadHistory();
       await loadGym();
     }
-    return (figure, options);
   }
 
   bool savingPreferences = false;
@@ -337,16 +354,14 @@ class NavigationHomeState extends State<NavigationHome>
   final trainingKey = GlobalKey<TrainingPageState>();
   FloorTrainingSession? draft;
   TrainingPage? training;
-  int? returnTab;
+  WorkoutTab? returnTab;
   bool preview = false;
 
-  void train(String? name) {
+  void train(String? name, {String? resumeId}) {
     if (training != null) return;
     final rows = latest;
     final resume =
-        rows != null &&
-            draft?.name == name &&
-            draft?.valid(rows, DateTime.now()) == true
+        rows != null && draft?.valid(rows, widget.currentTime()) == true
         ? draft
         : null;
     setState(() {
@@ -355,9 +370,10 @@ class NavigationHomeState extends State<NavigationHome>
         log: widget.log,
         figure: widget.figure,
         initialExercise: name,
+        resumeId: resumeId,
+        currentTime: widget.currentTime,
         showNavigation: true,
         draft: resume,
-        openProfile: () => openProfile(training: true),
         options: options,
         onHistory: (rows) => setState(() => track(Future.value(rows))),
         onLeave: leaveTraining,
@@ -374,9 +390,10 @@ class NavigationHomeState extends State<NavigationHome>
     if (page == null || page.writing) return;
     setState(() {
       draft = finished ? null : page.draft ?? draft;
-      if (finished) occupied.clear();
       training = null;
-      tab = destination ?? returnTab ?? tab;
+      tab = destination == null
+          ? returnTab ?? tab
+          : WorkoutTab.values[destination];
       returnTab = null;
       preview = false;
     });
@@ -388,17 +405,18 @@ class NavigationHomeState extends State<NavigationHome>
       final page = trainingKey.currentState;
       if (page == null || page.writing || page.exercise == null) return false;
       returnTab = tab;
-      if (tab != 0) setState(() => tab = 0);
+      if (tab != WorkoutTab.floor) setState(() => tab = WorkoutTab.floor);
       return true;
     }
     final rows = latest;
-    if (tab != 0 || rows == null) return false;
-    final now = DateTime.now();
+    if (tab != WorkoutTab.floor || rows == null) return false;
+    final now = widget.currentTime();
     if (draft?.valid(rows, now) != true) draft = null;
-    final name = draft?.name ?? Workout.active(rows, now)?.sets.last.exercise;
+    final active = Workout.active(rows, now);
+    final name = draft?.name ?? active?.sets.last.exercise;
     if (name == null) return false;
     preview = true;
-    train(name);
+    train(name, resumeId: active?.id);
     return true;
   }
 
@@ -408,7 +426,7 @@ class NavigationHomeState extends State<NavigationHome>
       preview = false;
       if (!commit) setState(() => training = null);
     } else if (commit) {
-      leaveTraining(0, false);
+      leaveTraining(WorkoutTab.floor.index, false);
     } else if (returnTab != null) {
       setState(() => tab = returnTab!);
       returnTab = null;
@@ -440,13 +458,16 @@ class NavigationHomeState extends State<NavigationHome>
   Future<void> openToday(
     BuildContext context,
     List<TrainingSet> rows,
-    DateTime now,
-  ) async {
+    DateTime now, {
+    String? initialExercise,
+  }) async {
     final current = draft?.valid(rows, now) == true ? draft : null;
     final finished = await showFloorEditor(
       context,
       FloorEditor(
         currentId: current?.id,
+        currentTime: widget.currentTime,
+        initialExercise: initialExercise,
         rows: rows,
         now: now,
         log: widget.log,
@@ -466,16 +487,15 @@ class NavigationHomeState extends State<NavigationHome>
       ),
     );
     if (!mounted) return;
-    if (finished) {
-      occupied.clear();
-      draft = null;
-    }
+    if (finished) draft = null;
     reloadHistory();
   }
 
   Widget exerciseRow(
     Exercise e,
-    int done, {
+    List<TrainingSet> today, {
+    required int pending,
+    required VoidCallback open,
     List<TrainingSet>? previous,
     bool top = false,
     bool bottom = false,
@@ -505,10 +525,20 @@ class NavigationHomeState extends State<NavigationHome>
     }
     final common = previous != null;
     const radius = Radius.circular(18);
-    return Builder(
-      builder: (context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
         final c = context.floorColors;
-        final w = MediaQuery.sizeOf(context).width.clamp(0.0, 600.0);
+        final w = (constraints.maxWidth + 40).clamp(0.0, 600.0);
+        final stackProgress =
+            today.isNotEmpty &&
+            (constraints.maxWidth < 275 ||
+                MediaQuery.textScalerOf(context).scale(14) > 18);
+        final progress = FloorExerciseProgress(
+          name: e.name,
+          done: today.length,
+          pending: pending,
+          open: open,
+        );
         final edge = BorderSide(color: c.outlineVariant.withValues(alpha: .65));
         return Padding(
           padding: EdgeInsets.only(bottom: common ? 8 : 0),
@@ -527,11 +557,11 @@ class NavigationHomeState extends State<NavigationHome>
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: common ? 80 : 71),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(9, 7, 0, 7),
+                  padding: EdgeInsets.fromLTRB(9, 7, today.isEmpty ? 12 : 0, 7),
                   child: Row(
                     children: [
                       Container(
-                        width: w * .2,
+                        width: w * (today.isEmpty ? .2 : .17),
                         height: common ? 56 : 48,
                         decoration: c.brightness == Brightness.dark
                             ? BoxDecoration(
@@ -555,16 +585,10 @@ class NavigationHomeState extends State<NavigationHome>
                                     : 15,
                               ),
                             ),
-                            if (done > 0)
-                              Text(
-                                '$done 组已完成',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: c.tertiary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              )
-                            else if (!common)
+                            if (today.isNotEmpty) ...[
+                              FloorLastSet(today.first, options),
+                              if (stackProgress) progress,
+                            ] else if (!common)
                               Text(
                                 primaryMuscle(e)?.floorFocus.label ?? e.region,
                                 style: TextStyle(
@@ -577,7 +601,11 @@ class NavigationHomeState extends State<NavigationHome>
                           ],
                         ),
                       ),
-                      availabilityMenu(e),
+                      if (today.isNotEmpty && !stackProgress)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: w * .4),
+                          child: progress,
+                        ),
                     ],
                   ),
                 ),
@@ -630,25 +658,6 @@ class NavigationHomeState extends State<NavigationHome>
     );
   }
 
-  Widget availabilityMenu(Exercise e) {
-    final items = options.custom.containsKey(e.name)
-        ? [e.name]
-        : requiredEquipment(e);
-    if (items.isEmpty) return const Icon(Icons.chevron_right);
-    return PopupMenuButton<String>(
-      icon: const Icon(Icons.more_horiz, size: 21),
-      tooltip: '器械占用 · ${e.name}',
-      itemBuilder: (_) => [
-        for (final item in items)
-          PopupMenuItem(value: item, child: Text('$item 暂时被占用')),
-      ],
-      onSelected: (item) {
-        if (floorScroll.hasClients) floorScroll.jumpTo(0);
-        setState(() => occupied.add(item));
-      },
-    );
-  }
-
   List<Widget> floor(
     BuildContext context,
     TrainingOverview data,
@@ -657,13 +666,12 @@ class NavigationHomeState extends State<NavigationHome>
     if (floorDay != data.today) {
       floorDay = data.today;
       focusMuscle = null;
-      occupied.clear();
     }
     final available = excluded;
     final ranked = available == null
         ? <Exercise>[]
         : data.ranked(
-            {...available, ...occupied},
+            available,
             scope.isEmpty ? null : scope,
             muscle: focusMuscle,
           );
@@ -691,6 +699,33 @@ class NavigationHomeState extends State<NavigationHome>
         sets.add(row);
       }
     }
+    final targets = SessionTargets.lookup(widget.log, visit?.id);
+    final counts = visit?.counts ?? const <String, int>{};
+    Widget card(
+      Exercise e, {
+      bool common = false,
+      bool top = false,
+      bool bottom = false,
+    }) {
+      final today = data.todayExercises[e.name] ?? const <TrainingSet>[];
+      final done = counts[e.name] ?? 0;
+      // Finished visits contribute actual sets only. Never carry their gaps forward.
+      final target = done == 0
+          ? 0
+          : SessionTargets.goalFor(targets, e.name, today.firstOrNull);
+      return exerciseRow(
+        e,
+        today,
+        pending: target > done ? target - done : 0,
+        open: () => openToday(context, rows, data.now, initialExercise: e.name),
+        previous: common
+            ? previous[e.name]?.reversed.toList() ?? const []
+            : null,
+        top: top,
+        bottom: bottom,
+      );
+    }
+
     return [
       const SizedBox(height: 10),
       FloorFocusStrip(
@@ -700,58 +735,19 @@ class NavigationHomeState extends State<NavigationHome>
             : () => chooseFocus(data, sheetContext: context),
         onFilter: filter,
       ),
-      if (focusMuscle != null || occupied.isNotEmpty)
-        Wrap(
-          spacing: 6,
-          children: [
-            if (focusMuscle case final m?)
-              InputChip(
-                label: Text('主练 · ${m.label}'),
-                onDeleted: () => setState(() => focusMuscle = null),
-              ),
-            for (final item in occupied)
-              ActionChip(
-                avatar: const Icon(Icons.close, size: 16),
-                label: Text('$item 占用中'),
-                tooltip: '恢复 $item',
-                onPressed: () => setState(() => occupied.remove(item)),
-              ),
-          ],
+      if (focusMuscle case final m?)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: InputChip(
+            label: Text('主练 · ${m.label}'),
+            onDeleted: () => setState(() => focusMuscle = null),
+          ),
         ),
       const SizedBox(height: 3),
-      Row(
-        children: [
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                filtered ? '筛选结果 · ${ranked.length}' : '常用动作',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-              ),
-            ),
-          ),
-          if (filtered)
-            TextButton(
-              onPressed: () => filter({}),
-              style: TextButton.styleFrom(
-                foregroundColor: context.floorColors.onSurfaceVariant,
-              ),
-              child: const Text('清空'),
-            ),
-          TextButton.icon(
-            onPressed: available == null ? null : () => train(null),
-            style: TextButton.styleFrom(
-              padding: EdgeInsets.zero,
-              foregroundColor: context.floorColors.tertiary,
-            ),
-            icon: const Icon(Icons.add, size: 17),
-            label: const Text('添加动作'),
-          ),
-        ],
+      FloorActions(
+        count: filtered ? ranked.length : null,
+        onClear: () => filter({}),
+        onAdd: available == null ? null : () => train(null),
       ),
       if (available == null)
         gymStatus
@@ -760,14 +756,7 @@ class NavigationHomeState extends State<NavigationHome>
         TextButton(onPressed: editGym, child: const Text('调整可用器械')),
       ],
       for (final e in picks)
-        KeyedSubtree(
-          key: ValueKey(e.name),
-          child: exerciseRow(
-            e,
-            data.todayExercises[e.name]?.length ?? 0,
-            previous: previous[e.name]?.reversed.toList() ?? const [],
-          ),
-        ),
+        KeyedSubtree(key: ValueKey(e.name), child: card(e, common: true)),
       if (others.isNotEmpty) ...[
         Padding(
           padding: const EdgeInsets.only(top: 4, bottom: 7),
@@ -777,12 +766,7 @@ class NavigationHomeState extends State<NavigationHome>
           ),
         ),
         for (final (i, e) in others.indexed)
-          exerciseRow(
-            e,
-            data.todayExercises[e.name]?.length ?? 0,
-            top: i == 0,
-            bottom: i == others.length - 1,
-          ),
+          card(e, top: i == 0, bottom: i == others.length - 1),
       ],
     ];
   }
@@ -801,18 +785,21 @@ class NavigationHomeState extends State<NavigationHome>
       rows: rows,
       data: data,
       figure: widget.figure,
-      onWeek: () => setState(() => tab = 1),
+      onWeek: () => setState(() => tab = WorkoutTab.week),
       onTrain: () {
-        if (last != null) {
-          train(last.exercise);
+        final time = widget.currentTime();
+        if (last != null && Workout.resumableAt(last.time, time)) {
+          train(last.exercise, resumeId: home.active!.id);
           return;
         }
-        final available = data.ranked({
-          ...excluded!,
-          ...occupied,
-        }, home.lastFocus);
+        // A tap may beat the midnight timer or the 12-hour expiry.
+        if (last != null) setState(() {});
+        final current = trainingDay(time) == data.today
+            ? data
+            : TrainingOverview(rows, time, options);
+        final available = current.ranked(excluded!, home.lastFocus);
         chooseFocus(
-          data,
+          current,
           previous: available.map((e) => primaryMuscle(e)!.floorFocus).toSet(),
         );
       },
@@ -835,7 +822,7 @@ class NavigationHomeState extends State<NavigationHome>
   Widget build(BuildContext context) => widget.profileOnly
       ? screen(context)
       : FloorTrainingSwipe(
-          floor: tab == 0
+          floor: tab == WorkoutTab.floor
               ? FloorTheme(child: Builder(builder: screen))
               : screen(context),
           training: training,
@@ -843,12 +830,12 @@ class NavigationHomeState extends State<NavigationHome>
           finish: finishSwipe,
         );
   Widget screen(BuildContext context) {
-    final title = ['今日训练', '一周训练', 'My Gym', '训练进展'][tab];
+    final title = tab.title;
     final heading = Text(
       title,
       style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-        fontFamily: tab == 2 ? brandFont : null,
-        fontWeight: tab == 2 ? FontWeight.w800 : FontWeight.bold,
+        fontFamily: tab == WorkoutTab.home ? brandFont : null,
+        fontWeight: tab == WorkoutTab.home ? FontWeight.w800 : FontWeight.bold,
       ),
     );
     final body = widget.profileOnly
@@ -976,59 +963,58 @@ class NavigationHomeState extends State<NavigationHome>
                   future: history,
                   builder: (context, snapshot) {
                     final rows = snapshot.data;
-                    final now = DateTime.now();
+                    final now = widget.currentTime();
                     final data = rows == null
                         ? null
                         : TrainingOverview(rows, now, options);
-                    final header = Row(
-                      children: [
-                        if (tab == 0 || tab == 2)
-                          Image(
-                            image: brandLogo,
-                            width: tab == 0 ? 34 : 42,
-                            height: 42,
-                            excludeFromSemantics: true,
-                          ),
-                        Expanded(
-                          child: tab == 0 || tab == 2
-                              ? FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
-                                  child:
-                                      tab != 0 || rows == null || data == null
-                                      ? heading
-                                      : Tooltip(
-                                          message: '查看今日训练成果',
-                                          child: InkWell(
-                                            onTap: () => Navigator.push<void>(
-                                              context,
-                                              MaterialPageRoute(
-                                                builder: (_) => WorkoutSummary(
-                                                  visits: Workout.group(
-                                                    data.todayExercises.values
-                                                        .expand((sets) => sets),
-                                                  ),
-                                                  day: data.today,
-                                                  rows: rows,
-                                                  figure: widget.figure,
-                                                  options: options,
-                                                ),
-                                              ),
-                                            ),
-                                            child: heading,
+                    final header = tab == WorkoutTab.floor
+                        ? FloorHeader(
+                            date: now,
+                            onResults: rows == null || data == null
+                                ? null
+                                : () => Navigator.push<void>(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => WorkoutSummary(
+                                        visits: Workout.group(
+                                          data.todayExercises.values.expand(
+                                            (sets) => sets,
                                           ),
                                         ),
-                                )
-                              : heading,
-                        ),
-                        if (tab == 2) ...[
-                          const SizedBox(width: 10),
-                          HomeDate(now),
-                          ProfileButton(() => openProfile()),
-                        ],
-                      ],
-                    );
-                    if (tab == 2 &&
+                                        day: data.today,
+                                        rows: rows,
+                                        figure: widget.figure,
+                                        options: options,
+                                      ),
+                                    ),
+                                  ),
+                          )
+                        : Row(
+                            children: [
+                              if (tab == WorkoutTab.home)
+                                const Image(
+                                  image: brandLogo,
+                                  width: 42,
+                                  height: 42,
+                                  excludeFromSemantics: true,
+                                ),
+                              Expanded(
+                                child: tab == WorkoutTab.home
+                                    ? FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: heading,
+                                      )
+                                    : heading,
+                              ),
+                              if (tab == WorkoutTab.home) ...[
+                                const SizedBox(width: 10),
+                                HomeDate(now),
+                                ProfileButton(openProfile),
+                              ],
+                            ],
+                          );
+                    if (tab == WorkoutTab.home &&
                         !snapshot.hasError &&
                         data != null &&
                         rows != null &&
@@ -1037,23 +1023,16 @@ class NavigationHomeState extends State<NavigationHome>
                     }
                     return ListView(
                       key: PageStorageKey(title),
-                      controller: tab == 0 ? floorScroll : null,
+                      controller: tab == WorkoutTab.floor ? floorScroll : null,
                       padding: EdgeInsets.fromLTRB(
                         20,
-                        tab == 0 ? 15 : 20,
+                        tab == WorkoutTab.floor ? 15 : 20,
                         20,
                         24,
                       ),
                       children: [
-                        if (tab == 0)
-                          Text(
-                            '${now.month} 月 ${now.day} 日 · 周${"一二三四五六日"[now.weekday - 1]}',
-                            style: TextStyle(
-                              color: context.floorColors.onSurfaceVariant,
-                            ),
-                          ),
                         header,
-                        SizedBox(height: tab == 0 ? 0 : 12),
+                        SizedBox(height: tab == WorkoutTab.floor ? 0 : 12),
                         if (snapshot.hasError)
                           TextButton(
                             onPressed: reloadHistory,
@@ -1061,20 +1040,20 @@ class NavigationHomeState extends State<NavigationHome>
                           )
                         else if (data == null || rows == null)
                           const LinearProgressIndicator()
-                        else if (tab == 0)
+                        else if (tab == WorkoutTab.floor)
                           ...floor(context, data, rows)
-                        else if (tab == 1)
+                        else if (tab == WorkoutTab.week)
                           WeekView(
                             rows: rows,
                             data: data,
                             figure: widget.figure,
                             options: options,
                             onTrainMuscle: (m) => setState(() {
-                              tab = 0;
+                              tab = WorkoutTab.floor;
                               focusMuscle = m;
                             }),
                           )
-                        else if (tab == 2)
+                        else if (tab == WorkoutTab.home)
                           gymStatus
                         else
                           ProgressView(
@@ -1105,49 +1084,24 @@ class NavigationHomeState extends State<NavigationHome>
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (tab != 2)
+          if (tab == WorkoutTab.floor)
             FutureBuilder<List<TrainingSet>>(
               future: history,
               builder: (_, snapshot) {
-                if (tab == 0) {
-                  final now = DateTime.now(), rows = snapshot.data;
-                  if (rows == null) return const SizedBox.shrink();
-                  final today = TodayTraining(rows, now);
-                  if (today.count == 0) return const SizedBox.shrink();
-                  return FloorProgressBar(
-                    today: today,
-                    open: () => openToday(context, rows, now),
-                  );
-                }
-                final visit = Workout.active(
-                  snapshot.data ?? [],
-                  DateTime.now(),
-                );
-                if (visit == null) return const SizedBox.shrink();
-                final last = visit.sets.last;
-                return Material(
-                  color: Theme.of(context).colorScheme.surfaceContainer,
-                  child: ListTile(
-                    dense: true,
-                    visualDensity: VisualDensity.compact,
-                    leading: Icon(
-                      Icons.play_circle_outline,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                    title: Text('继续 · ${last.exercise}'),
-                    subtitle: Text(
-                      '${perDumbbell(last.exercise) ? '单只 ' : ''}${options.weight(last.kg)} ${options.unit} × ${last.reps} 次',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => train(last.exercise),
-                  ),
+                final now = widget.currentTime(), rows = snapshot.data;
+                if (rows == null) return const SizedBox.shrink();
+                final today = TodayTraining(rows, now);
+                if (today.count == 0) return const SizedBox.shrink();
+                return FloorProgressBar(
+                  today: today,
+                  open: () => openToday(context, rows, now),
                 );
               },
             ),
           WorkoutNavigation(
-            index: tab,
+            index: tab.index,
             onSelect: (i) {
-              setState(() => tab = i);
+              setState(() => tab = WorkoutTab.values[i]);
             },
           ),
         ],

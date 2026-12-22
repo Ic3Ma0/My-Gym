@@ -1,258 +1,287 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'training_log.dart';
-import 'training_overview.dart';
-import 'training_history.dart';
-import 'workout.dart';
+import 'week/day.dart';
+import 'week/report.dart';
+import 'week/style.dart';
+
+export 'week/day.dart';
+
+List<DateTime?> _cells(DateTime month) {
+  final first = DateTime(month.year, month.month);
+  return [
+    for (var i = 1; i < first.weekday; i++) null,
+    for (var d = 1; d <= DateTime(month.year, month.month + 1, 0).day; d++)
+      shiftDay(first, d - 1),
+  ];
+}
+
+class MonthDots extends StatelessWidget {
+  const MonthDots({
+    super.key,
+    required this.history,
+    required this.month,
+    required this.onTap,
+  });
+  final ReportHistory history;
+  final DateTime month;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: '训练月历',
+      child: reportCard(
+        context,
+        onTap: onTap,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '累计训练',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  scaled(
+                    '${history.trainedIn(month).length} 天',
+                    style: const TextStyle(
+                      fontSize: 33,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  scaled(
+                    monthName(month),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 140),
+                    child: GridView.count(
+                      shrinkWrap: true,
+                      primary: false,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: EdgeInsets.zero,
+                      crossAxisCount: 7,
+                      children: [
+                        for (final day in _cells(month))
+                          Padding(
+                            padding: const EdgeInsets.all(3),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(6),
+                                color: day == null
+                                    ? Colors.transparent
+                                    : history.days.containsKey(day)
+                                    ? c.onSurface
+                                    : c.onSurface.withValues(alpha: .1),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class TrainingCalendar extends StatefulWidget {
   const TrainingCalendar({
     super.key,
     required this.initial,
-    required this.today,
-    required this.days,
+    required this.history,
   });
-  final DateTime initial, today;
-  final Set<DateTime> days;
-
+  final DateTime initial;
+  final ReportHistory history;
   @override
   State<TrainingCalendar> createState() => _TrainingCalendarState();
 }
 
 class _TrainingCalendarState extends State<TrainingCalendar> {
+  ReportHistory get h => widget.history;
   late DateTime month = DateTime(widget.initial.year, widget.initial.month);
-
+  late DateTime selected = h.trainedIn(month).lastOrNull ?? widget.initial;
+  void move(int n) => setState(() {
+    month = DateTime(month.year, month.month + n);
+    selected = h.trainedIn(month).lastOrNull ?? month;
+  });
   @override
   Widget build(BuildContext context) {
-    final today = widget.today;
-    final latest = DateTime(today.year, today.month);
-    final first = month.weekday - 1;
-    final length = DateTime(month.year, month.month + 1, 0).day;
-    void move(int delta) {
-      final target = DateTime(month.year, month.month + delta);
-      setState(() => month = target.isAfter(latest) ? latest : target);
-    }
-
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    final latest = DateTime(h.today.year, h.today.month);
+    final days = h.trainedIn(month);
+    final count = days.fold(0, (n, d) => n + h.days[d]!.length);
+    final focus = h.focus(selected);
+    final minutes = h.minutes(selected, 1);
+    final best = h.bests[selected];
+    return Scaffold(
+      appBar: AppBar(
+        centerTitle: true,
+        title: scaled('训练月历', style: heading),
+        actions: [
+          TextButton(
+            onPressed: () => setState(() {
+              month = latest;
+              selected = h.today;
+            }),
+            child: const Text('今天'),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(12),
           children: [
+            reportCard(
+              context,
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+              Column(
+                children: [
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: '上个月',
+                        onPressed: () => move(-1),
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      Expanded(child: scaled(monthName(month), style: heading)),
+                      IconButton(
+                        tooltip: '下个月',
+                        onPressed: month == latest ? null : () => move(1),
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      for (final w in '一二三四五六日'.split(''))
+                        Expanded(
+                          child: scaled(
+                            '周$w',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  GridView.count(
+                    primary: false,
+                    shrinkWrap: true,
+                    padding: EdgeInsets.zero,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: 7,
+                    mainAxisSpacing: 4,
+                    crossAxisSpacing: 4,
+                    mainAxisExtent: (MediaQuery.sizeOf(context).width * .165)
+                        .clamp(62.0, 82.0),
+                    children: [
+                      for (final d in _cells(month))
+                        if (d == null)
+                          const SizedBox.shrink()
+                        else
+                          dayTile(
+                            h,
+                            d,
+                            calendar: true,
+                            selected: d == selected,
+                            onTap: () => setState(() => selected = d),
+                          ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '训练 ${days.length} 天 · $count 组',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             Row(
               children: [
-                const Expanded(
-                  child: Text(
-                    '训练月历',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                Expanded(
+                  child: scaled(
+                    '${selected.month} 月 ${selected.day} 日',
+                    alignment: Alignment.centerLeft,
+                    style: heading,
                   ),
                 ),
                 TextButton(
-                  onPressed: () => Navigator.pop(context, today),
-                  child: const Text('今天'),
-                ),
-                const CloseButton(),
-              ],
-            ),
-            Row(
-              children: [
-                IconButton(
-                  tooltip: '上一年',
-                  onPressed: () => move(-12),
-                  icon: const Icon(Icons.keyboard_double_arrow_left),
-                ),
-                IconButton(
-                  tooltip: '上个月',
-                  onPressed: () => move(-1),
-                  icon: const Icon(Icons.chevron_left),
-                ),
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      '${month.year} 年 ${month.month} 月',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: '下个月',
-                  onPressed: month == latest ? null : () => move(1),
-                  icon: const Icon(Icons.chevron_right),
-                ),
-                IconButton(
-                  tooltip: '下一年',
-                  onPressed: month.year == today.year ? null : () => move(12),
-                  icon: const Icon(Icons.keyboard_double_arrow_right),
+                  onPressed: () => Navigator.pop(context, selected),
+                  child: Text('查看这周 ›', style: TextStyle(color: gold(context))),
                 ),
               ],
             ),
-            Row(
-              children: [
-                for (final label in '一二三四五六日'.split(''))
-                  Expanded(
-                    child: Center(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            for (int row = 0; row * 7 < first + length; row++)
+            reportCard(
+              context,
+              onTap: () => showTrainingDay(context, selected, h),
               Row(
                 children: [
-                  for (int i = 1; i <= 7; i++)
-                    Expanded(child: cell(context, row * 7 + i - first, length)),
+                  Column(
+                    children: [
+                      Text(
+                        weekday(selected),
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      Text('${selected.day}', style: heading),
+                    ],
+                  ),
+                  const SizedBox(width: 8),
+                  if (focus.exercise case final name?) ...[
+                    thumbnail(context, name, h.figure),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            focus.label,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          Text(
+                            '${h.days[selected]!.length} 组${minutes == '—' ? '' : ' · $minutes 分钟'}',
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                          if (best != null)
+                            Text(
+                              '${h.options.weight(best.values.reduce((a, b) => a > b ? a : b))} ${h.options.unit} 新高',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: gold(context),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ] else
+                    const Expanded(child: Text('当天没有训练记录')),
+                  const Icon(Icons.chevron_right),
                 ],
               ),
-            const SizedBox(height: 10),
-            Text(
-              '●  训练日',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.tertiary,
-                fontSize: 12,
-              ),
             ),
           ],
         ),
       ),
     );
   }
-
-  Widget cell(BuildContext context, int n, int length) {
-    if (n < 1 || n > length) return const SizedBox.shrink();
-    final date = DateTime(month.year, month.month, n);
-    final trained = widget.days.contains(date);
-    final enabled = !date.isAfter(widget.today);
-    final today = date == widget.today;
-    return Semantics(
-      label: '${month.year} 年 ${month.month} 月 $n 日${trained ? "，训练日" : ""}',
-      button: true,
-      enabled: enabled,
-      excludeSemantics: true,
-      onTap: enabled ? () => Navigator.pop(context, date) : null,
-      child: InkWell(
-        onTap: enabled ? () => Navigator.pop(context, date) : null,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 46),
-          decoration: BoxDecoration(
-            color: today
-                ? Theme.of(context).colorScheme.surfaceContainerHigh
-                : null,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                '$n',
-                style: TextStyle(
-                  color: enabled
-                      ? Theme.of(context).colorScheme.onSurface
-                      : Theme.of(context).colorScheme.outline,
-                  fontSize: 14,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Icon(
-                Icons.circle,
-                size: 5,
-                color: trained
-                    ? Theme.of(context).colorScheme.tertiary
-                    : Colors.transparent,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-Future<void> showTrainingDay(
-  BuildContext context,
-  DateTime day,
-  List<TrainingSet> rows,
-  GymOptions options,
-) {
-  final visits = Workout.group(rows.where((s) => trainingDay(s.time) == day));
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    useSafeArea: true,
-    isScrollControlled: true,
-    builder: (context) => SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${day.year} 年 ${day.month} 月 ${day.day} 日',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-                const CloseButton(),
-              ],
-            ),
-            if (visits.isEmpty)
-              Text(
-                '当天没有训练记录',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            for (final (index, visit) in visits.indexed) ...[
-              const Divider(height: 24),
-              Text(
-                '第 ${visits.length - index} 场 · ${TimeOfDay.fromDateTime(visit.sets.first.time.toLocal()).format(context)} · ${visit.sets.length} 组',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-              if (visit.note case final note?)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text('训练备注：$note'),
-                ),
-              for (final exercise in visit.counts.keys) ...[
-                const SizedBox(height: 12),
-                Text(
-                  exercise,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 4,
-                  children: [
-                    for (final set in visit.sets.where(
-                      (s) => s.exercise == exercise,
-                    ))
-                      Text(
-                        '${options.weight(set.kg)} ${options.unit} × ${set.reps} 次',
-                      ),
-                  ],
-                ),
-              ],
-            ],
-          ],
-        ),
-      ),
-    ),
-  );
 }

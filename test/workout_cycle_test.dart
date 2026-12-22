@@ -106,7 +106,7 @@ void main() {
 
     expect(find.text('训练记录'), findsNothing);
     await tap('开始训练');
-    await tap('胸');
+    await tap('胸部');
     await tap('应用选择 · 1 个部位');
     await tap('平板杠铃卧推');
     await tap('记下 44.1 lb × 8 次');
@@ -125,19 +125,18 @@ void main() {
     await log.saveNote(id, '今天握距很稳');
     await tap('完成');
     await tap('Week');
-    await t.tap(
-      find.descendant(
-        of: find.byType(SegmentedButton<bool>),
-        matching: find.text('训练'),
-      ),
-    );
+    await t.tap(find.bySemanticsLabel(RegExp('，训练日')));
     await t.pumpAndSettle();
-    await tap('${DateTime.now().month} 月 ${DateTime.now().day} 日 · 平板杠铃卧推');
+    await tap('平板杠铃卧推');
+    expect(find.text('44.1 lb × 8 次'), findsOneWidget);
+    await tap('完整成绩单  ›');
     expect(find.text('分享训练卡'), findsOneWidget);
     expect(find.text('训练备注：今天握距很稳'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     expect(find.text('保存备注'), findsNothing);
     await tap('完成');
+    await t.tap(find.byType(CloseButton));
+    await t.pumpAndSettle();
     expect(log.rows.single.note, '今天握距很稳');
     await log.saveNote(id, '下次保持');
     expect((await log.read()).single.note, '下次保持');

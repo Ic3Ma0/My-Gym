@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/appearance.dart';
 import 'package:forty_five_lb/main.dart';
+import 'package:forty_five_lb/profile.dart';
 import 'package:forty_five_lb/training_log.dart';
 import 'package:forty_five_lb/training_page.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,6 +40,14 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  void checkProfile(bool home) {
+    final count = home ? findsOneWidget : findsNothing;
+    expect(find.byType(ProfileButton), count);
+    expect(find.byTooltip('个人中心'), count);
+    expect(find.byTooltip('个人中心').hitTestable(), count);
+    if (!home) expect(find.bySemanticsLabel('个人中心'), findsNothing);
+  }
+
   testWidgets('深色系统下默认浅色，五页共用，显式选择锁定，跟随即时响应', (t) async {
     final platform = t.platformDispatcher;
     platform.platformBrightnessTestValue = Brightness.dark;
@@ -57,6 +66,7 @@ void main() {
         Theme.of(t.element(find.byType(Scaffold).first)).brightness;
     for (final name in ['Home', 'Floor', 'Week', 'Progress']) {
       await tap(t, find.text(name));
+      checkProfile(name == 'Home');
       expect(current(), Brightness.light);
     }
     await tap(t, find.text('Home'));
@@ -80,7 +90,7 @@ void main() {
     expect(current(), Brightness.light);
   });
 
-  testWidgets('训练中进入 Me 切换后回到原输入，一键记组保留历史', (t) async {
+  testWidgets('训练返回 Home 进入 Me 切换后继续原输入，一键记组保留历史', (t) async {
     final now = DateTime.now();
     final row = TrainingSet(
       '高位下拉',
@@ -100,20 +110,80 @@ void main() {
     );
     await t.pumpAndSettle();
     await tap(t, find.text('继续训练'));
-    final page = t.state(find.byType(TrainingPage));
+    checkProfile(false);
     await tap(t, find.byTooltip('增加重量'));
     final save = find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 30 kg × 9 次'));
     expect(save, findsOneWidget);
+    await tap(t, find.text('Home'));
+    checkProfile(true);
     await tap(t, find.byTooltip('个人中心'));
     await tap(t, find.text('深色'));
     await t.pageBack();
     await t.pumpAndSettle();
-    expect(t.state(find.byType(TrainingPage)), same(page));
+    checkProfile(true);
+    await tap(t, find.text('继续训练'));
+    checkProfile(false);
+    expect(save, findsOneWidget);
     expect(Theme.of(t.element(save)).brightness, Brightness.dark);
     await tap(t, save);
+    checkProfile(false);
+    expect(find.text('跳过休息'), findsOneWidget);
     expect(log.rows, hasLength(2));
     expect(log.rows, contains(row));
     expect(log.rows.first.kg, greaterThan(25));
+  });
+
+  testWidgets('Floor 选动作和 Progress 记组无头像，滑回后仅 Home 可进个人中心', (t) async {
+    await t.binding.setSurfaceSize(const Size(390, 820));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    const name = '平板杠铃卧推';
+    final log = MemoryLog()
+      ..rows = [
+        TrainingSet(
+          name,
+          40,
+          8,
+          DateTime.now().subtract(const Duration(days: 1)),
+        ),
+      ];
+    await t.pumpWidget(
+      TrainingApp(
+        log: log,
+        gymStore: MemoryGym(),
+        figureStore: MemoryFigureStore(),
+      ),
+    );
+    await t.pumpAndSettle();
+    await tap(t, find.text('Floor'));
+    await tap(t, find.text('添加动作'));
+    expect(find.text('训练记录'), findsOneWidget);
+    checkProfile(false);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    await tap(t, find.text(name));
+    checkProfile(false);
+    expect(find.text('看指导'), findsOneWidget);
+    await tap(t, find.byTooltip('收起演示'));
+    checkProfile(false);
+    await tap(t, find.byTooltip('展开演示'));
+    checkProfile(false);
+    await t.dragFrom(const Offset(60, 32), const Offset(200, 0));
+    await t.pumpAndSettle();
+    expect(find.byType(TrainingPage), findsNothing);
+    checkProfile(false);
+    await tap(t, find.text('Progress'));
+    await tap(t, find.text(name));
+    await tap(t, find.text('记录这个动作'));
+    expect(find.byType(TrainingPage), findsOneWidget);
+    checkProfile(false);
+    await tap(t, find.text('Home'));
+    checkProfile(true);
+    await tap(t, find.byTooltip('个人中心'));
+    expect(find.text('我的健身房'), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    checkProfile(true);
+    expect(log.rows, hasLength(1));
   });
 
   testWidgets('小屏大字减少动画，Me 三种外观可选，五页明暗无溢出', (t) async {
@@ -142,6 +212,7 @@ void main() {
       await t.pumpAndSettle();
       for (final name in ['Home', 'Week', 'Floor', 'Progress']) {
         await tap(t, find.text(name));
+        checkProfile(name == 'Home');
         expect(t.takeException(), isNull);
       }
     }

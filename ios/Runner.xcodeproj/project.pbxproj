@@ -7,6 +7,15 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		DEF12345000000000000002C = {isa = PBXBuildFile; fileRef = DEF123450000000000000018; };
+		DEF123450000000000000022 = {isa = PBXBuildFile; fileRef = DEF123450000000000000018; };
+		DEF12345000000000000002B = {isa = PBXBuildFile; fileRef = DEF123450000000000000017; };
+		DEF123450000000000000020 = {isa = PBXBuildFile; fileRef = DEF123450000000000000016; };
+		DEF123450000000000000029 = {isa = PBXBuildFile; fileRef = DEF123450000000000000015; };
+		DEF12345000000000000001F = {isa = PBXBuildFile; fileRef = DEF123450000000000000015; };
+		DEF123450000000000000028 = {isa = PBXBuildFile; fileRef = DEF123450000000000000014; };
+		DEF12345000000000000001E = {isa = PBXBuildFile; fileRef = DEF123450000000000000014; };
+		DEF123450000000000000002 = {isa = PBXBuildFile; fileRef = DEF123450000000000000001; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
@@ -20,6 +29,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		DEF123450000000000000003 = {isa = PBXContainerItemProxy; containerPortal = 97C146E61CF9000F007C117D; proxyType = 1; remoteGlobalIDString = DEF123450000000000000000; remoteInfo = RestWidget; };
 		331C8085294A63A400263BE5 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
@@ -30,6 +40,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		DEF123450000000000000005 = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (DEF123450000000000000002, ); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
 		9705A1C41CF9048500538489 /* Embed Frameworks */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -43,6 +54,13 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		DEF123450000000000000019 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "RestWidget/Info.plist"; sourceTree = SOURCE_ROOT; };
+		DEF123450000000000000018 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "../android/app/src/main/res/drawable/rest_poses.png"; sourceTree = SOURCE_ROOT; };
+		DEF123450000000000000017 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RestWidget/RestWidget.swift"; sourceTree = SOURCE_ROOT; };
+		DEF123450000000000000016 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Runner/RestNotification.swift"; sourceTree = SOURCE_ROOT; };
+		DEF123450000000000000015 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RestActivity/RestActivity.swift"; sourceTree = SOURCE_ROOT; };
+		DEF123450000000000000014 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RestActivity/RestState.swift"; sourceTree = SOURCE_ROOT; };
+		DEF123450000000000000001 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = RestWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
@@ -75,6 +93,7 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		DEF123450000000000000009 = {isa = PBXGroup; children = (DEF123450000000000000014, DEF123450000000000000015, DEF123450000000000000016, DEF123450000000000000017, DEF123450000000000000018, DEF123450000000000000019, ); name = "Rest Activity"; sourceTree = "<group>"; };
 		331C8082294A63A400263BE5 /* RunnerTests */ = {
 			isa = PBXGroup;
 			children = (
@@ -98,6 +117,7 @@
 		97C146E51CF9000F007C117D = {
 			isa = PBXGroup;
 			children = (
+				DEF123450000000000000009,
 				9740EEB11CF90186004384FC /* Flutter */,
 				97C146F01CF9000F007C117D /* Runner */,
 				97C146EF1CF9000F007C117D /* Products */,
@@ -109,6 +129,7 @@
 			isa = PBXGroup;
 			children = (
 				97C146EE1CF9000F007C117D /* Runner.app */,
+				DEF123450000000000000001 /* RestWidget.appex */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 			);
 			name = Products;
@@ -134,6 +155,7 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		DEF123450000000000000000 = {isa = PBXNativeTarget; buildConfigurationList = DEF123450000000000000008; buildPhases = (DEF123450000000000000006, DEF123450000000000000007, ); buildRules = (); dependencies = (); name = RestWidget; productName = RestWidget; productReference = DEF123450000000000000001; productType = "com.apple.product-type.app-extension"; };
 		331C8080294A63A400263BE5 /* RunnerTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 331C8087294A63A400263BE5 /* Build configuration list for PBXNativeTarget "RunnerTests" */;
@@ -159,12 +181,14 @@
 				97C146EA1CF9000F007C117D /* Sources */,
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
+				DEF123450000000000000005 /* Embed App Extensions */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				DEF123450000000000000004,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -211,12 +235,14 @@
 			projectRoot = "";
 			targets = (
 				97C146ED1CF9000F007C117D /* Runner */,
+				DEF123450000000000000000 /* RestWidget */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		DEF123450000000000000007 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (DEF12345000000000000002C, ); runOnlyForDeploymentPostprocessing = 0; };
 		331C807F294A63A400263BE5 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -232,6 +258,7 @@
 				97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */,
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
+				DEF123450000000000000022,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -273,6 +300,7 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		DEF123450000000000000006 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (DEF123450000000000000028, DEF123450000000000000029, DEF12345000000000000002B, ); runOnlyForDeploymentPostprocessing = 0; };
 		331C807D294A63A400263BE5 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -286,6 +314,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
+				DEF123450000000000000020,
+				DEF12345000000000000001F,
+				DEF12345000000000000001E,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 			);
@@ -294,6 +325,7 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		DEF123450000000000000004 = {isa = PBXTargetDependency; target = DEF123450000000000000000; targetProxy = DEF123450000000000000003; };
 		331C8086294A63A400263BE5 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 97C146ED1CF9000F007C117D /* Runner */;
@@ -321,6 +353,51 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		DEF123450000000000000034 = {isa = XCBuildConfiguration; buildSettings = {
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                CODE_SIGN_STYLE = Automatic;
+                CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+                INFOPLIST_FILE = RestWidget/Info.plist;
+                IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+                MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+                PRODUCT_BUNDLE_IDENTIFIER = app.fortyfivelb.fortyFiveLb.RestWidget;
+                PRODUCT_NAME = RestWidget;
+                SKIP_INSTALL = YES;
+                SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) REST_WIDGET";
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            }; name = Release; baseConfigurationReference = 9740EEB31CF90195004384FC; };
+		DEF123450000000000000033 = {isa = XCBuildConfiguration; buildSettings = {
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                CODE_SIGN_STYLE = Automatic;
+                CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+                INFOPLIST_FILE = RestWidget/Info.plist;
+                IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+                MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+                PRODUCT_BUNDLE_IDENTIFIER = app.fortyfivelb.fortyFiveLb.RestWidget;
+                PRODUCT_NAME = RestWidget;
+                SKIP_INSTALL = YES;
+                SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) REST_WIDGET";
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            }; name = Profile; baseConfigurationReference = 9740EEB31CF90195004384FC; };
+		DEF123450000000000000032 = {isa = XCBuildConfiguration; buildSettings = {
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                CODE_SIGN_STYLE = Automatic;
+                CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+                INFOPLIST_FILE = RestWidget/Info.plist;
+                IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+                MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+                PRODUCT_BUNDLE_IDENTIFIER = app.fortyfivelb.fortyFiveLb.RestWidget;
+                PRODUCT_NAME = RestWidget;
+                SKIP_INSTALL = YES;
+                SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) REST_WIDGET";
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            }; name = Debug; baseConfigurationReference = 9740EEB31CF90195004384FC; };
 		249021D3217E4FDB00AE95B9 /* Profile */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -601,6 +678,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		DEF123450000000000000008 = {isa = XCConfigurationList; buildConfigurations = (DEF123450000000000000032, DEF123450000000000000033, DEF123450000000000000034, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		331C8087294A63A400263BE5 /* Build configuration list for PBXNativeTarget "RunnerTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

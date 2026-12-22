@@ -69,7 +69,6 @@ class _FloorRestPanelState extends State<FloorRestPanel> {
   @override
   Widget build(BuildContext context) {
     final seconds = widget.clock.seconds(DateTime.now());
-    final paused = widget.clock.paused != null;
     String digits(int n) => n.toString().padLeft(2, '0');
     final time = '${digits(seconds ~/ 60)}:${digits(seconds % 60)}';
     Widget control(String label, String action) => Expanded(
@@ -81,7 +80,16 @@ class _FloorRestPanelState extends State<FloorRestPanel> {
         onPressed: widget.onAction == null
             ? null
             : () => widget.onAction!(action),
-        child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: action == 'skip'
+              ? Semantics(
+                  label: label,
+                  excludeSemantics: true,
+                  child: Tooltip(message: label, child: Text(label)),
+                )
+              : Text(label),
+        ),
       ),
     );
     return Column(
@@ -105,18 +113,9 @@ class _FloorRestPanelState extends State<FloorRestPanel> {
           children: [
             control('−15 秒', 'subtract'),
             const SizedBox(width: 8),
-            control(paused ? '继续' : '暂停', paused ? 'resume' : 'pause'),
+            control('跳过休息', 'skip'),
             const SizedBox(width: 8),
             control('+15 秒', 'add'),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: '跳过休息',
-              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-              onPressed: widget.onAction == null
-                  ? null
-                  : () => widget.onAction!('skip'),
-              icon: const Icon(Icons.skip_next_rounded),
-            ),
           ],
         ),
       ],

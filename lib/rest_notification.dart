@@ -60,7 +60,8 @@ class RestNotification {
   static bool Function()? returnToPage;
   @visibleForTesting
   static bool? debugEnabled;
-  static bool get enabled => debugEnabled ?? Platform.isAndroid;
+  static bool get enabled =>
+      debugEnabled ?? (Platform.isAndroid || Platform.isIOS);
 
   static void listen(VoidCallback? open) {
     if (!enabled) return;

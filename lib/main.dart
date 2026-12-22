@@ -92,23 +92,26 @@ class _TrainingAppState extends State<TrainingApp> {
   Future<void> openRest() async {
     if (!mounted || _loading || _readFailed) return;
     final rest = await RestNotification.request('open');
-    if (rest == null ||
-        !mounted ||
-        RestNotification.returnToPage?.call() == true) {
-      return;
-    }
+    if (rest == null || !mounted) return;
     try {
       await homeKey.currentState?.loadGym();
       final rows = await widget.log.read();
-      final active = Workout.active(rows, DateTime.now());
+      final now = DateTime.now();
+      final active = Workout.active(rows, now);
+      final latest = rows
+          .where((s) => s.workout == rest.workout && !s.supplemental)
+          .firstOrNull;
       if (!mounted ||
           active?.id != rest.workout ||
+          latest == null ||
+          restSource(latest) != rest.source ||
+          rest.expired(now) ||
           RestNotification.returnToPage?.call() == true) {
         return;
       }
       final nav = navigator.currentState!;
       nav.popUntil((r) => r.isFirst);
-      homeKey.currentState?.train(rest.exercise);
+      homeKey.currentState?.train(rest.exercise, resumeId: rest.workout);
     } catch (_) {
       // Keep normal navigation available if local data could not be loaded.
     }

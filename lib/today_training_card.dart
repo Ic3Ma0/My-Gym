@@ -1,9 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'floor_theme.dart';
+import 'today_training_plan.dart';
 
 class TodayTrainingCard extends StatefulWidget {
-  const TodayTrainingCard({super.key, required this.onOpen, this.onReduce});
+  const TodayTrainingCard({
+    super.key,
+    required this.today,
+    required this.onOpen,
+    this.onReduce,
+  });
+  final TodayTraining today;
   final Future<void> Function()? onOpen;
   final VoidCallback? onReduce;
 
@@ -52,44 +58,78 @@ class _TodayTrainingCardState extends State<TodayTrainingCard> {
       onVerticalDragEnd: (d) {
         if (dy < -16 || (d.primaryVelocity ?? 0) < -220) expand();
       },
-      child: Row(
-        children: [
-          Expanded(
-            child: InkWell(
-              onTap: widget.onOpen == null ? null : expand,
-              borderRadius: BorderRadius.circular(12),
-              child: const SizedBox(
-                height: 48,
-                child: Align(
-                  alignment: Alignment.centerLeft,
+      child: summary(context),
+    ),
+  );
+
+  Widget summary(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final today = widget.today;
+    final radius = BorderRadius.circular(12);
+    return InkWell(
+      onTap: widget.onOpen == null ? null : expand,
+      borderRadius: radius,
+      child: SizedBox(
+        height: 48,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 2),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: colors.surfaceContainer,
+              borderRadius: radius,
+              border: Border.all(color: colors.outlineVariant, width: .8),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.monitor_heart_outlined,
+                  size: 18,
+                  color: colors.tertiary,
+                ),
+                const SizedBox(width: 8),
+                const Expanded(
+                  flex: 2,
                   child: FittedBox(
+                    alignment: Alignment.centerLeft,
                     fit: BoxFit.scaleDown,
                     child: Text(
                       '今日训练',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 3,
+                  child: today.count == 0
+                      ? const SizedBox.shrink()
+                      : FittedBox(
+                          alignment: Alignment.centerRight,
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '${today.count} 组 · ${today.actual.length} 个动作',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.keyboard_arrow_up_rounded,
+                  size: 20,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
             ),
           ),
-          if (widget.onReduce != null)
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 128),
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                  foregroundColor: context.floorColors.onSurface,
-                ),
-                onPressed: widget.onReduce,
-                child: const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('− 减一组'),
-                ),
-              ),
-            ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

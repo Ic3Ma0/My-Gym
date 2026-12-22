@@ -72,13 +72,7 @@ void main() {
   for (final reduced in [false, true]) {
     testWidgets('动作标题删除至空，全宽返回训练，大字深色 $reduced', (t) async {
       final log = await launch(t, count: 1, reduced: reduced);
-      await tap(
-        t,
-        find.descendant(
-          of: find.byType(FloorEditor),
-          matching: find.text(name),
-        ),
-      );
+      await tap(t, find.byTooltip('训练$name'));
       await tap(t, find.text('今日训练'));
       t.platformDispatcher.textScaleFactorTestValue = 1.6;
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
@@ -108,13 +102,8 @@ void main() {
       final highlight = find.byKey(const ValueKey('当前动作-平板杠铃卧推'));
       await press(find.byType(FloorProgressBar));
       expect(highlight, findsNothing);
-      expect(find.text('2/3 组'), findsOneWidget);
-      await press(
-        find.descendant(
-          of: find.byType(FloorEditor),
-          matching: find.text(name),
-        ),
-      );
+      expect(find.bySemanticsLabel('$name，今日已练 2 组，待练 1 组'), findsOneWidget);
+      await press(find.byTooltip('训练$name'));
       await press(find.text('今日训练'));
       expect(highlight, findsOneWidget);
       expect(find.textContaining('撤回'), findsNothing);
@@ -127,7 +116,7 @@ void main() {
       expect(find.text('总训练量　240 kg', findRichText: true), findsOneWidget);
       await t.drag(lines.first, const Offset(100, 0));
       await t.pumpAndSettle();
-      expect(find.text('3 组完成'), findsOneWidget);
+      expect(find.bySemanticsLabel('$name，今日已练 3 组，待练 0 组'), findsOneWidget);
       expect(log.rows.map((r) => r.kg), [20, 10, 10]);
       await press(find.byTooltip('增加次数').last);
       expect(log.rows.first.reps, 9);
@@ -137,24 +126,19 @@ void main() {
       expect(log.rows, hasLength(3));
       await press(find.text('Floor'));
       await press(find.byType(FloorProgressBar));
-      expect(find.text('3/4 组'), findsOneWidget);
+      expect(find.bySemanticsLabel('$name，今日已练 3 组，待练 1 组'), findsOneWidget);
       expect(find.text('总训练量　340 kg', findRichText: true), findsOneWidget);
       expect(highlight, findsNothing);
       await t.drag(lines.last, const Offset(-90, 0));
       await t.pumpAndSettle();
       expect(log.rows, hasLength(2));
       expect(find.text('撤回'), findsNothing);
-      await press(find.text('再来一组'));
+      await press(find.byTooltip('再来一组'));
       await press(find.byTooltip('增加次数').last);
       expect(log.rows.first.reps, 9);
-      await press(
-        find.descendant(
-          of: find.byType(FloorEditor),
-          matching: find.text(name),
-        ),
-      );
+      await press(find.byTooltip('训练$name'));
       await press(find.text('今日训练'));
-      expect(find.text('3/4 组'), findsOneWidget);
+      expect(find.bySemanticsLabel('$name，今日已练 3 组，待练 1 组'), findsOneWidget);
       await press(find.text('结束训练'));
       expect(find.text('训练完成'), findsOneWidget);
       expect(log.rows.where((r) => r.finished != null), hasLength(1));
@@ -209,7 +193,7 @@ void main() {
     final swipe = await t.startGesture(t.getCenter(lines.first));
     await swipe.moveBy(const Offset(162, 0));
     await t.pump();
-    final limit = t.getSize(lines.first).width * .21;
+    final limit = (t.getSize(lines.first).width * .21).clamp(0.0, 72.0);
     final extra = 162 - limit;
     expect(x(), closeTo(origin + limit + extra / (1 + extra / 90), .01));
     expect(log.rows, hasLength(2));
@@ -295,7 +279,7 @@ void main() {
   });
   testWidgets('复制按钮、实时训练量、快速连续删除至空', (t) async {
     final log = await launch(t, count: 1);
-    await tap(t, find.text('再来一组'));
+    await tap(t, find.byTooltip('再来一组'));
     expect(log.rows.map((r) => r.kg), [10, 10]);
     expect(find.text('总训练量　160 kg', findRichText: true), findsOneWidget);
     await t.drag(lines.first, const Offset(-90, 0));

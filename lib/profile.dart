@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'appearance.dart';
+import 'brand_theme.dart';
 import 'app_update.dart';
 import 'figure_picker.dart';
 import 'training_effects.dart';
+import 'rest_motion_picker.dart';
 
 class GymActionCard extends StatelessWidget {
   const GymActionCard({
@@ -84,6 +88,18 @@ class ProfilePage extends StatelessWidget {
                   onTap: () => _editFigure(context),
                 ),
                 const SizedBox(height: 8),
+                if (Platform.isAndroid || Platform.isIOS) ...[
+                  GymActionCard(
+                    icon: Icons.play_arrow_rounded,
+                    title: '休息动效',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const RestMotionPicker(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 ...gymControls,
                 const AppearancePicker(),
                 if (UpdateCard.supported) ...[
@@ -108,16 +124,53 @@ class ProfilePage extends StatelessWidget {
 
 class ProfileButton extends StatelessWidget {
   const ProfileButton(this.open, {super.key});
-  final VoidCallback? open;
+  final VoidCallback open;
+
   @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: '个人中心',
-    onPressed: open,
-    icon: CircleAvatar(
-      radius: 17,
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-      foregroundColor: Theme.of(context).colorScheme.onSurface,
-      child: const Icon(Icons.person_outline_rounded, size: 22),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return IconButton(
+      tooltip: '个人中心',
+      onPressed: open,
+      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+      padding: const EdgeInsets.all(6),
+      icon: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: dark ? raisedPanel : const Color(0xfffffcf6),
+          border: Border.all(
+            color: gold.withValues(alpha: dark ? .55 : .85),
+            width: .85,
+          ),
+        ),
+        child: CustomPaint(
+          size: const Size.square(36),
+          painter: _Portrait(dark ? bodyWhite : panel),
+        ),
+      ),
+    );
+  }
+}
+
+class _Portrait extends CustomPainter {
+  const _Portrait(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ink = Paint()..color = color;
+    canvas.save();
+    canvas.scale(size.width / 36, size.height / 36);
+    canvas.drawCircle(const Offset(18, 12.5), 5.25, ink);
+    final shoulders = Path()
+      ..moveTo(7.5, 25)
+      ..cubicTo(9, 17.5, 27, 17.5, 28.5, 25)
+      ..cubicTo(29, 30.5, 7, 30.5, 7.5, 25)
+      ..close();
+    canvas.drawPath(shoulders, ink);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Portrait old) => color != old.color;
 }

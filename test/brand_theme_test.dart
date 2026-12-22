@@ -119,12 +119,12 @@ void main() {
     await t.pumpAndSettle();
     expect(IconTheme.of(t.element(floor)).color, theme.colorScheme.onSurface);
     expect(
-      DefaultTextStyle.of(t.element(find.text('肌群'))).style.color,
-      theme.colorScheme.surface,
+      DefaultTextStyle.of(t.element(find.text('肌群分布'))).style.color,
+      theme.colorScheme.onSurface,
     );
     expect(
-      IconTheme.of(t.element(find.byIcon(Icons.calendar_today_outlined))).color,
-      theme.colorScheme.onSurface,
+      IconTheme.of(t.element(find.byIcon(Icons.chevron_left))).color,
+      theme.colorScheme.onSurfaceVariant,
     );
   });
 }

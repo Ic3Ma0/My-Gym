@@ -52,6 +52,14 @@ void main() {
     await t.tap(find.text('已练 2 组 · 2 个动作'));
     await t.pumpAndSettle();
     expect(find.bySemanticsLabel('44.1 lb'), findsOneWidget);
+    expect(find.bySemanticsLabel('33.1 lb'), findsNothing);
+    await t.tap(
+      find.descendant(
+        of: find.byType(FloorEditor),
+        matching: find.text('高位下拉'),
+      ),
+    );
+    await t.pumpAndSettle();
     expect(find.bySemanticsLabel('33.1 lb'), findsOneWidget);
     expect(find.bySemanticsLabel('66.1 lb'), findsNothing);
     await t.tap(find.byTooltip('关闭'));
@@ -127,7 +135,10 @@ void main() {
     await t.pumpAndSettle();
     await deleteLatestSetAndClose(t);
     await tap(find.text('Floor'));
-    expect(find.text('2 组已完成').hitTestable(), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('今日已练 2 组，待练')).hitTestable(),
+      findsOneWidget,
+    );
     await tap(find.text('已练 2 组 · 1 个动作'));
     expect(find.bySemanticsLabel('80 kg'), findsNWidgets(2));
     expect(find.bySemanticsLabel('8 次'), findsNWidgets(2));
@@ -168,6 +179,12 @@ void main() {
       lessThan(t.getTopLeft(group('哑铃弯举')).dy),
     );
     expect(find.bySemanticsLabel('121.3 lb'), findsOneWidget);
+    for (final name in ['哑铃弯举', '杠铃深蹲']) {
+      await t.ensureVisible(group(name));
+      await t.pumpAndSettle();
+      await t.tap(group(name));
+      await t.pumpAndSettle();
+    }
     expect(find.bySemanticsLabel('22 lb'), findsNWidgets(2));
     expect(find.byTooltip('删除高位下拉第5组'), findsOneWidget);
     expect(group('杠铃深蹲'), findsOneWidget);

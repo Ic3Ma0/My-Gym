@@ -198,8 +198,7 @@ void main() {
       await t.tap(find.text('第 2 组'));
       await t.pump();
       await checkFrames(resting: true);
-      await t.tap(find.text('暂停'));
-      await t.pumpAndSettle();
+      expect(find.text('暂停'), findsNothing);
       await t.tap(find.byTooltip('跳过休息'));
       await checkFrames(resting: false);
       expect(log.rows.map((r) => r.reps), [9, 8]);

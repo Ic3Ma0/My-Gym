@@ -3,6 +3,18 @@ import 'package:material_ui/material_ui.dart';
 import 'brand_theme.dart';
 import 'floor_theme.dart';
 
+// Declaration order is the shared bottom-bar index, including TrainingPage.leave.
+enum WorkoutTab {
+  floor('Floor', '今日训练', Icons.fitness_center),
+  week('Week', '一周训练', Icons.calendar_today_outlined),
+  progress('Progress', '训练进展', Icons.bar_chart_rounded),
+  home('Home', 'My Gym', Icons.home_outlined);
+
+  const WorkoutTab(this.label, this.title, this.icon);
+  final String label, title;
+  final IconData icon;
+}
+
 class WorkoutNavigation extends StatelessWidget {
   const WorkoutNavigation({
     super.key,
@@ -20,11 +32,14 @@ class WorkoutNavigation extends StatelessWidget {
         theme?.resolve({WidgetState.selected}) ??
         const TextStyle(fontWeight: FontWeight.w600);
     final measure = TextPainter(
-      text: TextSpan(text: 'Progress', style: style.copyWith(fontSize: 12)),
+      text: TextSpan(
+        text: WorkoutTab.progress.label,
+        style: style.copyWith(fontSize: 12),
+      ),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
     )..layout();
-    final width = barWidth / 4;
+    final width = barWidth / WorkoutTab.values.length;
     final size = 12 * ((width - 2) / measure.width).clamp(0.0, 1.0);
     measure.dispose();
     return WidgetStateProperty.resolveWith(
@@ -49,10 +64,10 @@ class WorkoutNavigation extends StatelessWidget {
         builder: (context, box) => Stack(
           children: [
             PositionedDirectional(
-              start: index * box.maxWidth / 4,
+              start: index * box.maxWidth / WorkoutTab.values.length,
               top: 0,
               bottom: 0,
-              width: box.maxWidth / 4,
+              width: box.maxWidth / WorkoutTab.values.length,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: context.accentGold.withValues(alpha: .12),
@@ -69,31 +84,22 @@ class WorkoutNavigation extends StatelessWidget {
               animationDuration: Duration.zero,
               onDestinationSelected: onSelect,
               destinations: [
-                NavigationDestination(
-                  icon: index != 0
-                      ? const Icon(Icons.fitness_center)
-                      : Image(
-                          image: brandLogo,
-                          color: context.accentGold,
-                          width: 32,
-                          height: 30,
-                          excludeFromSemantics: true,
-                        ),
-                  label: 'Floor',
-                ),
-                const NavigationDestination(
-                  icon: Icon(Icons.calendar_today_outlined),
-                  label: 'Week',
-                ),
-                const NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home_rounded),
-                  label: 'Home',
-                ),
-                const NavigationDestination(
-                  icon: Icon(Icons.bar_chart_rounded),
-                  label: 'Progress',
-                ),
+                for (final tab in WorkoutTab.values)
+                  NavigationDestination(
+                    label: tab.label,
+                    icon: tab == WorkoutTab.floor && index == tab.index
+                        ? Image(
+                            image: brandLogo,
+                            color: context.accentGold,
+                            width: 32,
+                            height: 30,
+                            excludeFromSemantics: true,
+                          )
+                        : Icon(tab.icon),
+                    selectedIcon: tab == WorkoutTab.home
+                        ? const Icon(Icons.home_rounded)
+                        : null,
+                  ),
               ],
             ),
           ],

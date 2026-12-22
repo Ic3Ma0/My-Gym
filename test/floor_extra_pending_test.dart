@@ -85,6 +85,26 @@ void main() {
     expect(find.text('下一个动作'), done >= total ? findsOneWidget : findsNothing);
   }
 
+  for (final count in [1, 2]) {
+    testWidgets('已练$count组减到实绩立即达标，加回只增加待练', (t) async {
+      seed(count, 3);
+      final before = log.rows;
+      await open(t);
+      for (int n = 2; n >= count; n--) {
+        await tap(t, find.byTooltip('减一组'));
+        progress(count, n);
+      }
+      expect(find.byTooltip('加一组'), findsNothing);
+      await tap(t, find.text('加练一组'));
+      progress(count, count + 1);
+      expect(log.rows, same(before));
+      expect(
+        log.rows.every((r) => r.finished == null && r.targetSets == 3),
+        isTrue,
+      );
+    });
+  }
+
   testWidgets('休息中追加只同步下一组，记下后才重新计时，跨场仍为四组', (t) async {
     seed(3, 4);
     RestNotification.debugEnabled = true;
@@ -143,9 +163,19 @@ void main() {
     await t.drag(find.text('今日训练'), const Offset(-48, 0));
     await t.pumpAndSettle();
     progress(4, 5);
-    await tap(t, find.text('− 减一组'));
+    await tap(t, find.byTooltip('减一组'));
     progress(4, 4);
-    expect(find.text('− 减一组'), findsNothing);
+    expect(
+      t
+          .widget<IconButton>(
+            find.ancestor(
+              of: find.byTooltip('减一组'),
+              matching: find.byType(IconButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
     expect(find.byType(BottomSheet), findsNothing);
     expect(log.rows, same(before));
     expect(

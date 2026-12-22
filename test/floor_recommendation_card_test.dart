@@ -47,7 +47,7 @@ void main() {
     return log;
   }
 
-  testWidgets('无历史只显示名称，保留缩略图和占用菜单', (t) async {
+  testWidgets('无历史只显示名称，点缩略图直接训练', (t) async {
     await launch(t, []);
     expect(t.widget<Text>(labels).data, name);
     expect(
@@ -55,9 +55,47 @@ void main() {
       findsOneWidget,
     );
     expect(t.getSize(card).height, lessThan(95));
-    await t.tap(find.byTooltip('器械占用 · $name'));
+    expect(find.byTooltip(RegExp('器械占用')), findsNothing);
+    expect(find.byIcon(Icons.more_horiz), findsNothing);
+    await t.tap(find.descendant(of: card, matching: find.byType(Image)));
     await t.pumpAndSettle();
-    expect(find.text('训练凳 暂时被占用'), findsOneWidget);
+    expect(find.textContaining('暂时被占用'), findsNothing);
+    expect(find.bySemanticsLabel('本场已完成 0 组，目标 3 组'), findsOneWidget);
+  });
+
+  testWidgets('常用和其他可练动作无占用菜单，仍按健身房排除训练凳', (t) async {
+    await t.binding.setSurfaceSize(const Size(320, 1100));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    t.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final gym = MemoryGym()..excluded = {'训练凳'};
+    final now = DateTime.now();
+    final log = MemoryLog()
+      ..rows = [
+        TrainingSet(name, 20, 8, now, workout: 'today'),
+        TrainingSet('杠铃深蹲', 30, 8, now, workout: 'today'),
+      ];
+    await t.pumpWidget(
+      TrainingApp(
+        initialMode: ThemeMode.dark,
+        log: log,
+        gymStore: gym,
+        figureStore: MemoryFigureStore(DemoFigure.male),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Floor'));
+    await t.pumpAndSettle();
+    expect(find.text('常用动作'), findsOneWidget);
+    expect(find.textContaining('其他可练动作'), findsOneWidget);
+    expect(find.text(name), findsNothing);
+    expect(find.text('杠铃深蹲'), findsOneWidget);
+    expect(find.byType(PopupMenuButton<String>), findsNothing);
+    expect(find.byIcon(Icons.more_horiz), findsNothing);
+    expect(find.byTooltip(RegExp('器械占用')), findsNothing);
+    expect(find.text('已练 2 组 · 2 个动作'), findsOneWidget);
+    expect(gym.excluded, {'训练凳'});
+    expect(log.rows, hasLength(2));
   });
 
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {

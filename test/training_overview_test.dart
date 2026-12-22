@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/exercise_catalog.dart';
 import 'package:forty_five_lb/figure_picker.dart';
+import 'package:forty_five_lb/floor_focus_picker.dart';
 import 'package:forty_five_lb/gym_equipment.dart';
 import 'package:forty_five_lb/floor_progress_bar.dart';
 import 'package:forty_five_lb/main.dart';
@@ -89,7 +90,7 @@ void main() {
     }
 
     await tap('开始训练');
-    await tap('胸');
+    await tap('胸部');
     await tap('应用选择 · 1 个部位');
     await tap('平板杠铃卧推');
     await tap('记下 20 kg × 8 次');
@@ -103,7 +104,10 @@ void main() {
     await t.pumpAndSettle();
     expect(
       find.descendant(
-        of: find.widgetWithText(OutlinedButton, '胸'),
+        of: find.descendant(
+          of: find.byType(FloorFocusPicker),
+          matching: find.widgetWithText(TextButton, '胸部'),
+        ),
         matching: find.text('1 组'),
       ),
       findsOneWidget,
@@ -111,7 +115,7 @@ void main() {
     await t.tap(find.byTooltip('关闭'));
     await t.pumpAndSettle();
     await tap('Week');
-    expect(find.text('1 组 · 1 个训练日'), findsOneWidget);
+    expect(find.bySemanticsLabel('1 组 · 1 个训练日'), findsOneWidget);
     await tap('Progress');
     await tap('平板杠铃卧推');
     expect(find.text('20 kg'), findsNWidgets(2));
