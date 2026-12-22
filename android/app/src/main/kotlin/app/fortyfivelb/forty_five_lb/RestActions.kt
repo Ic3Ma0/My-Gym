@@ -16,9 +16,34 @@ class RestActions : BroadcastReceiver() {
             if (stored(context, "completed")?.getString("revision") == revision) clear(context)
             return
         }
+        if (intent.action == "extend") {
+            val now = System.currentTimeMillis()
+            val done = stored(context, "completed") ?: return
+            if (done.getString("revision") != revision || stored(context) != null) return
+            if (!RestExtension.eligible(now, done.getLong("end"), done.getLong("expires"))) {
+                return clear(context)
+            }
+            // save consumes completed and rotates both tokens on the main
+            // looper before rendering. A second tap cannot restart this timer.
+            done.remove("completed")
+            begin(context, done.put("seconds", RestExtension.SECONDS).put("start", now))
+            changed?.invoke()
+            return
+        }
         if (intent.action == "expiry") return expire(context, revision)
-        val state = stored(context) ?: return
-        if (revision != state.getString("revision")) return
+        val state = stored(context) ?: run {
+            // The expiry callback may have just replaced the visible skip button.
+            if (intent.action == "skip" && stored(context, "completed")?.getString("revision") == revision) {
+                clear(context)
+            }
+            return
+        }
+        // Relative button taps within one rest can arrive before SystemUI has
+        // rebound the views. Never apply them to another set or an old alarm.
+        val relative = intent.action == "add" || intent.action == "subtract"
+        val expected = if (relative) state.optString("interval", state.getString("revision"))
+            else state.getString("revision")
+        if (revision != expected) return
         control(context, state, intent.action ?: return)
         changed?.invoke()
     }
@@ -66,7 +91,7 @@ class RestActions : BroadcastReceiver() {
                 RestReminder.show(c, s, now, true)
                 if (Build.VERSION.SDK_INT < 26) {
                     c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(
-                        AlarmManager.RTC, end + RestReminder.LIFETIME,
+                        AlarmManager.RTC, minOf(s.getLong("expires"), end + RestReminder.LIFETIME),
                         RestReminder.action(c, s, "dismiss"))
                 }
             } else edit.apply()
@@ -74,7 +99,8 @@ class RestActions : BroadcastReceiver() {
         }
 
         fun control(c: Context, args: JSONObject) {
-            val state = stored(c) ?: return
+            val state = stored(c) ?: stored(c, "completed")?.takeIf { args.optString("action") == "skip" }
+                ?: return
             if (args.optString("workout") != state.getString("workout") ||
                 args.optString("source") != state.getString("source")) return
             control(c, state, args.getString("action"))
@@ -96,7 +122,6 @@ class RestActions : BroadcastReceiver() {
                     if (left + delta <= 0) return clear(c)
                     val key = if (state.has("paused")) "paused" else "end"
                     state.put(key, state.getLong(key) + delta)
-                    state.put("duration", (state.getLong("duration") + delta).coerceAtLeast(1L))
                 }
                 else -> return
             }
@@ -104,11 +129,15 @@ class RestActions : BroadcastReceiver() {
         }
 
         fun start(c: Context, data: JSONObject) {
+            begin(c, data.put("expires", data.getLong("start") + RestExtension.SESSION))
+        }
+
+        private fun begin(c: Context, data: JSONObject) {
             val duration = data.getLong("seconds") * 1000
             if (duration <= 0) return clear(c)
             val start = data.getLong("start")
-            save(c, data.put("duration", duration).put("end", start + duration)
-                .put("expires", start + 12 * 3600000L))
+            save(c, data.put("interval", UUID.randomUUID().toString())
+                .put("duration", duration).put("end", start + duration))
         }
 
         private fun save(c: Context, state: JSONObject) {
@@ -140,6 +169,7 @@ class RestActions : BroadcastReceiver() {
 
         private fun stop(c: Context, s: JSONObject) {
             unschedule(c)
+            RestProgressService.stop()
             RestReminder.cancel(c, s)
             manager(c).cancel(RestReminder.LIVE)
         }
@@ -156,30 +186,39 @@ class RestActions : BroadcastReceiver() {
             val s = current(c) ?: return
             RestReminder.cancel(c, s)
             if (!RestReminder.enabled(c)) {
+                RestProgressService.stop()
                 manager(c).cancel(RestReminder.LIVE)
                 return
             }
             RestReminder.schedule(c, s, handler)
+            if (s.has("paused")) RestProgressService.stop() else RestProgressService.ensure(c)
             tick(c, s)
         }
 
         private fun tick(c: Context, s: JSONObject) {
             val now = System.currentTimeMillis()
-            val left = minOf(s.getLong("end"), s.getLong("expires")) - now
-            if (!s.has("paused") && left <= 0) return expire(c, s.getString("revision"))
+            val left = s.getLong("end") - now
+            val lifetime = s.getLong("expires") - now
+            if (lifetime <= 0 || (!s.has("paused") && left <= 0)) {
+                return expire(c, s.getString("revision"))
+            }
             RestReminder.show(c, s, now, false)
             if (s.has("paused")) return
             if (!c.getSystemService(android.os.PowerManager::class.java).isInteractive) {
                 // SystemUI keeps counting. Resume the bar on the first visible frame.
                 wake = object : BroadcastReceiver() {
-                    override fun onReceive(context: Context, intent: Intent) = render(context)
+                    override fun onReceive(context: Context, intent: Intent) {
+                        if (wake === this) render(context)
+                    }
                 }
                 c.registerReceiver(wake, IntentFilter(Intent.ACTION_SCREEN_ON))
-                handler.postDelayed({ render(c) }, left)
+                handler.postDelayed({ render(c) }, minOf(left, lifetime))
                 return
             }
             val delay = RestFrame(s.getLong("duration"), left).delay
-            handler.postDelayed({ tick(c, s) },
+            handler.postDelayed({
+                if (stored(c)?.getString("revision") == s.getString("revision")) tick(c, s)
+            },
                 (now + delay - System.currentTimeMillis()).coerceAtLeast(1))
         }
     }

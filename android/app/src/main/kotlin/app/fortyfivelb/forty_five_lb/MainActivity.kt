@@ -42,6 +42,18 @@ class MainActivity : FlutterActivity() {
         RestActions.changed = { channel.invokeMethod("changed", null) }
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "motion" -> return@setMethodCallHandler result.success(RestMotion.read(this))
+                "poses" -> return@setMethodCallHandler result.success(
+                    resources.openRawResource(R.drawable.rest_poses).use { it.readBytes() })
+                "selectMotion" -> {
+                    val id = call.arguments as? Int
+                    if (id == null || !RestMotion.valid(id)) {
+                        return@setMethodCallHandler result.error("motion", "Invalid motion", null)
+                    }
+                    RestMotion.save(this, id)
+                    RestActions.render(this)
+                    return@setMethodCallHandler result.success(id)
+                }
                 "start" -> {
                     RestActions.start(this, org.json.JSONObject(call.arguments as Map<*, *>))
                 }

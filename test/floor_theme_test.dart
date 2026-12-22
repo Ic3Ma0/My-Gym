@@ -5,6 +5,7 @@ import 'package:forty_five_lb/bench_motion.dart';
 import 'package:forty_five_lb/bench_motion/wheel.dart';
 import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/floor_rest_panel.dart';
+import 'package:forty_five_lb/rest_notification.dart';
 import 'package:forty_five_lb/training_page.dart';
 import 'package:forty_five_lb/workout.dart';
 import 'package:material_ui/material_ui.dart';
@@ -99,7 +100,15 @@ void main() {
       expect(log.rows.single.targetSets, 4);
       expect(log.rows, hasLength(1));
       final rest = find.byType(FloorRestPanel);
-      await tap(find.text('暂停'));
+      final active = t.widget<FloorRestPanel>(rest).clock;
+      await RestNotification.request('control', {
+        'workout': active.workout,
+        'source': active.source,
+        'action': 'pause',
+      });
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
       final clock = t.widget<FloorRestPanel>(rest).clock;
       await change(other);
       check(rest, other);

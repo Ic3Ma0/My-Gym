@@ -100,7 +100,9 @@ void main() {
     expect(find.text('0 组　·　0 个动作'), findsOneWidget);
     expect(plan.names, {a, b});
     expect(log.rows, isEmpty);
-    expect(find.text('待练'), findsNWidgets(2));
+    for (final name in [a, b]) {
+      expect(find.bySemanticsLabel('$name，今日已练 0 组，待练 3 组'), findsOneWidget);
+    }
     await tap(t, b);
     await tap(t, '记下 20 kg × 8 次');
     expect(log.rows.single.exercise, b);
@@ -113,7 +115,8 @@ void main() {
     expect(find.text('第 1 组'), findsOneWidget);
     await tap(t, '记下 20 kg × 8 次');
     await tap(t, '今日训练');
-    await tap(t, b);
+    await t.tap(find.byTooltip('训练$b'));
+    await t.pumpAndSettle();
     expect(find.text('第 2 组'), findsOneWidget);
     await t.tap(find.byTooltip('增加重量'));
     await t.pumpAndSettle();
@@ -126,11 +129,15 @@ void main() {
     await tap(t, '记下 25 kg × 8 次');
     expect(find.bySemanticsLabel('本场已完成 4 组，目标 4 组'), findsOneWidget);
     await tap(t, '今日训练');
-    expect(find.text('4 组完成').hitTestable(), findsOneWidget);
-    expect(find.byIcon(Icons.check_rounded), findsWidgets);
+    expect(find.text('4 组').hitTestable(), findsOneWidget);
+    expect(find.bySemanticsLabel('$b，今日已练 4 组，待练 0 组'), findsOneWidget);
+    expect(find.bySemanticsLabel('20 kg'), findsOneWidget);
+    await tap(t, a);
     expect(find.bySemanticsLabel('25 kg'), findsNWidgets(3));
     expect(find.bySemanticsLabel('20 kg'), findsNWidgets(2));
-    await tap(t, b);
+    await t.ensureVisible(find.byTooltip('训练$b'));
+    await t.tap(find.byTooltip('训练$b'));
+    await t.pumpAndSettle();
     await t.tap(find.text('今日训练'));
     await t.pumpAndSettle();
     await deleteLatestSetAndClose(t);
@@ -149,8 +156,10 @@ void main() {
     expect(find.textContaining('未能保存'), findsOneWidget);
     expect(find.text('已练 1 项 · 1 组 · —'), findsNothing);
     await tap(t, '今日训练');
-    expect(find.text('1/3 组'), findsOneWidget);
-    expect(find.text('待练'), findsNothing);
+    expect(find.bySemanticsLabel('$a，今日已练 1 组，待练 3 组'), findsOneWidget);
+    expect(find.text('1 组').hitTestable(), findsOneWidget);
+    expect(find.bySemanticsLabel('20 kg'), findsOneWidget);
+    expect(log.rows.single.workout, 'done');
     plan.fail = true;
     await tap(t, '安排动作');
     await tap(t, b);

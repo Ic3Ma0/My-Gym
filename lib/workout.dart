@@ -164,11 +164,23 @@ class Workout {
     return result..sort((a, b) => b.sets.last.time.compareTo(a.sets.last.time));
   }
 
+  // Resume by the last actual set, never by the date embedded in the id.
+  // A continuous visit can have sets on both sides of local midnight.
+  static const timeout = Duration(hours: 12);
+  static bool resumableAt(DateTime time, DateTime now) {
+    final local = time.toLocal(), today = now.toLocal();
+    return !time.isAfter(now) &&
+        now.difference(time) < timeout &&
+        local.year == today.year &&
+        local.month == today.month &&
+        local.day == today.day;
+  }
+
   static Workout? active(Iterable<TrainingSet> rows, DateTime now) {
     final last = group(rows).firstOrNull;
     if (last == null ||
         last.finished ||
-        now.difference(last.sets.last.time).inHours >= 12) {
+        !resumableAt(last.sets.last.time, now)) {
       return null;
     }
     return last;

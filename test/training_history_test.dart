@@ -102,8 +102,8 @@ void main() {
   }
 
   test('本地日期处理跨年、闰日、月末和超过一年记录', () {
-    expect(weekEnd(now, 1), DateTime(2024, 12, 27));
-    expect(weeksBefore(now, DateTime(2024, 12, 21)), 1);
+    expect(weekEnd(now, 1), DateTime(2024, 12, 29));
+    expect(weeksBefore(now, DateTime(2024, 12, 21)), 2);
     expect(
       ProgressRange.month.start(DateTime(2024, 3, 31)),
       DateTime(2024, 3, 1),
@@ -153,7 +153,7 @@ void main() {
 
   testWidgets('训练日详情按场次展示备注，没有备注的场次不占位', (t) async {
     await mount(t, records: [rows[1].noted('最后一组稍慢'), rows[2], rows[3]]);
-    await tap(t, find.text('3'));
+    await tap(t, find.bySemanticsLabel(RegExp('2025 年 1 月 3 日')));
     expect(find.textContaining('训练备注'), findsOneWidget);
     final note = find.text('训练备注：最后一组稍慢');
     expect(
@@ -205,31 +205,35 @@ void main() {
 
   testWidgets('切周跟手、不可向未来、空周可继续、场次和肌群同步', (t) async {
     await mount(t);
-    expect(find.text('近 7 天 · 12/28 – 1/3'), findsOneWidget);
-    expect(find.text('3 组 · 1 个训练日'), findsOneWidget);
+    expect(find.text('12/30   –   1/5'), findsOneWidget);
+    expect(find.bySemanticsLabel('3 组 · 1 个训练日'), findsOneWidget);
     await swipe(t, -140);
-    expect(find.text('回今天'), findsNothing);
+    expect(find.text('12/30   –   1/5'), findsOneWidget);
     final drag = await t.startGesture(const Offset(60, 180));
     await drag.moveBy(const Offset(30, 0));
     await drag.moveBy(const Offset(95, 0));
     await t.pump();
-    expect(find.text('12/21 – 12/27'), findsOneWidget);
-    expect(t.getTopLeft(find.text('近 7 天 · 12/28 – 1/3')).dx, greaterThan(90));
+    expect(find.text('12/23   –   12/29'), findsOneWidget);
+    expect(t.getTopLeft(find.text('12/30   –   1/5')).dx, greaterThan(90));
     await drag.up();
     await t.pumpAndSettle();
+    expect(find.bySemanticsLabel('0 组 · 0 个训练日'), findsOneWidget);
+    await swipe(t, 140);
     expect(t.widget<BodyMap>(find.byType(BodyMap)).counts[Muscle.back], 1);
-    await tap(t, find.text('训练').first);
-    expect(find.text('12 月 21 日 · 高位下拉'), findsOneWidget);
+    await tap(t, find.text('21'));
+    expect(find.text('高位下拉'), findsOneWidget);
+    await tap(t, find.byType(CloseButton));
     await swipe(t, 140);
-    expect(find.text('本周没有训练记录'), findsOneWidget);
+    expect(find.bySemanticsLabel('0 组 · 0 个训练日'), findsOneWidget);
     await swipe(t, 140);
-    expect(find.text('12/7 – 12/13'), findsOneWidget);
+    expect(find.text('12/2   –   12/8'), findsOneWidget);
     await swipe(t, -140);
-    expect(find.text('12/14 – 12/20'), findsOneWidget);
-    await tap(t, find.text('回今天'));
-    expect(find.text('1 月 3 日 · 高位下拉'), findsNWidgets(2));
-    await tap(t, find.text('3'));
-    expect(find.textContaining('第 2 场'), findsOneWidget);
+    expect(find.text('12/9   –   12/15'), findsOneWidget);
+    await tap(t, find.text('12/9   –   12/15'));
+    expect(find.text('12/30   –   1/5'), findsOneWidget);
+    await tap(t, find.bySemanticsLabel(RegExp('2025 年 1 月 3 日')));
+    await tap(t, find.text('高位下拉'));
+    expect(find.textContaining('第 2 场'), findsNWidgets(2));
     for (final kg in [30, 35, 40]) {
       expect(find.text('$kg kg × 8 次'), findsOneWidget);
     }
@@ -251,16 +255,20 @@ void main() {
     await tap(t, find.byTooltip('上个月'));
     expect(find.text('2024 年 12 月'), findsOneWidget);
     await tap(t, find.byTooltip('下个月'));
-    await tap(t, find.byTooltip('上一年'));
-    await tap(t, find.byTooltip('下个月'));
+    for (var i = 0; i < 11; i++) {
+      await tap(t, find.byTooltip('上个月'));
+    }
     await tap(t, find.bySemanticsLabel('2024 年 2 月 29 日，训练日'));
+    await tap(t, find.text('1 组'));
+    await tap(t, find.text('高位下拉'));
     expect(find.text('8 kg × 8 次'), findsOneWidget);
     await tap(t, find.byType(CloseButton));
-    expect(find.text('1 组 · 1 个训练日'), findsOneWidget);
-    await tap(t, find.text('回今天'));
+    await tap(t, find.textContaining('查看这周'));
+    expect(find.bySemanticsLabel('1 组 · 1 个训练日'), findsOneWidget);
+    await tap(t, find.text('2/26   –   3/3'));
     await t.dragFrom(const Offset(160, 420), const Offset(14, -220));
     await t.pumpAndSettle();
-    expect(find.text('回今天'), findsNothing);
+    expect(find.text('12/30   –   1/5'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
@@ -288,20 +296,20 @@ void main() {
   testWidgets('空记录仍可切周和查看未训练日期', (t) async {
     await mount(t, records: []);
     await swipe(t, 140);
-    await tap(t, find.text('21'));
+    await tap(t, find.text('23'));
     expect(find.text('当天没有训练记录'), findsOneWidget);
   });
 
   testWidgets('同一场跨周只计窗口内的组', (t) async {
     final records = [
-      row(2024, 12, 27, 23, 10, 'night'),
-      row(2024, 12, 28, 1, 20, 'night'),
+      row(2024, 12, 29, 23, 10, 'night'),
+      row(2024, 12, 30, 1, 20, 'night'),
     ];
     await mount(t, records: records);
-    expect(find.text('1 组 · 1 个训练日'), findsOneWidget);
+    expect(find.bySemanticsLabel('1 组 · 1 个训练日'), findsOneWidget);
     await swipe(t, 140);
-    await tap(t, find.text('训练').first);
-    await tap(t, find.text('12 月 27 日 · 高位下拉'));
+    await tap(t, find.text('29'));
+    await tap(t, find.text('高位下拉'));
     expect(find.text('10 kg × 8 次'), findsOneWidget);
     expect(find.text('20 kg × 8 次'), findsNothing);
   });

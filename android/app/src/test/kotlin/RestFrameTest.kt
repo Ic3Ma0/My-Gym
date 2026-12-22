@@ -2,6 +2,16 @@ package app.fortyfivelb.forty_five_lb
 
 // JVM smoke test. Run main with the debug classes and android.jar on the classpath.
 fun main() {
+    // A late tick must jump directly to the elapsed second, even after sleep.
+    for ((left, elapsed) in listOf(90_000L to 0, 66_000L to 24, 44_999L to 45,
+        30_000L to 60, 0L to 90, -2_300L to 90)) {
+        val frame = RestFrame(90_000, left)
+        check(frame.total == 90 && frame.progress == elapsed)
+    }
+    val frozen = RestFrame(90_000, 65_321)
+    check(frozen.delay == 321L && frozen.progress == 24)
+    check(RestFrame(105_000, 80_321).progress == frozen.progress)
+    check(RestFrame(75_000, 50_321).progress == frozen.progress)
     for (ms in 1L..60_000L) {
         val frame = RestFrame(60_000, ms)
         check(frame.seconds == (ms + 999) / 1000)

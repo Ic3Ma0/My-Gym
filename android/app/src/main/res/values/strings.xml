@@ -1,0 +1,5 @@
+<resources>
+    <string name="rest_minus">−15 秒</string>
+    <string name="rest_plus">+15 秒</string>
+    <string name="rest_skip">跳过</string>
+</resources>

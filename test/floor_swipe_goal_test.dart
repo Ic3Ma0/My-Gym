@@ -50,7 +50,7 @@ void main() {
     await swipe(-120, 4);
     await swipe(80, 6);
     for (final n in [5, 4]) {
-      await t.tap(find.text('− 减一组'));
+      await t.tap(find.byTooltip('减一组'));
       await t.pumpAndSettle();
       expect(find.bySemanticsLabel('本场已完成 4 组，目标 $n 组'), findsOneWidget);
     }

@@ -48,6 +48,21 @@ class _SetGoalPickerState extends State<SetGoalPicker> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onChanged != null;
+    final target = preview ?? base;
+    final colors = Theme.of(context).colorScheme;
+    Widget button(String label, IconData icon, int delta, bool allowed) =>
+        IconButton.filledTonal(
+          tooltip: label,
+          style: IconButton.styleFrom(
+            fixedSize: const Size.square(48),
+            backgroundColor: colors.surfaceContainerHigh,
+            foregroundColor: colors.onSurface,
+          ),
+          onPressed: enabled && allowed && preview == null
+              ? () => widget.onChanged?.call(base + delta)
+              : null,
+          icon: Icon(icon),
+        );
     return Semantics(
       hint: '左滑减组，右滑加组，只调整待练组',
       onIncrease: enabled && base < 12
@@ -81,7 +96,35 @@ class _SetGoalPickerState extends State<SetGoalPicker> {
           onHorizontalDragCancel: enabled ? () => finish(false) : null,
           child: SizedBox(
             height: 56,
-            child: Center(child: widget.summary(preview ?? widget.goal)),
+            child: Row(
+              children: [
+                button('减一组', Icons.remove, -1, base > minimum),
+                const SizedBox(width: 8),
+                Expanded(child: widget.summary(target)),
+                SizedBox(
+                  width: 84,
+                  child: ExcludeSemantics(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '目标 $target 组',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (widget.completed >= target)
+                  const SizedBox.square(
+                    dimension: 48,
+                    child: Icon(Icons.check_rounded),
+                  )
+                else
+                  button('加一组', Icons.add, 1, base < 12),
+              ],
+            ),
           ),
         ),
       ),

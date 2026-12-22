@@ -13,12 +13,17 @@ import UniformTypeIdentifiers
     let center = UNUserNotificationCenter.current()
     center.delegate = self
     let action = UNNotificationAction(identifier: "45lb.log", title: "记下一组", options: [])
-    center.setNotificationCategories([UNNotificationCategory(identifier: "45lb.set", actions: [action], intentIdentifiers: [])])
+    let extend = UNNotificationAction(identifier: RestNotification.extend, title: "再休息 30 秒")
+    center.setNotificationCategories([
+      UNNotificationCategory(identifier: "45lb.set", actions: [action], intentIdentifiers: []),
+      UNNotificationCategory(identifier: RestNotification.category, actions: [extend], intentIdentifiers: [])
+    ])
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    RestNotification.shared.install(engineBridge.applicationRegistrar.messenger())
     let workout = FlutterMethodChannel(name: "45lb/workout", binaryMessenger: engineBridge.applicationRegistrar.messenger())
     workout.setMethodCallHandler { [weak self] call, result in self?.handleWorkout(call, result: result) }
     let channel = FlutterMethodChannel(name: "45lb/storage", binaryMessenger: engineBridge.applicationRegistrar.messenger())
@@ -150,6 +155,14 @@ import UniformTypeIdentifiers
       sheet.popoverPresentationController?.sourceRect = CGRect(x:root.view.bounds.midX,y:root.view.bounds.midY,width:1,height:1)
       sheet.completionWithItemsHandler = { _,_,_,_ in result(nil) }
       root.present(sheet,animated:true)
+    case "restOffer":
+      let asked = UserDefaults.standard.bool(forKey: "rest.asked")
+      center.getNotificationSettings { settings in
+        DispatchQueue.main.async { result(!asked && settings.authorizationStatus == .notDetermined) }
+      }
+    case "hideRestOffer":
+      UserDefaults.standard.set(true, forKey: "rest.asked")
+      result(nil)
     case "permission":
       center.requestAuthorization(options: [.alert,.sound]) { ok, _ in
         DispatchQueue.main.async { result(ok ? nil : FlutterError(code: "permission", message: "请在系统设置允许通知", details: nil)) }
@@ -183,7 +196,27 @@ import UniformTypeIdentifiers
     }
   }
 
+  override func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+      withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+    if notification.request.identifier == RestNotification.category {
+      completionHandler(RestNotification.shared.accepts(notification) ? [.banner, .sound, .list] : [])
+    } else {
+      super.userNotificationCenter(center, willPresent: notification, withCompletionHandler: completionHandler)
+    }
+  }
+
   override func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+    if response.notification.request.identifier == RestNotification.category {
+      Task { @MainActor in
+        if response.actionIdentifier == RestNotification.extend,
+           RestNotification.shared.accepts(response.notification),
+           let token = response.notification.request.content.userInfo["interval"] as? String {
+          await RestNotification.shared.control(token, "extend")
+        }
+        completionHandler()
+      }
+      return
+    }
     guard response.actionIdentifier == "45lb.log" else {
       super.userNotificationCenter(center, didReceive: response, withCompletionHandler: completionHandler); return
     }
@@ -206,7 +239,17 @@ import UniformTypeIdentifiers
       if !FileManager.default.fileExists(atPath: dest.path) {
         try JSONSerialization.data(withJSONObject: row).write(to: dest, options: .atomic)
       }
-      presentSet(payload)
+      var next = payload
+      let completed = (payload["completed"] as? Int ?? 0) + 1
+      next["completed"] = completed
+      if let exercise = payload["exercise"] as? String, let seconds = payload["restSeconds"] as? Int {
+        let hint = completed < (payload["targetSets"] as? Int ?? 3)
+          ? "接下来 · \(exercise) · 第\(completed + 1)组"
+          : (payload["afterGoal"] as? String ?? exercise)
+        RestNotification.shared.start(["workout": started, "exercise": exercise, "seconds": seconds,
+          "source": token, "start": RestState.now, "next": hint])
+      }
+      presentSet(next)
     } catch {
       let message = UNMutableNotificationContent()
       message.title = "这组未能保存"

@@ -128,6 +128,7 @@ void main() {
     expect(saved.targetSets, 3);
     await goal(t, 12, 1);
     await tap(t, find.text('下一个动作'));
+    expect(find.byType(SnackBar), findsNothing);
     await tap(t, find.widgetWithText(ActionChip, name));
     expect(
       find.bySemanticsLabel(RegExp('本场已完成 [0-9]+ 组，目标 1 组')),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,7 +17,6 @@ import 'gym_equipment.dart';
 import 'lift_progress.dart';
 import 'next_exercise.dart';
 import 'quick_set_panel.dart';
-import 'profile.dart';
 import 'rest_notification.dart';
 import 'system_workout.dart';
 import 'floor_progress_bar.dart';
@@ -32,22 +33,24 @@ class TrainingPage extends StatefulWidget {
     required this.figure,
     this.initialExercise,
     this.draft,
+    this.resumeId,
+    this.currentTime = DateTime.now,
     this.onLeave,
     this.onChooseNext,
     this.onHistory,
     this.plan,
     this.showNavigation = false,
-    this.openProfile,
     this.options = const GymOptions(),
     // Kept for existing callers. Training only reads the supplied options.
     GymStore? gymStore,
   });
   final VoidCallback? onChooseNext;
   final FloorTrainingSession? draft;
+  final String? resumeId;
+  final DateTime Function() currentTime;
   final void Function(int? tab, bool finished)? onLeave;
   final ValueChanged<List<TrainingSet>>? onHistory;
   final bool showNavigation;
-  final Future<(DemoFigure, GymOptions)> Function()? openProfile;
   final GymOptions options;
   final DemoFigure figure;
   final String? initialExercise;
@@ -71,22 +74,9 @@ class TrainingPageState extends State<TrainingPage>
     duration: const Duration(milliseconds: 300),
     animationBehavior: AnimationBehavior.preserve,
   );
-  late GymOptions options = widget.options;
-  late DemoFigure figure = widget.figure;
+  GymOptions get options => widget.options;
+  DemoFigure get figure => widget.figure;
 
-  Widget get profileButton => ProfileButton(
-    writing
-        ? null
-        : () async {
-            final next = await widget.openProfile!();
-            if (mounted) {
-              setState(() {
-                figure = next.$1;
-                options = next.$2;
-              });
-            }
-          },
-  );
   String? workoutId;
   RestClock? clock;
   Set<String> planned = {};
@@ -123,7 +113,7 @@ class TrainingPageState extends State<TrainingPage>
 
   Future<void> loadPlan() async {
     final version = ++planVersion;
-    final now = DateTime.now();
+    final now = widget.currentTime();
     try {
       final names = await planStore.read(now);
       if (!mounted || version != planVersion) return;
@@ -168,7 +158,7 @@ class TrainingPageState extends State<TrainingPage>
   void advance() {
     if (writing || exercise == null) return;
     final previous = exercise!;
-    final now = DateTime.now();
+    final now = widget.currentTime();
     final today = DateUtils.isSameDay(now, planDay);
     final next = nextExercise(
       sets.where((r) => !r.time.isAfter(now)),
@@ -182,13 +172,13 @@ class TrainingPageState extends State<TrainingPage>
       select(next.name);
       return;
     }
-    final message = planFailed
-        ? '今日安排读取失败，可手动选动作'
-        : !today || planned.isEmpty
-        ? '今天还没有安排，可手动选动作'
-        : '本场安排已完成，可加练或结束训练';
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    if (planFailed || (today && planned.isNotEmpty)) {
+      final message = planFailed
+          ? '今日安排读取失败，可手动选动作'
+          : '本场安排已完成，可加练或结束训练';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
     if (widget.showNavigation) {
       widget.onChooseNext?.call();
       leave(0);
@@ -198,7 +188,7 @@ class TrainingPageState extends State<TrainingPage>
   }
 
   String hint(String name, {bool afterGoal = false}) {
-    final now = DateTime.now();
+    final now = widget.currentTime();
     return restHint(
       sets,
       workoutId!,
@@ -221,8 +211,9 @@ class TrainingPageState extends State<TrainingPage>
         value != null &&
         value.workout == workoutId &&
         latest != null &&
+        !sets.any((s) => s.workout == workoutId && s.finished != null) &&
         restSource(latest) == value.source &&
-        !value.expired(DateTime.now());
+        !value.expired(widget.currentTime());
     if (!valid && clock != null) feedback.value = 1;
     setState(() => clock = valid ? value : null);
     if (method == 'read' &&
@@ -262,15 +253,34 @@ class TrainingPageState extends State<TrainingPage>
     if (RestNotification.returnToPage == returnHere) {
       RestNotification.returnToPage = null;
     }
+    midnight?.cancel();
     extraGuard.dispose();
     feedback.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
+  Timer? midnight;
+
+  void scheduleMidnight() {
+    midnight?.cancel();
+    final now = widget.currentTime().toLocal();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    midnight = Timer(next.difference(now), () {
+      // Refresh the local-day summary without ending a live workout.
+      setState(scheduleMidnight);
+    });
+  }
+
+  bool wasPaused = false;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) wasPaused = true;
     if (state == AppLifecycleState.resumed) {
+      setState(scheduleMidnight);
+      if (wasPaused || options.lockLog) refreshAfterLock(resuming: wasPaused);
+      wasPaused = false;
       readRest();
       loadPlan();
     }
@@ -299,15 +309,28 @@ class TrainingPageState extends State<TrainingPage>
           .catchError((_) => null);
     } else if (state == AppLifecycleState.resumed) {
       clearLockSet().catchError((_) {});
-      refreshAfterLock();
     }
   }
 
-  Future<void> refreshAfterLock() async {
+  Future<void> refreshAfterLock({bool resuming = false}) async {
     try {
       final before = sets;
       final next = await widget.log.read();
       if (mounted && !writing && identical(before, sets)) {
+        if (resuming &&
+            widget.onLeave != null &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          final now = widget.currentTime();
+          final current = draft;
+          // A live rest can straddle midnight without ending the user's set sequence.
+          final resting =
+              clock?.expired(now) == false &&
+              !next.any((s) => s.workout == workoutId && s.finished != null);
+          if (current != null && !current.valid(next, now) && !resting) {
+            leave(null, finished: true);
+            return;
+          }
+        }
         // Merely opening the notification shade must not invalidate Undo.
         if (before.length == next.length &&
             before.asMap().entries.every(
@@ -362,6 +385,7 @@ class TrainingPageState extends State<TrainingPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    scheduleMidnight();
     if (RestNotification.enabled) {
       RestNotification.changes.addListener(readRest);
       RestNotification.returnToPage = returnHere;
@@ -372,30 +396,41 @@ class TrainingPageState extends State<TrainingPage>
     load();
   }
 
+  String newVisitId(List<TrainingSet> rows, DateTime now) {
+    var start = now.toUtc();
+    var id = start.toIso8601String();
+    while (rows.any((r) => r.workout == id)) {
+      start = start.add(const Duration(microseconds: 1));
+      id = start.toIso8601String();
+    }
+    return id;
+  }
+
   Future<void> load() async {
     try {
       final data = await widget.log.read();
-      final resume = widget.draft?.valid(data, DateTime.now()) == true
+      final now = widget.currentTime();
+      final active = Workout.active(data, now);
+      final resume = widget.draft?.valid(data, now) == true
           ? widget.draft
           : null;
-      if (mounted && widget.draft != null && resume == null) {
-        leave(0, finished: true);
+      if (mounted &&
+          ((widget.draft != null && resume == null) ||
+              (widget.resumeId != null && active?.id != widget.resumeId))) {
+        leave(null, finished: true);
         return;
       }
       if (mounted) {
         setState(() {
           sets = data;
-          workoutId =
-              Workout.active(data, DateTime.now())?.id ??
-              resume?.id ??
-              DateTime.now().toUtc().toIso8601String();
+          workoutId = active?.id ?? resume?.id ?? newVisitId(data, now);
           targets = SessionTargets.forVisit(widget.log, workoutId!);
           loading = false;
           readFailed = false;
         });
         if (widget.initialExercise case final name?) {
           select(name);
-          if (resume != null) {
+          if (resume != null && resume.name == exercise) {
             kg = resume.kg;
             reps = resume.reps;
           }
@@ -439,7 +474,7 @@ class TrainingPageState extends State<TrainingPage>
     });
     try {
       final prior = undoTarget;
-      await widget.log.save(next);
+      next = await widget.log.saveCorrection(sets, next);
       if (nextUndo == null) {
         if (prior != null) {
           rest('sync', {
@@ -449,7 +484,7 @@ class TrainingPageState extends State<TrainingPage>
           });
         }
       } else {
-        final now = DateTime.now();
+        final now = widget.currentTime();
         rest('start', {
           'workout': nextUndo.workout,
           'exercise': nextUndo.exercise,
@@ -533,12 +568,13 @@ class TrainingPageState extends State<TrainingPage>
       context,
       FloorEditor(
         rows: sets,
-        now: DateTime.now(),
+        now: widget.currentTime(),
         log: widget.log,
         options: options,
         figure: figure,
         current: name,
         currentId: workoutId,
+        currentTime: widget.currentTime,
         store: planStore,
         insight: insight,
         onSaved: editorSaved,
@@ -580,11 +616,27 @@ class TrainingPageState extends State<TrainingPage>
         extraGuard.isAnimating) {
       return;
     }
+    final now = widget.currentTime();
+    final last = sets.where((r) => r.workout == workoutId).firstOrNull;
+    final anchor = last?.time ?? DateTime.tryParse(workoutId!);
+    // A page already logging sets can stay open through midnight. A draft
+    // that has never logged here must start its first set in today's visit.
+    final continuous = _saved.isNotEmpty || clock?.expired(now) == false;
+    if (anchor != null &&
+        !Workout.resumableAt(anchor, now) &&
+        (!continuous || now.difference(anchor) >= Workout.timeout)) {
+      final goal = goals[exercise!] ?? 3;
+      workoutId = newVisitId(sets, now);
+      targets = SessionTargets.forVisit(widget.log, workoutId!);
+      goals[exercise!] = goal;
+      _saved.clear();
+      previousDraft = null;
+    }
     final s = TrainingSet(
       exercise!,
       kg,
       reps,
-      DateTime.now(),
+      now,
       workout: workoutId,
       targetSets: goals[exercise!] ?? 3,
     );
@@ -709,6 +761,7 @@ class TrainingPageState extends State<TrainingPage>
           value == goal) {
         return;
       }
+      feedback.value = 1;
       setState(() {
         if (extraTargets.containsKey(name) || current.length >= goal) {
           extraTargets[name] = value;
@@ -723,6 +776,7 @@ class TrainingPageState extends State<TrainingPage>
       feedback: feedback,
       bodyweight: entry?.equipment == '自重',
       today: TodayTrainingCard(
+        today: TodayTraining(sets, widget.currentTime()),
         onReduce: goal > 1 && goal > current.length && !writing
             ? () => adjust(goal - 1)
             : null,
@@ -826,7 +880,6 @@ class TrainingPageState extends State<TrainingPage>
                   ? null
                   : BackButton(onPressed: () => leave(null)),
               title: const Text('训练记录'),
-              actions: [if (widget.openProfile != null) profileButton],
             )
           : AppBar(
               bottom: !showOffer
@@ -869,7 +922,6 @@ class TrainingPageState extends State<TrainingPage>
                         : () => openExerciseGuide(context, entry, figure),
                     child: const Text('看指导'),
                   ),
-                if (widget.openProfile != null) profileButton,
               ],
               toolbarHeight: 48,
               leading: widget.onLeave != null && widget.initialExercise != null

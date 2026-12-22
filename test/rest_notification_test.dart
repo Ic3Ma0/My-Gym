@@ -73,8 +73,13 @@ void main() {
       } else if (c.method == 'control') {
         expect(c.arguments['workout'], active!['workout']);
         expect(c.arguments['source'], active!['source']);
-        expect(c.arguments['action'], 'subtract');
-        active!['paused'] -= 15000;
+        if (c.arguments['action'] == 'skip') {
+          expect(active!['paused'], 35000);
+          active = null;
+        } else {
+          expect(c.arguments['action'], 'subtract');
+          active!['paused'] -= 15000;
+        }
       } else if (c.method == 'sync' && c.arguments['removed'] == true) {
         expect(c.arguments['source'], active!['source']);
         active = null;
@@ -106,7 +111,8 @@ void main() {
       active!['paused'] = s * 1000;
       RestNotification.changes.value++;
       await t.pumpAndSettle();
-      expect(find.text('继续'), findsOneWidget);
+      expect(find.text('继续'), findsNothing);
+      expect(find.text('跳过休息'), findsOneWidget);
       expect(find.text('00:$s'), findsOneWidget);
     }
     await t.tap(find.text('−15 秒'));
@@ -114,6 +120,15 @@ void main() {
     expect(find.text('00:35'), findsOneWidget);
     expect(log.rows, hasLength(1));
     final stale = {...active!};
+    await t.tap(find.text('跳过休息'));
+    await t.pumpAndSettle();
+    expect(active, isNull);
+    expect(log.rows, hasLength(1));
+    expect(find.text('第 2 组'), findsOneWidget);
+    active = {...stale}..remove('paused');
+    RestNotification.changes.value++;
+    await t.pumpAndSettle();
+    expect(find.text('跳过休息'), findsOneWidget);
     active = null;
     RestNotification.changes.value++;
     await t.pumpAndSettle();

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'floor_focus_icon.dart';
+import 'floor_header_type.dart';
 import 'workout.dart';
 
 class FloorFocusPicker extends StatefulWidget {
@@ -88,70 +90,51 @@ class _FloorFocusPickerState extends State<FloorFocusPicker> {
           else
             const Text('可组合训练，也可单练一个部位。'),
           const SizedBox(height: 14),
-          LayoutBuilder(
-            builder: (_, constraints) {
-              final columns =
-                  constraints.maxWidth >=
-                      280 * MediaQuery.textScalerOf(context).scale(1)
-                  ? 4
-                  : 2;
-              final width =
-                  (constraints.maxWidth - (columns - 1) * 8) / columns;
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final f in TrainingFocus.values)
-                    SizedBox(
-                      width: width,
-                      child: Semantics(
-                        selected: draft.contains(f),
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 8,
-                              horizontal: 3,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            foregroundColor: draft.contains(f)
-                                ? Theme.of(context).colorScheme.surface
-                                : Theme.of(context).colorScheme.onSurface,
-                            backgroundColor: draft.contains(f)
-                                ? Theme.of(context).colorScheme.primary
-                                : Theme.of(context)
-                                      .colorScheme
-                                      .surfaceContainer,
-                            side: BorderSide(
-                              color: draft.contains(f)
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context)
-                                        .colorScheme
-                                        .outlineVariant,
-                            ),
-                          ),
-                          onPressed: saving
-                              ? null
-                              : () => setState(() {
-                                  if (!draft.remove(f)) draft.add(f);
-                                }),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(f.label),
-                              Text(
-                                '${widget.counts[f] ?? 0} 组',
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                            ],
+          Material(
+            color: Theme.of(context).colorScheme.surfaceContainer,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(17),
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant,
+                width: .6,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final scaler = MediaQuery.textScalerOf(context);
+                  final minWidth = (scaler.scale(14) * 3 + 16).clamp(
+                    60.0,
+                    double.infinity,
+                  );
+                  final columns = constraints.maxWidth >= minWidth * 4
+                      ? 4
+                      : constraints.maxWidth >= minWidth * 2
+                      ? 2
+                      : 1;
+                  return Wrap(
+                    runSpacing: 6,
+                    children: [
+                      for (final focus in FloorFocusStrip.order)
+                        SizedBox(
+                          width: constraints.maxWidth / columns,
+                          child: _FocusButton(
+                            focus: focus,
+                            active: draft.contains(focus),
+                            count: widget.counts[focus] ?? 0,
+                            onPressed: saving
+                                ? null
+                                : () => setState(() {
+                                    if (!draft.remove(focus)) draft.add(focus);
+                                  }),
                           ),
                         ),
-                      ),
-                    ),
-                ],
-              );
-            },
+                    ],
+                  );
+                },
+              ),
+            ),
           ),
           const SizedBox(height: 16),
           if (widget.allowClear)
@@ -182,71 +165,190 @@ class FloorFocusStrip extends StatelessWidget {
   final Set<TrainingFocus> selection;
   final VoidCallback? onTap;
   final ValueChanged<Set<TrainingFocus>> onFilter;
+
+  static const order = [
+    TrainingFocus.chest,
+    TrainingFocus.back,
+    TrainingFocus.legs,
+    TrainingFocus.shoulders,
+    TrainingFocus.triceps,
+    TrainingFocus.biceps,
+    TrainingFocus.glutes,
+    TrainingFocus.core,
+  ];
+
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              spacing: 7,
-              children: [
-                for (final focus in const [
-                  TrainingFocus.chest,
-                  TrainingFocus.back,
-                  TrainingFocus.legs,
-                  TrainingFocus.shoulders,
-                  TrainingFocus.triceps,
-                  TrainingFocus.biceps,
-                  TrainingFocus.glutes,
-                  TrainingFocus.core,
-                ])
-                  Semantics(
-                    selected: selection.contains(focus),
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        backgroundColor: selection.contains(focus)
-                            ? (c.brightness == Brightness.dark
-                                  ? const Color(0xff404145)
-                                  : const Color(0xff202124))
-                            : c.surfaceContainerHigh,
-                        foregroundColor: selection.contains(focus)
-                            ? Colors.white
-                            : c.onSurfaceVariant,
-                        minimumSize: const Size(0, 40),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(13),
+    final labelSize = MediaQuery.textScalerOf(context).scale(14);
+
+    return Material(
+      color: c.surfaceContainer,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(17),
+        side: BorderSide(color: c.outlineVariant, width: .6),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (_, box) {
+                final width = (box.maxWidth / 5).clamp(48.0, 84.0);
+                final item = width < labelSize * 2 + 12
+                    ? labelSize * 2 + 12
+                    : width;
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      for (final focus in order)
+                        SizedBox(
+                          width: item,
+                          child: _FocusButton(
+                            focus: focus,
+                            active: selection.contains(focus),
+                            onPressed: onTap == null
+                                ? null
+                                : () {
+                                    final next = {...selection};
+                                    if (!next.remove(focus)) next.add(focus);
+                                    onFilter(next);
+                                  },
+                          ),
                         ),
-                      ),
-                      onPressed: onTap == null
-                          ? null
-                          : () {
-                              final next = {...selection};
-                              if (!next.remove(focus)) next.add(focus);
-                              onFilter(next);
-                            },
-                      child: Text(switch (focus) {
-                        TrainingFocus.core => '腹部',
-                        TrainingFocus.triceps ||
-                        TrainingFocus.biceps => focus.label,
-                        _ => '${focus.label}部',
-                      }),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          SizedBox(
+            height: 42,
+            child: VerticalDivider(
+              width: 1,
+              thickness: .7,
+              color: c.outlineVariant,
+            ),
+          ),
+          IconButton(
+            tooltip: '训练部位',
+            onPressed: onTap,
+            icon: CustomPaint(
+              size: const Size.square(20),
+              painter: _Sliders(onTap == null ? c.outline : c.onSurface),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FocusButton extends StatelessWidget {
+  const _FocusButton({
+    required this.focus,
+    required this.active,
+    required this.onPressed,
+    this.count,
+  });
+  final TrainingFocus focus;
+  final bool active;
+  final VoidCallback? onPressed;
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final ink = active ? const Color(0xff38220d) : c.onSurface;
+    return MergeSemantics(
+      child: Semantics(
+        selected: active,
+        child: TextButton(
+          style: TextButton.styleFrom(
+            animationDuration: reduce
+                ? Duration.zero
+                : const Duration(milliseconds: 120),
+            foregroundColor: ink,
+            padding: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(11),
+            ),
+          ),
+          onPressed: onPressed,
+          child: Container(
+            width: double.infinity,
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            decoration: BoxDecoration(
+              color: active ? const Color(0xfffff5df) : null,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: active ? const Color(0xffd5a32b) : Colors.transparent,
+                width: .8,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 2,
+              children: [
+                CustomPaint(
+                  painter: FloorFocusIcon(focus, ink, active),
+                  size: const Size(36, 28.8),
+                ),
+                FloorHeaderText(
+                  switch (focus) {
+                    TrainingFocus.core => '腹部',
+                    TrainingFocus.triceps ||
+                    TrainingFocus.biceps => focus.label,
+                    _ => '${focus.label}部',
+                  },
+                  14,
+                  color: ink,
+                ),
+                if (count case final sets?)
+                  Text(
+                    '$sets 组',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.25,
+                      fontWeight: FontWeight.w400,
+                      color: active
+                          ? const Color(0xff755523)
+                          : c.onSurfaceVariant,
                     ),
                   ),
               ],
             ),
           ),
         ),
-        IconButton(
-          tooltip: '训练部位',
-          onPressed: onTap,
-          icon: const Icon(Icons.tune, size: 19),
-        ),
-      ],
+      ),
     );
   }
+}
+
+class _Sliders extends CustomPainter {
+  const _Sliders(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 1.5;
+    for (final (i, x) in const [14.0, 6.5, 10.0].indexed) {
+      final y = 4.0 + i * 6;
+      canvas.drawLine(Offset(2, y), Offset(x - 1.7, y), pen);
+      canvas.drawCircle(Offset(x, y), 1.7, pen);
+      canvas.drawLine(Offset(x + 1.7, y), Offset(18, y), pen);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Sliders old) => color != old.color;
 }

@@ -2,13 +2,16 @@ import 'training_log.dart';
 import 'training_overview.dart';
 import 'workout.dart';
 
-DateTime weekEnd(DateTime today, int weeksAgo) =>
-    DateTime(today.year, today.month, today.day - weeksAgo * 7);
+DateTime weekEnd(DateTime today, int weeksAgo) => DateTime(
+  today.year,
+  today.month,
+  today.day + DateTime.sunday - today.weekday - weeksAgo * 7,
+);
 
 int weeksBefore(DateTime today, DateTime day) {
   // Calendar days, even across daylight saving changes.
   DateTime date(DateTime d) => DateTime.utc(d.year, d.month, d.day);
-  return date(today).difference(date(day)).inDays ~/ 7;
+  return date(weekEnd(today, 0)).difference(date(weekEnd(day, 0))).inDays ~/ 7;
 }
 
 enum ProgressRange {

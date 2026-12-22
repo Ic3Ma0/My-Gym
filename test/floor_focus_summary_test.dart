@@ -35,7 +35,10 @@ void main() {
       await t.tap(find.text('Floor'));
       await t.pumpAndSettle();
       final row = find.byTooltip('训练部位');
-      expect(t.getCenter(find.text('胸部')).dy, closeTo(t.getCenter(row).dy, 1));
+      expect(
+        t.getCenter(find.widgetWithText(TextButton, '胸部')).dy,
+        closeTo(t.getCenter(row).dy, 1),
+      );
       expect(find.text('清空'), findsOneWidget);
       await t.tap(row);
       await t.pumpAndSettle();

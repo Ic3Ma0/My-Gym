@@ -107,7 +107,8 @@ void main() {
     expect(find.text('2 组完成 · 加练 1 组'), findsOneWidget);
     expect(find.textContaining('加练 2 组'), findsNothing);
     expect(find.text('4 组　·　1 个动作'), findsOneWidget);
-    await tap(t, a);
+    await t.tap(find.byTooltip('训练$a'));
+    await t.pumpAndSettle();
     await tap(t, '记下 10 kg × 8 次');
     await t.tap(find.text('今日训练'));
     await t.pumpAndSettle();
@@ -181,9 +182,9 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    expect(find.text('已练'), findsOneWidget);
-    expect(find.text('7组'), findsOneWidget);
-    expect(find.text('休息'), findsNWidgets(6));
+    expect(find.bySemanticsLabel(RegExp('，训练日')), findsOneWidget);
+    expect(find.bySemanticsLabel('7 组 · 1 个训练日'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'年 .* 月 .* 日$')), findsNWidgets(6));
   });
 
   test('4分钟加不足1分钟按秒合计，排除间隔，首页、日卡、成绩单相同', () {

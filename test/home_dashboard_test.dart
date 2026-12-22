@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/figure_picker.dart';
+import 'package:forty_five_lb/floor_progress_bar.dart';
 import 'package:forty_five_lb/home_muscles.dart';
 import 'package:forty_five_lb/home_overview.dart';
 import 'package:forty_five_lb/main.dart';
@@ -9,6 +10,7 @@ import 'package:forty_five_lb/navigation_home.dart';
 import 'package:forty_five_lb/training_log.dart';
 import 'package:forty_five_lb/training_overview.dart';
 import 'package:forty_five_lb/workout.dart';
+import 'package:forty_five_lb/workout_navigation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'memory_figure_store.dart';
@@ -40,21 +42,23 @@ void main() {
     expect(home.lastFocus, {TrainingFocus.back, TrainingFocus.legs});
   });
 
-  Future<void> launch(
+  Future<MemoryLog> launch(
     WidgetTester t,
     MemoryGym gym,
     List<TrainingSet> rows, {
     ThemeMode mode = ThemeMode.light,
   }) async {
+    final log = MemoryLog()..rows = rows;
     await t.pumpWidget(
       TrainingApp(
         initialMode: mode,
         gymStore: gym,
-        log: MemoryLog()..rows = rows,
+        log: log,
         figureStore: MemoryFigureStore(DemoFigure.female),
       ),
     );
     await t.pumpAndSettle();
+    return log;
   }
 
   Future<void> tap(WidgetTester t, String text) async {
@@ -115,6 +119,80 @@ void main() {
     });
   }
 
+  for (final active in [false, true]) {
+    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+      testWidgets(
+        'Week 和 Progress 仅保留底栏，Floor 与 Home 入口独立 active=$active $mode',
+        (t) async {
+          await t.binding.setSurfaceSize(const Size(320, 660));
+          addTearDown(() => t.binding.setSurfaceSize(null));
+          t.platformDispatcher.textScaleFactorTestValue = 1.4;
+          addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+          final now = DateTime.now();
+          final row = TrainingSet(
+            '平板杠铃卧推',
+            70,
+            6,
+            now,
+            workout: now.toUtc().toIso8601String(),
+          );
+          final log = await launch(t, MemoryGym(), [
+            if (active) row,
+          ], mode: mode);
+          for (final tab in ['Week', 'Progress', 'Week']) {
+            await tap(t, tab);
+            expect(find.text(tab == 'Week' ? '一周训练' : '训练进展'), findsOneWidget);
+            expect(find.textContaining('继续 ·'), findsNothing);
+            expect(find.bySemanticsLabel(RegExp('继续 ·')), findsNothing);
+            expect(find.byIcon(Icons.play_circle_outline), findsNothing);
+            expect(find.byType(FloorProgressBar), findsNothing);
+            final bar = t
+                .widget<Scaffold>(find.byType(Scaffold))
+                .bottomNavigationBar!;
+            expect(
+              t.getRect(find.byWidget(bar)),
+              t.getRect(find.byType(WorkoutNavigation)),
+            );
+            final list = find.byType(ListView).first;
+            await t.drag(list, const Offset(0, -1200));
+            await t.pumpAndSettle();
+            expect(
+              t.getBottomLeft(list).dy,
+              closeTo(t.getTopLeft(find.byWidget(bar)).dy, .1),
+            );
+            await t.drag(list, const Offset(0, 1200));
+            await t.pumpAndSettle();
+            expect(t.takeException(), isNull);
+          }
+          await tap(t, 'Floor');
+          expect(
+            find.byType(FloorProgressBar),
+            active ? findsOneWidget : findsNothing,
+          );
+          if (active) {
+            await tap(t, '已练 1 组 · 1 个动作');
+            expect(find.byType(FloorEditor), findsOneWidget);
+            await t.tap(find.byTooltip('关闭'));
+            await t.pumpAndSettle();
+          }
+          await tap(t, 'Home');
+          if (active) {
+            await tap(t, '继续训练');
+            expect(find.text(row.exercise), findsOneWidget);
+            expect(
+              find.bySemanticsLabel(RegExp('记下第 2 组 · 70 kg × 6 次')),
+              findsOneWidget,
+            );
+            expect(log.rows, [row]);
+          } else {
+            expect(find.text('开始训练'), findsOneWidget);
+            expect(log.rows, isEmpty);
+          }
+        },
+      );
+    }
+  }
+
   testWidgets('小屏大字可滚动到继续训练，底栏保持可用', (t) async {
     await t.binding.setSurfaceSize(const Size(320, 480));
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -140,9 +218,9 @@ void main() {
     await launch(t, gym, []);
     expect(
       t.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      2,
+      3,
     );
-    for (final name in ['Floor', 'Week', 'Home', 'Progress']) {
+    for (final name in ['Floor', 'Week', 'Progress', 'Home']) {
       expect(t.getSize(find.text(name)).height, lessThan(18));
     }
     final title = t.widget<Text>(find.text('My Gym')).style!;
@@ -285,6 +363,8 @@ void main() {
     expect(find.text('训练进展'), findsOneWidget);
     await tap(t, 'Home');
     await tap(t, '继续训练');
+    expect(find.byTooltip('个人中心'), findsNothing);
+    await tap(t, 'Home');
     await t.tap(find.byTooltip('个人中心'));
     await t.pumpAndSettle();
     expect(find.text('我的健身房'), findsOneWidget);
@@ -360,7 +440,14 @@ void main() {
     expect(find.textContaining('天前'), findsNothing);
     expect(find.textContaining('二头'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('训练部位：.*二头')), findsOneWidget);
-    expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
+    final avatar = find.byTooltip('个人中心');
+    expect(find.byIcon(Icons.person_outline_rounded), findsNothing);
+    expect(t.getSize(avatar).shortestSide, greaterThanOrEqualTo(48));
+    expect(t.getCenter(avatar).dy, closeTo(t.getCenter(date).dy, .01));
+    expect(
+      t.getTopLeft(avatar).dx,
+      greaterThanOrEqualTo(t.getTopRight(date).dx),
+    );
     await t.tap(find.byTooltip('个人中心'));
     await t.pumpAndSettle();
     expect(find.text('个人中心'), findsOneWidget);

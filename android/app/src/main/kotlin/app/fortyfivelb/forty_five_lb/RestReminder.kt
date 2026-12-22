@@ -9,8 +9,11 @@ import android.os.Handler
 import android.provider.Settings
 import org.json.JSONObject
 
-internal class RestFrame(duration: Long, left: Long) {
-    val seconds = (left.coerceAtLeast(0) + 999) / 1000
+internal class RestFrame(duration: Long, val left: Long) {
+    // SystemUI truncates subsecond countdowns. Match the ceiling used by
+    // Flutter and the bar without moving the alarm or notification timeout.
+    val displayMillis = left.coerceAtLeast(0) + 999
+    val seconds = displayMillis / 1000
     val total = ((duration + 999) / 1000).coerceAtLeast(1).toInt()
     val progress = (total - seconds).coerceAtLeast(0).toInt()
     val delay = (left.coerceAtLeast(1) - 1) % 1000 + 1
@@ -25,8 +28,10 @@ internal object RestReminder {
     private var listener: AlarmManager.OnAlarmListener? = null
 
     fun action(c: Context, s: JSONObject, name: String): PendingIntent {
+        val token = if (name == "add" || name == "subtract")
+            s.optString("interval", s.getString("revision")) else s.getString("revision")
         val intent = Intent(c, RestActions::class.java).setAction(name)
-            .setData(Uri.parse("fit45://rest/" + s.getString("revision")))
+            .setData(Uri.parse("fit45://rest/" + token))
         return PendingIntent.getBroadcast(c, LIVE, intent, PendingIntent.FLAG_IMMUTABLE)
     }
 
@@ -95,6 +100,16 @@ internal object RestReminder {
     }
 
     fun show(c: Context, s: JSONObject, now: Long, complete: Boolean) {
+        if (complete && Build.VERSION.SDK_INT >= 26 &&
+            c.getSystemService(NotificationManager::class.java)
+                .getNotificationChannel(FINISHED)?.importance == NotificationManager.IMPORTANCE_NONE) return
+        val n = notification(c, s, now, complete)
+        try {
+            c.getSystemService(NotificationManager::class.java).notify(if (complete) DONE else LIVE, n)
+        } catch (_: SecurityException) { /* Permission changed after enabled(). */ }
+    }
+
+    fun notification(c: Context, s: JSONObject, now: Long, complete: Boolean): Notification {
         val nm = c.getSystemService(NotificationManager::class.java)
         val id = if (complete) DONE else LIVE
         val paused = s.has("paused")
@@ -102,7 +117,7 @@ internal object RestReminder {
         val left = s.optLong("paused", end - now).coerceAtLeast(1)
         val expires = s.getLong("expires")
         val timeout = when {
-            complete -> end + LIFETIME
+            complete -> minOf(end + LIFETIME, expires)
             paused -> expires
             else -> minOf(end, expires)
         } - now
@@ -116,8 +131,6 @@ internal object RestReminder {
                     setShowBadge(false)
                 })
             }
-            if (complete && nm.getNotificationChannel(FINISHED)?.importance ==
-                NotificationManager.IMPORTANCE_NONE) return
             Notification.Builder(c, if (complete) FINISHED else CHANNEL)
                 .setTimeoutAfter(timeout.coerceAtLeast(1))
         } else {
@@ -140,21 +153,20 @@ internal object RestReminder {
         if (complete) {
             b.setContentTitle("休息结束").setAutoCancel(true)
                 .setStyle(Notification.BigTextStyle().bigText(next))
+                .setDeleteIntent(action(c, s, "dismiss"))
+            if (RestExtension.eligible(now, end, expires)) {
+                b.addAction(0, "再休息 30 秒", action(c, s, "extend"))
+            }
         } else {
-            val frame = RestFrame(s.getLong("duration"), left)
+            // Older builds also adjusted duration. The original seconds survive.
+            val frame = RestFrame(s.optLong("seconds", s.getLong("duration") / 1000) * 1000, left)
             val seconds = frame.seconds
             val time = "%02d:%02d".format(seconds / 60, seconds % 60)
             b.setOngoing(true).setOnlyAlertOnce(true)
                 .setContentTitle(if (paused) "休息已暂停　$time" else "组间休息　")
-                .setProgress(frame.total, frame.progress, false)
-                .setShowWhen(!paused).setUsesChronometer(!paused)
-                .setChronometerCountDown(true).setWhen(end)
-                .addAction(0, if (paused) "继续" else "暂停", action(c, s, if (paused) "resume" else "pause"))
-                .addAction(0, "+15 秒", action(c, s, "add"))
-                .addAction(0, "跳过", action(c, s, "skip"))
+                .setWhen(end)
+            RestMotionView.bind(c, b, s, frame, paused, time, next)
         }
-        try {
-            nm.notify(id, b.build())
-        } catch (_: SecurityException) { /* Permission changed after enabled(). */ }
+        return b.build()
     }
 }

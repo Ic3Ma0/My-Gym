@@ -68,6 +68,9 @@ class SessionTargets {
   SessionTargets._(this.id);
   final String id;
   final goals = <String, int>{}, extras = <String, int>{};
+  static int goalFor(SessionTargets? targets, String name, TrainingSet? last) =>
+      targets?.extras[name] ?? targets?.goals[name] ?? last?.targetSets ?? 3;
+
   static final _live = Expando<SessionTargets>();
   static SessionTargets forVisit(TrainingLog log, String id) {
     final previous = _live[log];

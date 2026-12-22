@@ -16,7 +16,7 @@ class FloorTrainingSession {
     final start = DateTime.tryParse(id);
     return !recorded &&
         start != null &&
-        now.difference(start).inHours < 12 &&
+        Workout.resumableAt(start, now) &&
         !rows.any((row) => row.workout == id);
   }
 }

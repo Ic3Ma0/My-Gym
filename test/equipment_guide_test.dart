@@ -78,7 +78,7 @@ void main() {
       t
           .widgetList<NavigationDestination>(find.byType(NavigationDestination))
           .map((d) => d.label),
-      ['Floor', 'Week', 'Home', 'Progress'],
+      ['Floor', 'Week', 'Progress', 'Home'],
     );
     await t.tap(find.byTooltip('个人中心'));
     await t.pumpAndSettle();
