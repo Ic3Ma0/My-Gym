@@ -3,7 +3,8 @@
 <p align="center">
 <img alt="Floor 浅色与深色界面对照。左图是平板杠铃卧推，目标 3 组，重量 20 kg、次数 8。右图第一段亮起，显示第 1 组完成，倒计时 01:30。" src="docs/readme/floor-pair.png" width="628"/>
 </p>
-<p align="center"><a href="https://github.com/Ic3Ma0/My-Gym/releases/latest">下载 Android 公开版</a>　·　上图为 Floor 预览版</p>
+<p align="center"><strong><a href="https://github.com/Ic3Ma0/My-Gym/releases/download/v1.0.5/My-Gym-6.apk">下载 Android 安装包（APK）</a></strong>　·　<a href="https://github.com/Ic3Ma0/My-Gym/releases/latest">查看更新说明</a></p>
+<p align="center">截图为 My Gym 预览版，界面可能与安装版略有不同。</p>
 <h2>今天练胸</h2>
 <p>选肌群，按手边的器械挑动作。上次推了多重，卡片上就有。</p>
 <p align="center">
@@ -15,30 +16,19 @@
 <img alt="今日训练的四组记录，每行都能单独增减重量和次数，或删除该组" src="docs/readme/floor-sets.png" width="420"/>
 </p>
 <p align="center"><strong>同样是 20 kg，上次 31 次，这次 32 次。</strong><br>练完看成绩单，多做一次也看得见。</p>
+<h2>训练回顾与加重建议</h2>
+<p>这周练了几天，胸练了几组？打开 <strong>Week</strong> 看肌群分布，点日期回看每一组。</p>
+<p align="center">
+<img src="docs/readme/review-week.png" width="316" alt="Week 周报，训练 2 天、完成 10 组，胸部 9 组，肩和三头各 4.5 组"/>
+<img src="docs/readme/review-target.png" width="316" alt="Home 显示平板杠铃卧推 80 kg 已完成 24 次目标，可以尝试加重。Progress 显示工作重量提升 14%"/>
+</p>
+<p><strong>下次卧推，要加重吗？</strong> 图中 80 kg 卧推完成了 24 次目标，Home 提示「可尝试加重」。Progress 显示，卧推重量提升了 14%。</p>
 <hr>
 <details>
-<summary>训练回顾与加重建议</summary>
-<ul>
-<li><strong>Home</strong> 看近 7 天练过哪些肌群，点人体图查看每组记录。</li>
-<li><strong>Week</strong> 按自然周看每天的组数，点日期回看当天的训练场次。</li>
-<li><strong>Progress</strong> 看同一动作每场最后一组的工作重量。重量和组数相同时，再比总次数。</li>
-</ul>
-<details>
-<summary><strong>什么时候会建议加重？</strong></summary>
+<summary>数据与隐私</summary>
+<p>训练记录保存在这台设备上。卸载应用前请先导出备份，以免丢失记录。</p>
+<p>开启休息通知后，锁屏可能显示训练信息。分享训练卡前，请核对卡片内容和接收方。</p>
 
-假设目标是 3 组，每组 8–10 次，增重步长设为 2.5 kg。用 20 kg 做满 3 组，每组都达到 10 次，下次就会建议 22.5 kg。如果连续两场都以 20 kg 收尾，且两场所有 20 kg 的组都不足 8 次，建议回调到 17.5 kg。其余情况保持原重。
-
-</details>
-</details>
-
-<details>
-<summary>本地运行与数据隐私</summary>
-<p>安装 Flutter，准备 Android 设备或模拟器。运行 iOS 版需要 macOS 和 Xcode。克隆 <a href="https://github.com/Ic3Ma0/My-Gym">My Gym 仓库</a> 后，在项目根目录运行以下命令。</p>
-<pre><code class="language-sh">flutter pub get
-flutter run
-</code></pre>
-<p>多台设备同时连接时，先用 <code>flutter devices</code> 查看设备 ID，再用 <code>flutter run -d &lt;设备 ID&gt;</code> 指定。静态检查和测试分别运行 <code>flutter analyze --no-pub</code>、<code>flutter test --no-pub</code>。</p>
-<p>训练记录保存在本机应用私有目录，卸载应用可能丢失记录。开启休息通知后，锁屏上可能显示训练信息。分享训练卡前，请核对卡片内容和接收方。</p>
 </details>
 
 <details>
