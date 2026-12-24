@@ -24,6 +24,24 @@ class _BlockedRename extends TrainingLog {
   }
 }
 
+// Inject events at actual durable boundaries, not after a frame count.
+class _InterleavedLog extends TrainingLog {
+  _InterleavedLog(Directory dir, this.afterWrite, {this.failCarrier = false})
+    : super(directory: dir);
+  final void Function(List<TrainingSet>) afterWrite;
+  final bool failCarrier;
+
+  @override
+  Future<void> save(List<TrainingSet> sets) async {
+    if (failCarrier &&
+        sets.any((s) => s.eventId == 'late' && s.note.isNotEmpty)) {
+      throw const FileSystemException('carrier write failed');
+    }
+    await super.save(sets);
+    afterWrite(sets);
+  }
+}
+
 void main() {
   const bench = '平板杠铃卧推';
   const options = GymOptions(pounds: true);
@@ -40,14 +58,14 @@ void main() {
   late Directory dir;
   late TrainingLog log;
 
-  void event(String id, int hour) {
+  void event(String id, int hour, {String workout = 'am', double kg = 55}) {
     final inbox = Directory('${dir.path}/lock-sets')..createSync();
     final set = TrainingSet(
       bench,
-      55,
+      kg,
       8,
       DateTime(2026, 12, 22, hour),
-      workout: 'am',
+      workout: workout,
       eventId: id,
     );
     File('${inbox.path}/$id.json').writeAsStringSync(jsonEncode(set.toJson()));
@@ -154,4 +172,55 @@ void main() {
     expect(rows.last.note, '早');
     expect(rows, hasLength(2));
   });
+
+  test('首阶段写入后收到同场组，最终写入又到两组，重开一致且不重复', () async {
+    final original = await log.read();
+    final writer = _InterleavedLog(dir, (sets) {
+      if (sets.any((s) => s.eventId == 'native')) {
+        event('later', 10, kg: 65);
+      } else {
+        event('another', 11, kg: 75);
+        event('other', 19, workout: 'pm', kg: 85);
+      }
+    });
+    final saved = await writer.saveCorrection(original, [original.first]);
+    expect(saved.map((s) => s.kg), [85, 40, 75, 65]);
+    expect(saved.map((s) => s.note), ['', '晚', '', '早']);
+    final reopened = await TrainingLog(directory: dir).read();
+    expect(reopened.map((s) => s.toJson()), saved.map((s) => s.toJson()));
+    // Arrivals after completion are read by the next snapshot.
+    event('after', 12, kg: 95);
+    final fresh = await log.read();
+    expect(fresh.map((s) => s.kg), [85, 40, 95, 75, 65]);
+    expect(fresh.where((s) => s.note == '早'), hasLength(1));
+    expect(fresh.where((s) => s.note == '晚'), hasLength(1));
+  });
+
+  for (final fail in [false, true]) {
+    test('最后一次写入后才出现唯一继承组，补写期间继续到达 fail=$fail', () async {
+      final original = await log.read();
+      final writer = _InterleavedLog(dir, (sets) {
+        if (sets.length == 1) event('late', 10, kg: 65);
+        if (sets.any((s) => s.eventId == 'late')) event('burst', 11, kg: 75);
+      }, failCarrier: fail);
+      final next = [original.first];
+      if (fail) {
+        await expectLater(
+          writer.saveCorrection(original, next),
+          throwsA(isA<FileSystemException>()),
+        );
+        final restored = await TrainingLog(directory: dir).read();
+        expect(restored.map((s) => s.kg), [40, 65, 55, 50]);
+        expect(restored.where((s) => s.note == '早'), hasLength(1));
+      }
+      final saved = await (fail ? log : writer).saveCorrection(original, next);
+      expect(saved.map((s) => s.kg), fail ? [40, 65] : [40, 75, 65]);
+      expect(saved.last.note, '早');
+      expect(saved.first.toJson(), evening.toJson());
+      expect(
+        (await TrainingLog(directory: dir).read()).map((s) => s.toJson()),
+        saved.map((s) => s.toJson()),
+      );
+    });
+  }
 }
