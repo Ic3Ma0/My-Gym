@@ -44,6 +44,12 @@ class MemoryLog extends TrainingLog {
   @override
   final TodayTrainingPlan todayPlan = _MemoryPlan();
   List<TrainingSet> rows = [];
+  // This fake has no native inbox or durable suppression markers.
+  @override
+  Future<void> stageEventRemoval(
+    List<TrainingSet> original,
+    Set<String> removed,
+  ) async {}
   @override
   Future<List<TrainingSet>> read() async => rows;
   @override

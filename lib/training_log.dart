@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show mergeSort, mapEquals;
+import 'package:flutter/foundation.dart' show mergeSort, mapEquals, protected;
 
 import 'local_directory.dart';
 import 'today_training_plan.dart' show TodayTrainingPlan;
@@ -230,22 +230,51 @@ class TrainingLog {
       next.map((s) => s.eventId).whereType<String>().toSet(),
     );
     if (removed.isNotEmpty) {
-      // Stage inbox-only rows in the durable log first. If the final rename
-      // fails, the original row still wins over its inbox suppression marker.
-      await save(original);
-      final inbox = Directory('${(await _file()).parent.path}/lock-sets');
-      for (final id in removed) {
-        await _removed(inbox, id).create(recursive: true);
-      }
+      await stageEventRemoval(original, removed);
     }
     final merged = [...next];
     for (final row in incoming) {
       final index = merged.indexWhere((s) => s.time.isBefore(row.time));
       merged.insert(index < 0 ? merged.length : index, row);
     }
-    // Leave unseen native events in the inbox until the next normal save.
-    await save(next);
+    // A new event can be the only survivor of a visit whose visible sets
+    // were removed. Persist that survivor if it inherits metadata, leaving
+    // unrelated events in the inbox.
+    final pending = incoming.toSet();
+    if (pending.isNotEmpty) {
+      final surviving = next.map(workoutKey).toSet();
+      for (final old in original) {
+        if (old.note.isEmpty && old.finished == null) continue;
+        final id = workoutKey(old);
+        if (surviving.contains(id)) continue;
+        final index = merged.indexWhere((s) => workoutKey(s) == id);
+        if (index < 0) continue;
+        var row = merged[index];
+        if (old.note.isNotEmpty && row.note.isEmpty) row = row.noted(old.note);
+        if (old.finished case final end?) row = row.finish(end);
+        merged[index] = row;
+      }
+    }
+    await save(
+      incoming.isEmpty
+          ? next
+          : merged.where((row) => !pending.contains(row)).toList(),
+    );
     return merged;
+  }
+
+  @protected
+  Future<void> stageEventRemoval(
+    List<TrainingSet> original,
+    Set<String> removed,
+  ) async {
+    // Stage inbox-only rows in the durable log first. If the final rename
+    // fails, the original row still wins over its inbox suppression marker.
+    await save(original);
+    final inbox = Directory('${(await _file()).parent.path}/lock-sets');
+    for (final id in removed) {
+      await _removed(inbox, id).create(recursive: true);
+    }
   }
 
   Future<void> save(List<TrainingSet> sets) => _exclusive(() => _save(sets));

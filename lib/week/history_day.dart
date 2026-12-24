@@ -43,24 +43,35 @@ class _HistoryDayState extends State<HistoryDay> {
   }
 
   void remove(List<TrainingSet> targets) {
-    var next = widget.source;
-    // Walk the original log oldest first, including ties. A finish marker or
-    // note transferred to a surviving row must not invalidate another target.
+    // Remove the entire selection before moving metadata. An older note may
+    // otherwise replace a newer pending lock-screen set in the selection.
     final selected = targets.toSet();
-    for (final row in widget.source.reversed.where(selected.contains)) {
-      next = SetCorrection.delete(row).apply(next, cutoff);
+    final next = widget.source.where((row) => !selected.contains(row)).toList();
+    final visit = workoutKey(targets.first);
+    final last = next.indexWhere((row) => workoutKey(row) == visit);
+    if (last >= 0) {
+      for (final row in targets) {
+        if (row.finished case final end?) next[last] = next[last].finish(end);
+        if (row.note.isNotEmpty) next[last] = next[last].noted(row.note);
+      }
     }
     widget.commit(next);
   }
 
-  String value(TrainingSet s, bool weight) =>
-      weight ? (options.pounds ? options.weight(s.kg) : s.weight) : '${s.reps}';
+  String value(TrainingSet s, bool weight) {
+    if (!weight) return '${s.reps}';
+    if (!options.pounds) return s.weight;
+    return options
+        .display(s.kg)
+        .toStringAsFixed(2)
+        .replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+
   void change(TrainingSet s, bool weight, double number) {
-    if (double.parse(value(s, weight)) == number) return;
     widget.commit(
       SetCorrection.edit(
         s,
-        weight ? options.toKg(number) : s.kg,
+        weight ? number : s.kg,
         weight ? s.reps : number.toInt(),
       ).apply(widget.source, cutoff),
     );
@@ -122,26 +133,32 @@ class _HistoryDayState extends State<HistoryDay> {
         );
       },
     );
-    if (mounted && result != null) change(s, weight, result);
+    if (mounted && result != null && result != double.parse(initial)) {
+      change(s, weight, weight ? options.toKg(result) : result);
+    }
   }
 
   Widget step(TrainingSet row, int i, bool weight) {
     final raw = value(row, weight);
-    final n = double.parse(raw);
+    // Keep the stored precision when stepping. Only the label is rounded.
+    final n = weight ? row.kg : row.reps.toDouble();
+    final limit = weight ? options.toKg(999) : 999.0;
+    final delta = weight ? options.toKg(options.stepFor(row.exercise)) : 1.0;
     final unit = weight ? options.unit : '次';
     Widget button(int sign) {
-      final next = (n + sign * (weight ? options.stepFor(row.exercise) : 1))
-          .clamp(weight ? 0.0 : 1.0, 999.0);
+      final stepped = (n + sign * delta).clamp(weight ? 0.0 : 1.0, limit);
+      final next = weight && !options.pounds
+          ? double.parse(stepped.toStringAsFixed(2))
+          : stepped;
       return SizedBox(
         width: compact ? 29 : 37,
         height: 47,
         child: IconButton(
           padding: EdgeInsets.zero,
           tooltip: '${sign > 0 ? "增加" : "减少"}${weight ? "重量" : "次数"}',
-          onPressed: next == n || n > 999
+          onPressed: next == n || n > limit
               ? null
-              : () =>
-                    change(row, weight, double.parse(next.toStringAsFixed(2))),
+              : () => change(row, weight, next),
           icon: Icon(sign > 0 ? Icons.add : Icons.remove, size: 18),
         ),
       );
