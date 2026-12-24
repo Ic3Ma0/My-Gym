@@ -80,6 +80,7 @@ class GymBackup {
               s.kg >= 0 &&
               s.reps > 0 &&
               (s.targetSets ?? 1) > 0 &&
+              (s.exerciseRank ?? 0) >= 0 &&
               (s.workout?.isNotEmpty ?? true) &&
               (s.exerciseId?.isNotEmpty ?? true),
         );
@@ -123,7 +124,12 @@ class GymBackup {
       if (plan != null) {
         final date = DateTime.parse(plan['date']);
         _check(
-          plan.length == 2 &&
+          (plan.length == 2 ||
+                  (plan.length == 3 &&
+                      plan['order'] is List &&
+                      (plan['order'] as List).every(
+                        (e) => e is String && e.isNotEmpty,
+                      ))) &&
               DateTime(date.year, date.month, date.day).toIso8601String() ==
                   plan['date'] &&
               (plan['names'] as List).every((e) => e is String && e.isNotEmpty),
@@ -301,6 +307,7 @@ class BackupStore {
             'workout',
             'finished',
             'targetSets',
+            'exerciseRank',
             'eventId',
             'supplemental',
             'note',

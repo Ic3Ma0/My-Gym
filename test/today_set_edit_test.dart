@@ -13,7 +13,8 @@ import 'memory_training_stores.dart';
 
 class _Plan extends TodayTrainingPlan {
   @override
-  Future<Set<String>> read(DateTime day) async => {'引体向上', '高位下拉'};
+  Future<TodayArrangement> layout(DateTime day) async =>
+      TodayArrangement({'引体向上', '高位下拉'});
 }
 
 class _Log extends MemoryLog {

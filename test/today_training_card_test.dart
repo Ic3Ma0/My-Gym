@@ -13,9 +13,14 @@ class _Plan extends TodayTrainingPlan {
   Set<String> names = {};
   bool fail = false;
   @override
-  Future<Set<String>> read(DateTime day) async => {...names};
+  Future<TodayArrangement> layout(DateTime day) async =>
+      TodayArrangement({...names});
   @override
-  Future<void> save(DateTime day, Set<String> next) async {
+  Future<void> save(
+    DateTime day,
+    Set<String> next, {
+    List<String> order = const [],
+  }) async {
     if (fail) throw StateError('disk');
     names = {...next};
   }
@@ -71,6 +76,59 @@ void main() {
     await t.tap(target);
     await t.pumpAndSettle();
   }
+
+  testWidgets('小屏深色大字，排序可滚动，保存失败回退，退出保留展开及加组', (t) async {
+    await t.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    plan.names = {a, b, '高位下拉', '卷腹', '绳索下压', '引体向上', '杠铃弯举', '坐姿腿屈伸'};
+    final now = DateTime.now();
+    log.rows = [TrainingSet(a, 20, 8, now, workout: 'visit')];
+    await t.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(1.6),
+            disableAnimations: true,
+          ),
+          child: child!,
+        ),
+        home: TrainingPage(
+          log: log,
+          plan: plan,
+          figure: DemoFigure.male,
+          initialExercise: a,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await tap(t, '今日训练');
+    await t.tap(find.byTooltip('调整顺序'));
+    await t.pumpAndSettle();
+    final list = find.byType(ReorderableListView);
+    await t.drag(list, const Offset(0, -340));
+    await t.pumpAndSettle();
+    expect(find.text('坐姿腿屈伸').hitTestable(), findsOneWidget);
+    await t.drag(list, const Offset(0, 450));
+    await t.pumpAndSettle();
+    plan.fail = true;
+    await t.timedDrag(
+      find.byIcon(Icons.drag_handle_rounded).first,
+      const Offset(0, 100),
+      const Duration(milliseconds: 500),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('顺序未能保存，请重试'), findsOneWidget);
+    expect(
+      t.getTopLeft(find.text(a).last).dy,
+      lessThan(t.getTopLeft(find.text(b)).dy),
+    );
+    await tap(t, '完成排序');
+    expect(find.byTooltip('增加次数'), findsWidgets);
+    await t.tap(find.byTooltip('再来一组'));
+    await t.pumpAndSettle();
+    expect(log.rows.map((s) => s.exercise), [a, a]);
+  });
 
   testWidgets('记组后编辑原组，实时更新训练量，改回不重复记组', (t) async {
     await start(t);

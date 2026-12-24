@@ -12,6 +12,8 @@ import 'package:forty_five_lb/training_log.dart';
 import 'package:forty_five_lb/training_overview.dart';
 import 'package:forty_five_lb/training_page.dart';
 import 'package:forty_five_lb/week_view.dart';
+import 'package:forty_five_lb/week/day.dart';
+import 'package:forty_five_lb/week/report.dart';
 import 'package:forty_five_lb/workout.dart';
 import 'package:forty_five_lb/workout_duration.dart';
 
@@ -21,10 +23,19 @@ import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
 class _Plan extends TodayTrainingPlan {
   _Plan(this.names);
   Set<String> names;
+  List<String> savedOrder = [];
   @override
-  Future<Set<String>> read(DateTime day) async => {...names};
+  Future<TodayArrangement> layout(DateTime day) async =>
+      TodayArrangement({...names}, savedOrder);
   @override
-  Future<void> save(DateTime day, Set<String> next) async => names = {...next};
+  Future<void> save(
+    DateTime day,
+    Set<String> next, {
+    List<String> order = const [],
+  }) async {
+    names = {...next};
+    savedOrder = order;
+  }
 }
 
 void main() {
@@ -80,6 +91,77 @@ void main() {
     await t.tap(f);
     await t.pumpAndSettle();
   }
+
+  testWidgets('上下拖动待练和已练卡片，重开后按顺序推进并保留成绩单顺序', (t) async {
+    final log = MemoryLog()..rows = [row(b), row(a), row(a)];
+    final plan = _Plan({a, b, c});
+    await open(t, log, plan);
+    await tap(t, '今日训练');
+    await t.tap(find.byTooltip('调整顺序'));
+    await t.pumpAndSettle();
+    Future<void> drag(int index, double dy) async {
+      await t.timedDrag(
+        find.byIcon(Icons.drag_handle_rounded).at(index),
+        Offset(0, dy),
+        const Duration(milliseconds: 500),
+      );
+      await t.pumpAndSettle();
+    }
+
+    await drag(2, -96);
+    expect(plan.savedOrder, [a, c, b]);
+    await drag(0, 180);
+    expect(plan.savedOrder, [c, b, a]);
+    expect(plan.names.toList(), [a, b, c]);
+    await tap(t, '完成排序');
+    expect(find.byKey(const ValueKey('当前动作-$a')), findsOneWidget);
+    await t.tap(find.byTooltip('关闭'));
+    await t.pumpAndSettle();
+    await tap(t, '今日训练');
+    double y(String name) => t.getTopLeft(find.byKey(ValueKey(name)).last).dy;
+    expect(y(c), lessThan(y(b)));
+    expect(y(b), lessThan(y(a)));
+    await t.tap(find.byTooltip('关闭'));
+    await t.pumpAndSettle();
+    await tap(t, '下一个动作');
+    expect(find.text(c), findsOneWidget);
+    await tap(t, '今日训练');
+    await tap(t, '结束训练');
+    final saved = log.rows
+        .map((s) => TrainingSet.fromJson(s.toJson()))
+        .toList();
+    expect(saved.map((s) => s.exercise), [b, a, a]);
+    expect(saved.map((s) => s.time), everyElement(now));
+    expect(saved.first.finished, isNotNull);
+    expect(displayExercises(saved).toList(), [b, a]);
+    expect(
+      LiftReport.build(
+        saved.reversed.toList(),
+        saved,
+        const GymOptions(),
+        single: true,
+      ).map((r) => r.name),
+      [b, a],
+    );
+    expect(loadVolume(saved), 240);
+    expect(
+      t.getTopLeft(find.text(b)).dy,
+      lessThan(t.getTopLeft(find.text(a)).dy),
+    );
+    final history = ReportHistory(
+      saved,
+      now,
+      const GymOptions(),
+      DemoFigure.male,
+    );
+    showTrainingDay(t.element(find.text(b)), history.today, history);
+    await t.pumpAndSettle();
+    expect(
+      t.getTopLeft(find.text(b).last).dy,
+      lessThan(t.getTopLeft(find.text(a).last).dy),
+    );
+    expect(find.text('完整成绩单  ›'), findsOneWidget);
+  });
 
   testWidgets('按选择顺序跳过已完成项，继续同场组号，与通知一致；全部完成有兜底', (t) async {
     final log = MemoryLog()..rows = [row(a), row(a), row(b, goal: 1), row(c)];

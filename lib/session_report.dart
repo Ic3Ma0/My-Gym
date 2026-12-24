@@ -57,7 +57,7 @@ class LiftReport {
         )
         .toList();
     final reports = <LiftReport>[];
-    for (final name in sets.map((s) => s.exercise).toSet()) {
+    for (final name in displayExercises(sets)) {
       final current = sets.where((s) => s.exercise == name).toList();
       final past = earlier.where((s) => s.exercise == name).toList();
       final last = single ? Workout.group(past).firstOrNull : null;

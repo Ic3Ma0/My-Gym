@@ -75,7 +75,14 @@ class TrainingPageState extends State<TrainingPage>
 
   String? workoutId;
   RestClock? clock;
-  Set<String> planned = {};
+  TodayArrangement arrangement = const TodayArrangement({});
+  Set<String> get planned => arrangement.order.isEmpty
+      ? arrangement.names
+      : arrangement.sequence([
+          ?exercise,
+          for (final row in sets)
+            if (row.workout == workoutId) row.exercise,
+        ]);
   DateTime? planDay;
   int restRequest = 0;
   TodayTrainingPlan get planStore =>
@@ -111,10 +118,10 @@ class TrainingPageState extends State<TrainingPage>
     final version = ++planVersion;
     final now = widget.currentTime();
     try {
-      final names = await planStore.read(now);
+      final layout = await planStore.layout(now);
       if (!mounted || version != planVersion) return;
       planFailed = false;
-      planned = names;
+      arrangement = layout;
       planDay = now;
       if (clock != null && sets.any((r) => restSource(r) == clock!.source)) {
         syncHint();
@@ -122,7 +129,7 @@ class TrainingPageState extends State<TrainingPage>
     } catch (_) {
       if (version != planVersion) return;
       planFailed = true;
-      planned = {};
+      arrangement = const TodayArrangement({});
     }
   }
 
@@ -554,11 +561,11 @@ class TrainingPageState extends State<TrainingPage>
         onSelect: (next) {
           if (mounted && exercise != next) select(next);
         },
-        onPlanned: (day, names) {
+        onPlanned: (day, layout) {
           if (!mounted) return;
           planVersion++;
           planDay = day;
-          planned = names;
+          arrangement = layout;
           planFailed = false;
           syncHint();
         },

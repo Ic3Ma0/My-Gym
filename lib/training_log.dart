@@ -18,6 +18,7 @@ class TrainingSet {
     this.workout,
     this.finished,
     this.targetSets,
+    this.exerciseRank,
     this.eventId,
     this.exerciseId,
     this.supplemental = false,
@@ -34,6 +35,8 @@ class TrainingSet {
   final String note;
   final DateTime? finished;
   final int? targetSets;
+  final int? exerciseRank;
+  TrainingSet ranked(int rank) => _copy(kg, reps, finished, rank: rank);
   TrainingSet finish(DateTime at, {String? note}) =>
       _copy(kg, reps, at, note: note);
   TrainingSet withoutFinish() => _copy(kg, reps, null);
@@ -41,20 +44,26 @@ class TrainingSet {
       _copy(weight, count, finished);
   TrainingSet noted(String value) => _copy(kg, reps, finished, note: value);
 
-  TrainingSet _copy(double kg, int reps, DateTime? at, {String? note}) =>
-      TrainingSet(
-        exercise,
-        kg,
-        reps,
-        time,
-        workout: workout,
-        finished: at,
-        targetSets: targetSets,
-        eventId: eventId,
-        exerciseId: exerciseId,
-        supplemental: supplemental,
-        note: note ?? this.note,
-      );
+  TrainingSet _copy(
+    double kg,
+    int reps,
+    DateTime? at, {
+    String? note,
+    int? rank,
+  }) => TrainingSet(
+    exercise,
+    kg,
+    reps,
+    time,
+    workout: workout,
+    finished: at,
+    targetSets: targetSets,
+    exerciseRank: rank ?? exerciseRank,
+    eventId: eventId,
+    exerciseId: exerciseId,
+    supplemental: supplemental,
+    note: note ?? this.note,
+  );
 
   String get weight =>
       kg == kg.truncateToDouble() ? kg.toInt().toString() : kg.toString();
@@ -68,6 +77,7 @@ class TrainingSet {
     'workout': ?workout,
     if (finished != null) 'finished': finished!.toUtc().toIso8601String(),
     'targetSets': ?targetSets,
+    'exerciseRank': ?exerciseRank,
     'eventId': ?eventId,
     'exerciseId': ?exerciseId,
     if (supplemental) 'supplemental': true,
@@ -81,6 +91,7 @@ class TrainingSet {
     workout: data['workout'],
     finished: DateTime.tryParse(data['finished'] ?? '')?.toLocal(),
     targetSets: data['targetSets'],
+    exerciseRank: data['exerciseRank'],
     eventId: data['eventId'],
     exerciseId: data['exerciseId'],
     supplemental: data['supplemental'] == true,

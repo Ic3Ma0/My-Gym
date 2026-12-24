@@ -9,6 +9,19 @@ import 'training_log.dart';
 import 'training_overview.dart';
 import 'workout.dart';
 
+class TodayArrangement {
+  const TodayArrangement(this.names, [this.order = const []]);
+  final Set<String> names;
+  final List<String> order;
+
+  // Previous visits can appear on today's panel without being scheduled again.
+  Set<String> sequence(Iterable<String> active) {
+    if (order.isEmpty) return names;
+    final eligible = {...names, ...active};
+    return {...order.where(eligible.contains), ...names};
+  }
+}
+
 /// Only explicit choices belong here. Set history remains the source of truth.
 class TodayTrainingPlan {
   static final changes = ValueNotifier(0);
@@ -17,21 +30,33 @@ class TodayTrainingPlan {
   Future<File> get _file async =>
       File('${(directory ?? await localDirectory()).path}/today-plan.json');
 
-  Future<Set<String>> read(DateTime day) async {
+  Future<Set<String>> read(DateTime day) async => (await layout(day)).names;
+
+  Future<TodayArrangement> layout(DateTime day) async {
     final file = await _file;
-    if (!await file.exists()) return {};
+    if (!await file.exists()) return const TodayArrangement({});
     final data = jsonDecode(await file.readAsString()) as Map;
-    if (data['date'] != trainingDay(day).toIso8601String()) return {};
-    return (data['names'] as List).cast<String>().toSet();
+    if (data['date'] != trainingDay(day).toIso8601String()) {
+      return const TodayArrangement({});
+    }
+    return TodayArrangement(
+      (data['names'] as List).cast<String>().toSet(),
+      List<String>.from(data['order'] ?? const []),
+    );
   }
 
-  Future<void> save(DateTime day, Set<String> names) async {
+  Future<void> save(
+    DateTime day,
+    Set<String> names, {
+    List<String> order = const [],
+  }) async {
     final file = await _file;
     final temp = File('${file.path}.tmp');
     await temp.writeAsString(
       jsonEncode({
         'date': trainingDay(day).toIso8601String(),
         'names': names.toList(),
+        if (order.isNotEmpty) 'order': order,
       }),
       flush: true,
     );

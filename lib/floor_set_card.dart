@@ -18,9 +18,11 @@ class FloorSetCard extends StatelessWidget {
     required this.add,
     required this.supplement,
     required this.child,
+    this.sortIndex,
   });
 
   final String name;
+  final int? sortIndex;
   final String? asset;
   final int done, pending;
   final bool current, expanded;
@@ -62,8 +64,8 @@ class FloorSetCard extends StatelessWidget {
                 Tooltip(
                   message: '训练$name',
                   child: InkWell(
-                    onTap: select,
-                    onLongPress: remove,
+                    onTap: sortIndex == null ? select : null,
+                    onLongPress: sortIndex == null ? remove : null,
                     borderRadius: BorderRadius.circular(10),
                     child: SizedBox.square(
                       dimension: 48,
@@ -93,11 +95,19 @@ class FloorSetCard extends StatelessWidget {
                     expanded: empty ? null : expanded,
                     label: '$name，今日已练 $done 组，待练 $pending 组',
                     excludeSemantics: true,
-                    onTap: empty ? select : toggle,
-                    onLongPress: remove,
+                    onTap: sortIndex != null
+                        ? null
+                        : empty
+                        ? select
+                        : toggle,
+                    onLongPress: sortIndex == null ? remove : null,
                     child: InkWell(
-                      onTap: empty ? select : toggle,
-                      onLongPress: remove,
+                      onTap: sortIndex != null
+                          ? null
+                          : empty
+                          ? select
+                          : toggle,
+                      onLongPress: sortIndex == null ? remove : null,
                       borderRadius: BorderRadius.circular(12),
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
@@ -141,7 +151,7 @@ class FloorSetCard extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            if (!empty)
+                            if (!empty && sortIndex == null)
                               AnimatedRotation(
                                 duration: duration,
                                 turns: expanded ? .5 : 0,
@@ -167,48 +177,64 @@ class FloorSetCard extends StatelessWidget {
                     thickness: .7,
                   ),
                 ),
-                IconButton(
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size.square(48),
+                if (sortIndex case final index?)
+                  ReorderableDragStartListener(
+                    index: index,
+                    child: Semantics(
+                      label: '拖动排序$name',
+                      child: SizedBox.square(
+                        dimension: 48,
+                        child: Icon(
+                          Icons.drag_handle_rounded,
+                          color: c.tertiary,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  IconButton(
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size.square(48),
+                    ),
+                    tooltip: empty ? '补记一组' : '再来一组',
+                    onPressed: add,
+                    onLongPress: empty ? null : supplement,
+                    color: c.tertiary,
+                    icon: const Icon(Icons.add_rounded, size: 24),
                   ),
-                  tooltip: empty ? '补记一组' : '再来一组',
-                  onPressed: add,
-                  onLongPress: empty ? null : supplement,
-                  color: c.tertiary,
-                  icon: const Icon(Icons.add_rounded, size: 24),
-                ),
               ],
             ),
           ),
-          TweenAnimationBuilder<double>(
-            tween: Tween(end: expanded ? 1 : 0),
-            duration: duration,
-            curve: Curves.easeInOutCubic,
-            builder: (_, value, content) => ClipRect(
-              child: Align(
-                alignment: Alignment.topCenter,
-                heightFactor: value,
-                child: IgnorePointer(
-                  ignoring: !expanded,
-                  child: Offstage(offstage: value == 0, child: content),
+          if (sortIndex == null)
+            TweenAnimationBuilder<double>(
+              tween: Tween(end: expanded ? 1 : 0),
+              duration: duration,
+              curve: Curves.easeInOutCubic,
+              builder: (_, value, content) => ClipRect(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  heightFactor: value,
+                  child: IgnorePointer(
+                    ignoring: !expanded,
+                    child: Offstage(offstage: value == 0, child: content),
+                  ),
+                ),
+              ),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  compact ? 5 : 10,
+                  0,
+                  compact ? 5 : 10,
+                  12,
+                ),
+                child: Column(
+                  children: [
+                    Divider(height: 1, thickness: .6, color: c.outlineVariant),
+                    child,
+                  ],
                 ),
               ),
             ),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                compact ? 5 : 10,
-                0,
-                compact ? 5 : 10,
-                12,
-              ),
-              child: Column(
-                children: [
-                  Divider(height: 1, thickness: .6, color: c.outlineVariant),
-                  child,
-                ],
-              ),
-            ),
-          ),
         ],
       ),
     );
