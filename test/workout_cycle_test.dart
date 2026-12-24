@@ -107,7 +107,7 @@ void main() {
     expect(find.text('训练记录'), findsNothing);
     await tap('开始训练');
     await tap('胸部');
-    await tap('应用选择 · 1 个部位');
+    await tap('应用选择（1）');
     await tap('平板杠铃卧推');
     await tap('记下 44.1 lb × 8 次');
     await t.pageBack();

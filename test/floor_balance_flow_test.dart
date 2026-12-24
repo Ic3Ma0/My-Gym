@@ -78,27 +78,37 @@ void main() {
       await t.pumpAndSettle();
     }
 
+    final day = log.rows.single.time;
+    await log.todayPlan.save(day, {'杠铃深蹲'}, order: ['平板杠铃卧推', '杠铃深蹲']);
+    final plan = await log.todayPlan.layout(day);
+    final recorded = log.rows.single;
+    final original = gym.options;
     await launch();
     await tap(find.byTooltip('训练部位'));
-    await tap(pickerButton('胸部'));
+    await tap(pickerButton('背部'));
+    await tap(find.widgetWithText(OutlinedButton, '清空'));
+    expect(find.widgetWithText(OutlinedButton, '清空'), findsNothing);
     expect(
       t
           .widget<FilledButton>(find.widgetWithText(FilledButton, '应用选择'))
           .onPressed,
-      isNotNull,
+      isNull,
     );
     await tap(find.byTooltip('关闭'));
+    expect(gym.options, same(original));
     expect(find.text('胸部'), findsOneWidget);
     await tap(find.byTooltip('训练部位'));
     expectCount('胸部', 1);
     expectCount('三头', 0);
     await tap(pickerButton('三头'));
-    await tap(find.text('应用选择 · 2 个部位'));
+    await tap(find.text('应用选择（2）'));
     expect(find.byTooltip('训练部位'), findsOneWidget);
     expect(gym.options.floorSelection, {
       TrainingFocus.chest,
       TrainingFocus.triceps,
     });
+    expect(log.rows.single, same(recorded));
+    expect((await log.todayPlan.layout(day)).matches(plan), isTrue);
     final triceps = find.text('绳索下压');
     expect(
       find.descendant(
@@ -117,6 +127,15 @@ void main() {
     await tap(find.byTooltip('训练部位'));
     expectCount('胸部', 1);
     expectCount('三头', 1);
+    expect(find.text('应用选择（2）'), findsOneWidget);
+    final saved = gym.options;
+    await tap(find.widgetWithText(OutlinedButton, '清空'));
+    await t.tapAt(const Offset(10, 10));
+    await t.pumpAndSettle();
+    expect(find.byType(FloorFocusPicker), findsNothing);
+    expect(gym.options, same(saved));
+    await tap(find.byTooltip('训练部位'));
+    expect(find.text('应用选择（2）'), findsOneWidget);
   });
   testWidgets('无临时占用入口，点击 Week 肌群能进入可用动作并完成目标组', (t) async {
     final log = MemoryLog();
@@ -156,7 +175,7 @@ void main() {
       await tap(find.byTooltip('训练部位'));
       await tap(pickerButton(oldFocus));
       await tap(pickerButton(newFocus));
-      await tap(find.text('应用选择 · 1 个部位'));
+      await tap(find.text('应用选择（1）'));
     }
 
     await tap(find.text('Floor'));

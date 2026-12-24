@@ -236,6 +236,6 @@ void main() {
     });
     await t.tap(more);
     await t.pumpAndSettle();
-    expect(find.text('应用选择 · 4 个部位'), findsOneWidget);
+    expect(find.text('应用选择（4）'), findsOneWidget);
   });
 }

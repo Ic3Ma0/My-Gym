@@ -36,7 +36,6 @@ void main() {
                       previous: narrow
                           ? const {TrainingFocus.core, TrainingFocus.biceps}
                           : const {},
-                      allowClear: !narrow,
                       counts: const {
                         TrainingFocus.chest: 3,
                         TrainingFocus.core: 12,
@@ -91,12 +90,17 @@ void main() {
         greaterThan(t.getCenter(find.text('胸部')).dy),
       );
       expect(find.text('12 组'), findsOneWidget);
+      final clear = t.getRect(find.byType(OutlinedButton));
+      final apply = t.getRect(find.byType(FilledButton));
+      expect(clear.right + 10, closeTo(apply.left, .01));
+      expect(clear.center.dy, apply.center.dy);
+      expect(clear.shortestSide, greaterThanOrEqualTo(48));
       if (narrow) {
         expect(find.text('腹部').hitTestable(), findsNothing);
         await tap('沿用上次 · 核心、二头');
         await tap('腹部');
         expect(applied, isNull);
-        await tap('应用选择 · 1 个部位');
+        await tap('应用选择（1）');
         expect(applied, {TrainingFocus.biceps});
       } else {
         const labels = ['胸部', '背部', '腿部', '肩部', '三头', '二头', '臀部', '腹部'];
@@ -111,11 +115,17 @@ void main() {
         }
         expect(points.last.dy, greaterThan(points.first.dy));
         await tap('背部');
-        expect(find.text('应用选择 · 2 个部位'), findsOneWidget);
+        expect(find.text('应用选择（2）'), findsOneWidget);
         await tap('清空');
         expect(applied, isNull);
-        await tap('应用选择');
-        expect(applied, isEmpty);
+        expect(find.text('清空'), findsNothing);
+        expect(
+          t.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+          isNull,
+        );
+        await tap('腿部');
+        await tap('应用选择（1）');
+        expect(applied, {TrainingFocus.legs});
       }
       expect(t.takeException(), isNull);
     });

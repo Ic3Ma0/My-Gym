@@ -116,7 +116,6 @@ class NavigationHomeState extends State<NavigationHome>
     builder: floorSheet(
       (_) => FloorFocusPicker(
         selected: scope,
-        allowClear: tab == WorkoutTab.floor,
         previous: previous,
         counts: data.todaySetsByFocus,
         onApply: (selection) async {

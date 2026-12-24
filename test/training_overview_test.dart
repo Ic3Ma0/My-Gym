@@ -91,7 +91,7 @@ void main() {
 
     await tap('开始训练');
     await tap('胸部');
-    await tap('应用选择 · 1 个部位');
+    await tap('应用选择（1）');
     await tap('平板杠铃卧推');
     await tap('记下 20 kg × 8 次');
     expect(log.rows.single.exercise, '平板杠铃卧推');
