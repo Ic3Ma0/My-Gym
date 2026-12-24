@@ -173,7 +173,12 @@ void main() {
     final log = MemoryLog()
       ..rows = [
         TrainingSet(bench, 20, 8, DateTime.now(), workout: 'visit'),
-        TrainingSet('卷腹', 0, 10, DateTime(2020)),
+        TrainingSet(
+          '卷腹',
+          0,
+          10,
+          DateTime.now().subtract(const Duration(days: 1)),
+        ),
       ];
     await launch(t, log);
     await tap(t, find.text('Home'));
@@ -182,15 +187,41 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('继续训练'), findsOneWidget);
     await tap(t, find.text('Floor'));
-    await tap(t, find.text('添加动作'));
-    await tap(t, find.text('卷腹'));
-    await tap(t, find.text('换动作'));
-    expect(find.text('最近练过'), findsOneWidget);
+    await tap(t, find.text('清空'));
+    await t.tap(find.text('卷腹').hitTestable());
+    await t.pumpAndSettle();
+    expect(find.text('换动作'), findsNothing);
     await t.pageBack();
     await t.pumpAndSettle();
+    expect(find.text('常用动作'), findsOneWidget);
+    expect(find.text('最近练过'), findsNothing);
     await swipe(t, -200);
     expect(t.widget<QuickSetPanel>(find.byType(QuickSetPanel)).name, '卷腹');
     expect(log.rows, hasLength(2));
+  });
+  testWidgets('无安排时下一个动作回到 Floor，保留筛选和本场记录', (t) async {
+    final log = MemoryLog()
+      ..rows = [
+        TrainingSet(
+          bench,
+          20,
+          8,
+          DateTime.now(),
+          workout: 'visit',
+          targetSets: 1,
+        ),
+      ];
+    await launch(t, log);
+    await tap(t, find.text(bench));
+    await tap(t, find.text('下一个动作'));
+    expect(find.byType(TrainingPage), findsNothing);
+    expect(find.textContaining('筛选结果 ·'), findsOneWidget);
+    for (final label in ['添加动作', '训练记录', '最近练过', '全部动作', '＋ 自定义动作']) {
+      expect(find.text(label), findsNothing);
+    }
+    await tap(t, find.text(bench));
+    expect(find.bySemanticsLabel('本场已完成 1 组，目标 1 组'), findsOneWidget);
+    expect(log.rows.single.workout, 'visit');
   });
   test('草稿过期或场次已结束时不恢复', () {
     final now = DateTime.now();

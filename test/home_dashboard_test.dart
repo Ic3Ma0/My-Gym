@@ -261,8 +261,16 @@ void main() {
     await tap(t, 'Floor');
     expect(find.text('常用动作'), findsOneWidget);
     expect(find.textContaining('其他可练动作'), findsOneWidget);
-    await tap(t, '添加动作');
-    expect(find.text('全部动作'), findsOneWidget);
+    expect(find.text('添加动作'), findsNothing);
+    expect(find.text('全部动作'), findsNothing);
+    await t.tap(find.text('胸部'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('平板杠铃卧推').hitTestable());
+    await t.pumpAndSettle();
+    expect(find.text('看指导'), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    await tap(t, '清空');
     await tap(t, 'Home');
     expect(find.text('开始训练'), findsOneWidget);
     expect(gym.options.floorSelection, isEmpty);

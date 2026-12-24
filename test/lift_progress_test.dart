@@ -52,6 +52,7 @@ Future<void> open(
   GymOptions options = const GymOptions(),
   bool reduced = false,
   double scale = 1,
+  String name = '深蹲',
 }) async {
   await t.pumpWidget(
     MaterialApp(
@@ -64,7 +65,8 @@ Future<void> open(
           child: TrainingPage(
             log: log,
             showNavigation: true,
-            gymStore: MemoryGym(),
+            key: ValueKey(name),
+            initialExercise: name,
             options: options,
             figure: DemoFigure.male,
           ),
@@ -73,7 +75,6 @@ Future<void> open(
     ),
   );
   await t.pumpAndSettle();
-  await tap(t, find.widgetWithText(ActionChip, '深蹲'));
 }
 
 List<Object?> impacts(WidgetTester t) {
@@ -219,13 +220,15 @@ void main() {
         ...visit(1, [12, 12, 12], goal: 1),
         ...visit(1, [8], name: '硬拉'),
       ];
-    await open(
+    Future<void> train(String name) => open(
       t,
       log,
+      name: name,
       options: const GymOptions(pounds: true),
       reduced: true,
       scale: 2,
     );
+    await train('深蹲');
     await checkInsight(t, '154.3 → 165.3 lb', findsOneWidget);
     final save = find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 165.3 lb × 8 次'));
     await tap(t, save);
@@ -238,11 +241,9 @@ void main() {
     Navigator.of(t.element(find.byType(BottomSheet))).pop();
     await t.pumpAndSettle();
     expect(find.text('下一个动作').hitTestable(), findsOneWidget);
-    await tap(t, find.text('换动作'));
-    await tap(t, find.widgetWithText(ActionChip, '硬拉'));
+    await train('硬拉');
     await checkInsight(t, '个人重量新高', findsNothing);
-    await tap(t, find.text('换动作'));
-    await tap(t, find.widgetWithText(ActionChip, '深蹲'));
+    await train('深蹲');
     await checkInsight(t, '个人重量新高', findsNothing);
     await tap(t, find.text('加练一组'));
     expect(log.rows.length, 5);

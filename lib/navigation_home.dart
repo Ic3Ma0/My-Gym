@@ -357,7 +357,7 @@ class NavigationHomeState extends State<NavigationHome>
   WorkoutTab? returnTab;
   bool preview = false;
 
-  void train(String? name, {String? resumeId}) {
+  void train(String name, {String? resumeId}) {
     if (training != null) return;
     final rows = latest;
     final resume =
@@ -747,7 +747,6 @@ class NavigationHomeState extends State<NavigationHome>
       FloorActions(
         count: filtered ? ranked.length : null,
         onClear: () => filter({}),
-        onAdd: available == null ? null : () => train(null),
       ),
       if (available == null)
         gymStatus

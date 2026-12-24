@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'brand_theme.dart';
@@ -12,10 +13,7 @@ class FloorHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
     final weekday = '周${"一二三四五六日"[date.weekday - 1]}';
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 8,
+    return _HeaderWrap(
       children: [
         Tooltip(
           message: '查看今日训练成果',
@@ -53,27 +51,88 @@ class FloorHeader extends StatelessWidget {
             ),
           ),
         ),
-        FloorHeaderText(
-          '${date.month}月${date.day}日 · $weekday',
-          14,
-          color: c.onSurface,
-          semanticsLabel: '${date.month} 月 ${date.day} 日，$weekday',
+        Semantics(
+          container: true,
+          excludeSemantics: true,
+          label: '${date.month} 月 ${date.day} 日，$weekday',
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                Text(
+                  '${date.month}月${date.day}日',
+                  style: TextStyle(
+                    fontFamily: brandFont,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: c.onSurface,
+                    height: 1.25,
+                  ),
+                ),
+                SizedBox.square(
+                  dimension: 4,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: c.tertiary,
+                    ),
+                  ),
+                ),
+                Text(
+                  weekday,
+                  style: TextStyle(
+                    fontFamily: brandFont,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                    color: c.onSurfaceVariant,
+                    height: 1.25,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );
   }
 }
 
+class _HeaderWrap extends MultiChildRenderObjectWidget {
+  const _HeaderWrap({required super.children});
+
+  @override
+  RenderWrap createRenderObject(BuildContext context) =>
+      _RenderHeaderWrap(textDirection: Directionality.of(context));
+
+  @override
+  void updateRenderObject(BuildContext context, RenderWrap renderObject) {
+    renderObject.textDirection = Directionality.of(context);
+  }
+}
+
+class _RenderHeaderWrap extends RenderWrap {
+  _RenderHeaderWrap({required super.textDirection})
+    : super(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center);
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    // Keep the date at the trailing edge even on a line of its own.
+    final date = lastChild!;
+    final data = date.parentData! as WrapParentData;
+    final x = textDirection == TextDirection.ltr
+        ? size.width - date.size.width
+        : 0.0;
+    data.offset = Offset(x, data.offset.dy);
+  }
+}
+
 class FloorActions extends StatelessWidget {
-  const FloorActions({
-    super.key,
-    required this.count,
-    required this.onClear,
-    required this.onAdd,
-  });
+  const FloorActions({super.key, required this.count, required this.onClear});
   final int? count;
   final VoidCallback onClear;
-  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -89,34 +148,16 @@ class FloorActions extends StatelessWidget {
           color: c.onSurface,
           heading: true,
         ),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          children: [
-            if (count != null)
-              TextButton(
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(48, 48),
-                  foregroundColor: c.onSurfaceVariant,
-                ),
-                onPressed: onClear,
-                child: FloorHeaderText('清空', 14, color: c.onSurfaceVariant),
-              ),
-            TextButton.icon(
-              onPressed: onAdd,
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(48, 48),
-                foregroundColor: c.brightness == Brightness.dark
-                    ? gold
-                    : const Color(0xffa6780c),
-              ),
-              icon: const Icon(Icons.add_rounded, size: 21),
-              label: const FloorHeaderText('添加动作', 15),
+        if (count != null)
+          TextButton(
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(48, 48),
+              foregroundColor: c.onSurfaceVariant,
             ),
-          ],
-        ),
+            onPressed: onClear,
+            child: FloorHeaderText('清空', 14, color: c.onSurfaceVariant),
+          ),
       ],
     );
   }

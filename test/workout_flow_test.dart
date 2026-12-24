@@ -49,12 +49,13 @@ void main() {
     WidgetTester t,
     MemoryLog log,
     _Plan plan, {
-    String? name = a,
+    String name = a,
     GymOptions options = const GymOptions(),
   }) async {
     await t.pumpWidget(
       MaterialApp(
         home: TrainingPage(
+          key: ValueKey(name),
           log: log,
           plan: plan,
           options: options,
@@ -210,7 +211,7 @@ void main() {
     expect(TodayTraining(rows, end).metrics.timeText, '4m 37s');
   });
 
-  testWidgets('自建器械能从动作库和今日安排搜索，主练部位与起始重量保持一致', (t) async {
+  testWidgets('自建器械可直接训练和在今日安排中搜索，主练部位与起始重量保持一致', (t) async {
     final log = MemoryLog();
     final plan = _Plan({});
     expect(
@@ -220,24 +221,19 @@ void main() {
       hasLength(1),
     );
     expect(custom.machineName(' ChestPress-a3 '), machine);
-    await open(t, log, plan, name: null, options: custom);
-    await tap(t, '全部动作');
-    await t.enterText(find.byType(TextField), 'chestpress');
-    await t.pumpAndSettle();
-    expect(find.text('胸部 · 自定义'), findsOneWidget);
-    await tap(t, machine);
+    await open(t, log, plan, name: machine, options: custom);
     expect(
       find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 15 kg × 8 次')),
       findsOneWidget,
     );
     expect(find.textContaining('胸部 · 自定义'), findsNothing);
-    await tap(t, '换动作');
-    await tap(t, '全部动作');
-    await tap(t, '平板杠铃卧推');
+    await open(t, log, plan, name: '平板杠铃卧推', options: custom);
     await tap(t, '今日训练');
     await tap(t, '安排动作');
-    await t.enterText(find.byType(TextField), 'ChestPress');
+    await t.enterText(find.byType(TextField), 'chestpress');
     await t.pumpAndSettle();
+    expect(find.text('胸部 · 自定义'), findsOneWidget);
+    expect(find.text(machine), findsOneWidget);
     await tap(t, machine);
     await tap(t, '保存安排');
     expect(plan.names, contains(machine));

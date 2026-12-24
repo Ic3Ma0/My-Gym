@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -9,9 +10,11 @@ class BrandIntro extends StatefulWidget {
   const BrandIntro({
     super.key,
     this.background = inkBlack,
+    this.logoStream,
     required this.child,
   });
   final Color background;
+  final ImageStream? logoStream;
   final Widget child;
 
   @override
@@ -20,20 +23,18 @@ class BrandIntro extends StatefulWidget {
 
 class _BrandIntroState extends State<BrandIntro>
     with SingleTickerProviderStateMixin {
-  // One timeline keeps the fade from racing the first animation frame.
-  static const sweepMs = 280;
-  static const fadeMs = 120;
-  static const split = sweepMs / (sweepMs + fadeMs);
+  static const durationMs = 2400;
   late final _intro = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: sweepMs + fadeMs),
+    duration: const Duration(milliseconds: durationMs),
   );
-  late final _shine = _intro.drive(CurveTween(curve: const Interval(0, split)));
-  late final _opacity = _intro
-      .drive(
-        CurveTween(curve: const Interval(split, 1, curve: Curves.easeInOut)),
-      )
-      .drive(Tween<double>(begin: 1, end: 0));
+  late final _home = _intro.drive(
+    CurveTween(
+      curve: const Interval(1900 / durationMs, 1, curve: Curves.easeInOut),
+    ),
+  );
+  ImageInfo? _logo;
+  VoidCallback? _releaseFirstFrame;
   bool _started = false;
   bool _done = false;
 
@@ -42,7 +43,7 @@ class _BrandIntroState extends State<BrandIntro>
     super.didChangeDependencies();
     if (MediaQuery.disableAnimationsOf(context)) {
       _intro.stop();
-      _done = true;
+      _finish();
     }
     if (!_started && !_done) {
       _started = true;
@@ -50,116 +51,217 @@ class _BrandIntroState extends State<BrandIntro>
     }
   }
 
-  Future<void> _start() async {
-    // Keep the native launch image visible until Flutter can paint the same logo.
-    final binding = WidgetsBinding.instance;
-    binding.deferFirstFrame();
-    try {
-      await precacheImage(brandLogo, context);
-    } finally {
-      binding.allowFirstFrame();
-    }
-    if (!mounted || _done) return;
-    // Android keeps the system splash over Flutter until its first frame.
-    // Avoid spending the short sweep while that frame is still rasterizing.
-    if (Platform.isAndroid) {
-      await binding.waitUntilFirstFrameRasterized;
-      if (!mounted || _done) return;
-    }
-    await _intro.forward();
-    if (mounted) setState(() => _done = true);
+  void _finish() {
+    _done = true;
+    _releaseFirstFrame?.call();
+    _logo?.dispose();
+    _logo = null;
   }
 
-  // Project the diagonal band onto the transparent logo's alpha only.
-  ui.Shader _reflection(Rect bounds) {
-    final x = bounds.width * (-0.08 + 1.24 * _shine.value);
-    final center = Offset(x, bounds.center.dy);
-    final radius = Offset(bounds.width * .125, bounds.height * .045);
-    return ui.Gradient.linear(
-      center - radius,
-      center + radius,
-      const [
-        Color(0x00ffe593),
-        Color(0x80ffedaf),
-        Color(0xfffffff4),
-        Color(0xfffffff4),
-        Color(0x80ffedaf),
-        Color(0x00ffe593),
-      ],
-      const [0, .34, .47, .53, .66, 1],
+  void _start() {
+    final binding = WidgetsBinding.instance;
+    // Resolve once so the painter can deform the actual native launch artwork.
+    final stream =
+        widget.logoStream ??
+        brandLogo.resolve(createLocalImageConfiguration(context));
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (info, synchronous) {
+        if (_releaseFirstFrame == null) {
+          info.dispose();
+          return;
+        }
+        _releaseFirstFrame!();
+        if (synchronous) {
+          _logo = info;
+        } else {
+          setState(() => _logo = info);
+        }
+        _play();
+      },
+      onError: (error, stack) {
+        if (_releaseFirstFrame != null) setState(_finish);
+      },
     );
+    // Register cleanup before addListener, which can deliver a cached image
+    // synchronously. Invalidate queued callbacks before detaching the listener.
+    binding.deferFirstFrame();
+    _releaseFirstFrame = () {
+      _releaseFirstFrame = null;
+      try {
+        stream.removeListener(listener);
+      } finally {
+        binding.allowFirstFrame();
+      }
+    };
+    stream.addListener(listener);
+  }
+
+  Future<void> _play() async {
+    if (Platform.isAndroid) {
+      await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+      if (!mounted || _done) return;
+    }
+    _intro.addListener(_checkCompletion);
+    _intro.forward();
+  }
+
+  // Unlock on the last visible frame, even if the ticker stops a tick later.
+  void _checkCompletion() {
+    if (_intro.value == 1) {
+      _intro.removeListener(_checkCompletion);
+      setState(_finish);
+    }
   }
 
   @override
   void dispose() {
+    _finish();
     _intro.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-    alignment: Alignment.center,
-    fit: StackFit.expand,
-    children: [
-      widget.child,
-      if (!_done)
+  Widget build(BuildContext context) => ColoredBox(
+    color: widget.background,
+    child: Stack(
+      fit: StackFit.expand,
+      alignment: Alignment.center,
+      children: [
         IgnorePointer(
+          ignoring: !_done,
           child: FadeTransition(
-            opacity: _opacity,
-            child: ColoredBox(
-              color: widget.background,
-              child: Center(
-                child: AnimatedBuilder(
-                  animation: _shine,
-                  builder: (_, child) => ShaderMask(
-                    blendMode: BlendMode.srcATop,
-                    shaderCallback: _reflection,
-                    child: CustomPaint(
-                      foregroundPainter: _Glint(_shine.value),
-                      child: child,
-                    ),
-                  ),
-                  child: const Image(
-                    image: brandLogo,
-                    width: 176,
-                    height: 176,
-                    excludeFromSemantics: true,
-                  ),
-                ),
-              ),
-            ),
+            opacity: _done ? const AlwaysStoppedAnimation(1.0) : _home,
+            child: widget.child,
           ),
         ),
-    ],
+        if (!_done && _logo != null)
+          ExcludeSemantics(
+            child: LayoutBuilder(
+              builder: (_, constraints) {
+                final scale = math.min(
+                  constraints.maxWidth / 1080,
+                  constraints.maxHeight / 2358,
+                );
+                return AnimatedBuilder(
+                  animation: _intro,
+                  builder: (_, child) {
+                    final ms = _intro.value * durationMs;
+                    final title = _ease(ms, 1320, 1630);
+                    return Opacity(
+                      opacity: 1 - _ease(ms, 1850, 2290),
+                      child: CustomPaint(
+                        painter: _Lift(_logo!.image, ms, scale),
+                        child: Center(
+                          child: Transform.translate(
+                            offset: Offset(0, (102 + 24 * (1 - title)) * scale),
+                            child: Opacity(opacity: title, child: child),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                  child: Text(
+                    'My Gym',
+                    key: const ValueKey('introWordmark'),
+                    textDirection: TextDirection.ltr,
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(
+                      inherit: false,
+                      fontFamily: brandFont,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 84 * scale,
+                      height: 1.15,
+                      color: widget.background.computeLuminance() > .45
+                          ? inkBlack
+                          : bodyWhite,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    ),
   );
 }
 
-// The upper corner of the right plate in the 512 px brand artwork.
-class _Glint extends CustomPainter {
-  const _Glint(this.progress);
-  final double progress;
+double _ease(double ms, double from, double to) {
+  final t = ((ms - from) / (to - from)).clamp(0.0, 1.0);
+  return t * t * (3 - 2 * t);
+}
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final strength = (1 - (progress - .8).abs() / .16).clamp(0.0, 1.0);
-    if (strength == 0) return;
-    canvas.save();
-    canvas.scale(size.width / 512);
-    canvas.translate(423, 191);
-    canvas.scale(Curves.easeOut.transform(strength));
-    final star = Path()
-      ..moveTo(0, -23)
-      ..quadraticBezierTo(2, -2, 17, 0)
-      ..quadraticBezierTo(2, 2, 0, 23)
-      ..quadraticBezierTo(-2, 2, -17, 0)
-      ..quadraticBezierTo(-2, -2, 0, -23);
-    canvas.drawPath(
-      star,
-      Paint()..color = const Color(0xffffffff).withValues(alpha: strength),
-    );
-    canvas.restore();
+class _Lift extends CustomPainter {
+  const _Lift(this.image, this.ms, this.scale);
+  final ui.Image image;
+  final double ms;
+  final double scale;
+
+  double get rebound {
+    if (ms < 820 || ms >= 1390) return 0;
+    if (ms < 928) return -18 * _ease(ms, 820, 928);
+    if (ms < 1070) return -18 + 27 * _ease(ms, 928, 1070);
+    if (ms < 1215) return 9 - 13 * _ease(ms, 1070, 1215);
+    return -4 + 4 * _ease(ms, 1215, 1390);
   }
 
   @override
-  bool shouldRepaint(_Glint oldDelegate) => progress != oldDelegate.progress;
+  void paint(Canvas canvas, Size size) {
+    final load = _ease(ms, 0, 330);
+    final lift = _ease(ms, 315, 820);
+    final settle = _ease(ms, 1280, 1480);
+    final dy = 18 * load - 118 * lift + rebound;
+    final center = size.center(Offset(0, dy * scale));
+    final native = math.min(176.0, size.shortestSide);
+    final side = ui.lerpDouble(native, 512 * scale, load)!;
+    final bounds = Rect.fromCenter(center: center, width: side, height: side);
+    final source = Rect.fromLTWH(
+      0,
+      0,
+      image.width.toDouble(),
+      image.height.toDouble(),
+    );
+    final paint = Paint()..filterQuality = FilterQuality.low;
+    if (ms == 0 || ms >= 1480) {
+      canvas.drawImageRect(image, source, bounds, paint);
+      return;
+    }
+
+    // A single textured strip keeps the plates attached to the flexing bar.
+    // Start with upright ends under load, then restore the asset's own slant.
+    final bend = -14 * load * (1 - lift) + rebound * .45;
+    final shear = .22 * load * (1 - lift) + .045 * lift * (1 - settle);
+    final points = <Offset>[];
+    final texture = <Offset>[];
+    for (var i = 0; i <= 64; i++) {
+      final u = i / 64;
+      final x = (u - .5) * 512;
+      final flex = math.max(0.0, 1 - x * x / (100 * 100));
+      for (final v in const [0.0, 1.0]) {
+        final y = (v - .5) * 512;
+        points.add(
+          center + Offset(x + shear * y, y + bend * flex) * (side / 512),
+        );
+        texture.add(Offset(u * source.width, v * source.height));
+      }
+    }
+    final mesh = ui.Vertices(
+      ui.VertexMode.triangleStrip,
+      points,
+      textureCoordinates: texture,
+    );
+    final shader = ui.ImageShader(
+      image,
+      ui.TileMode.clamp,
+      ui.TileMode.clamp,
+      Matrix4.identity().storage,
+    );
+    canvas.drawVertices(mesh, BlendMode.srcOver, paint..shader = shader);
+    mesh.dispose();
+    shader.dispose();
+  }
+
+  @override
+  bool shouldRepaint(_Lift old) =>
+      old.ms != ms || old.scale != scale || old.image != image;
 }

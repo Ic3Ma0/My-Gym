@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/floor_theme.dart';
+import 'package:forty_five_lb/navigation_home.dart';
 import 'package:forty_five_lb/training_log.dart';
 import 'package:forty_five_lb/training_page.dart';
 import 'package:forty_five_lb/workout.dart';
@@ -92,23 +93,45 @@ void main() {
       expect(log.rows, [first, prior, history]);
     });
   }
-  testWidgets('自定义动作保留换动作，无指导或器械设置', (t) async {
-    final history = TrainingSet(custom, 20, 7, DateTime(2025));
+  testWidgets('自定义动作沿用历史，无指导或器械设置', (t) async {
+    final history = TrainingSet(
+      custom,
+      20,
+      7,
+      DateTime.now().subtract(const Duration(days: 1)),
+    );
     final log = MemoryLog()..rows = [history];
+    final gym = MemoryGym()
+      ..options = const GymOptions(
+        custom: {custom: CustomMachine('背部', 15, '')},
+      );
     await t.pumpWidget(
       MaterialApp(
-        home: TrainingPage(log: log, figure: DemoFigure.male),
+        home: NavigationHome(
+          log: log,
+          figure: DemoFigure.male,
+          onSaveFigure: (_) async {},
+          gymStore: gym,
+        ),
       ),
     );
     await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(ActionChip, custom));
-    await t.pumpAndSettle();
+    for (final label in ['Floor', custom]) {
+      await t.tap(find.text(label).hitTestable());
+      await t.pumpAndSettle();
+    }
+    expect(
+      find.bySemanticsLabel(RegExp('记下第 1 组 · 20 kg × 7 次')),
+      findsOneWidget,
+    );
     expect(find.text('看指导'), findsNothing);
     expect(find.byTooltip('器械设置'), findsNothing);
     expect(find.byIcon(Icons.more_horiz_rounded), findsNothing);
-    await t.tap(find.text('换动作'));
+    expect(find.text('换动作'), findsNothing);
+    await t.pageBack();
     await t.pumpAndSettle();
-    expect(find.widgetWithText(ActionChip, custom), findsOneWidget);
+    expect(find.text(custom).hitTestable(), findsOneWidget);
+    expect(gym.options.custom, contains(custom));
     expect(log.rows, [history]);
   });
 }

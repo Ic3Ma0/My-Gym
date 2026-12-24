@@ -32,16 +32,20 @@ void main() {
     expect(bench.exercise, '卧推（未细分）');
     final squat = TrainingSet('深蹲', 80, 5, DateTime(2026, 1, 2));
     final log = MemoryLog()..rows = [squat, bench];
-    await t.pumpWidget(
-      MaterialApp(
-        home: TrainingPage(
-          log: log,
-          gymStore: MemoryGym(),
-          figure: DemoFigure.male,
+    Future<void> train(String name) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: TrainingPage(
+            key: ValueKey(name),
+            initialExercise: name,
+            log: log,
+            figure: DemoFigure.male,
+          ),
         ),
-      ),
-    );
-    await t.pumpAndSettle();
+      );
+      await t.pumpAndSettle();
+    }
+
     Future<void> tap(Finder f) async {
       if (f.hitTestable().evaluate().isEmpty) {
         await t.ensureVisible(f);
@@ -51,10 +55,10 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    expect(find.text('最近练过'), findsOneWidget);
-    expect(find.widgetWithText(ActionChip, 'Bench press'), findsNothing);
-    expect(find.widgetWithText(ActionChip, '卧推（未细分）'), findsOneWidget);
-    await tap(find.widgetWithText(ActionChip, '卧推（未细分）'));
+    await train(bench.exercise);
+    expect(find.text('最近练过'), findsNothing);
+    expect(find.text('Bench press'), findsNothing);
+    expect(find.text('卧推（未细分）'), findsOneWidget);
     expect(
       find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 42.5 kg × 8 次')),
       findsOneWidget,
@@ -72,13 +76,12 @@ void main() {
     await t.pumpAndSettle();
     await deleteLatestSetAndClose(t);
     expect(log.rows, [first, squat, bench]);
-    await tap(find.text('换动作'));
-    await tap(find.widgetWithText(ActionChip, '深蹲'));
+    await train(squat.exercise);
     expect(
       find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 80 kg × 5 次')),
       findsOneWidget,
     );
-    await tap(find.text('换动作'));
+    expect(find.text('换动作'), findsNothing);
     expect(find.text('历史记录'), findsNothing);
     expect(find.text('2026-01-02'), findsNothing);
     expect(find.byType(ListTile), findsNothing);

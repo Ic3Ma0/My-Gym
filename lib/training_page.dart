@@ -9,11 +9,9 @@ import 'bench_preferences.dart';
 import 'brand_theme.dart';
 import 'exercise_catalog.dart';
 import 'exercise_guide.dart';
-import 'exercise_library.dart';
 import 'figure_picker.dart';
 import 'floor_theme.dart';
 import 'floor_training_session.dart';
-import 'gym_equipment.dart';
 import 'lift_progress.dart';
 import 'next_exercise.dart';
 import 'quick_set_panel.dart';
@@ -31,7 +29,7 @@ class TrainingPage extends StatefulWidget {
     super.key,
     required this.log,
     required this.figure,
-    this.initialExercise,
+    required this.initialExercise,
     this.draft,
     this.resumeId,
     this.currentTime = DateTime.now,
@@ -41,8 +39,6 @@ class TrainingPage extends StatefulWidget {
     this.plan,
     this.showNavigation = false,
     this.options = const GymOptions(),
-    // Kept for existing callers. Training only reads the supplied options.
-    GymStore? gymStore,
   });
   final VoidCallback? onChooseNext;
   final FloorTrainingSession? draft;
@@ -53,7 +49,7 @@ class TrainingPage extends StatefulWidget {
   final bool showNavigation;
   final GymOptions options;
   final DemoFigure figure;
-  final String? initialExercise;
+  final String initialExercise;
   final TrainingLog log;
   final TodayTrainingPlan? plan;
   @override
@@ -130,9 +126,8 @@ class TrainingPageState extends State<TrainingPage>
     }
   }
 
-  FloorTrainingSession? previousDraft;
   FloorTrainingSession? get draft => exercise == null
-      ? previousDraft
+      ? null
       : FloorTrainingSession(
           workoutId!,
           exercise!,
@@ -140,11 +135,6 @@ class TrainingPageState extends State<TrainingPage>
           reps,
           sets.any((r) => r.workout == workoutId),
         );
-
-  void changeExercise() {
-    previousDraft = draft;
-    setState(() => exercise = null);
-  }
 
   void leave(int? tab, {bool finished = false}) {
     if (writing) return;
@@ -173,17 +163,13 @@ class TrainingPageState extends State<TrainingPage>
       return;
     }
     if (planFailed || (today && planned.isNotEmpty)) {
-      final message = planFailed
-          ? '今日安排读取失败，可手动选动作'
-          : '本场安排已完成，可加练或结束训练';
+      final message = planFailed ? '今日安排读取失败，可手动选动作' : '本场安排已完成，可加练或结束训练';
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     }
-    if (widget.showNavigation) {
-      widget.onChooseNext?.call();
-      leave(0);
-    } else {
-      setState(() => exercise = null);
+    widget.onChooseNext?.call();
+    if (widget.onLeave != null || Navigator.canPop(context)) {
+      leave(WorkoutTab.floor.index);
     }
   }
 
@@ -241,7 +227,6 @@ class TrainingPageState extends State<TrainingPage>
     final route = ModalRoute.of(context);
     if (route == null || !route.isActive) return false;
     Navigator.of(context).popUntil((r) => r == route);
-    if (exercise == null && clock != null) select(clock!.exercise);
     readRest();
     return true;
   }
@@ -352,16 +337,6 @@ class TrainingPageState extends State<TrainingPage>
     }
   }
 
-  Future<String?> browse() => Navigator.of(context).push<String>(
-    MaterialPageRoute(
-      builder: floorRoute(
-        (_) => ExerciseLibrary(
-          choices: options.choices(sets.map((s) => s.exercise)),
-        ),
-      ),
-    ),
-  );
-
   List<TrainingSet> sets = [];
   String? exercise, error;
   double kg = 0;
@@ -428,12 +403,10 @@ class TrainingPageState extends State<TrainingPage>
           loading = false;
           readFailed = false;
         });
-        if (widget.initialExercise case final name?) {
-          select(name);
-          if (resume != null && resume.name == exercise) {
-            kg = resume.kg;
-            reps = resume.reps;
-          }
+        select(widget.initialExercise);
+        if (resume != null && resume.name == exercise) {
+          kg = resume.kg;
+          reps = resume.reps;
         }
         readRest();
       }
@@ -597,6 +570,7 @@ class TrainingPageState extends State<TrainingPage>
         leave(0, finished: true);
       } else {
         setState(() {
+          loading = true;
           exercise = null;
           clock = null;
           _saved.clear();
@@ -630,7 +604,6 @@ class TrainingPageState extends State<TrainingPage>
       targets = SessionTargets.forVisit(widget.log, workoutId!);
       goals[exercise!] = goal;
       _saved.clear();
-      previousDraft = null;
     }
     final s = TrainingSet(
       exercise!,
@@ -646,78 +619,6 @@ class TrainingPageState extends State<TrainingPage>
   void undo() {
     final target = undoTarget;
     if (target != null && !writing) persist([...sets]..remove(target), null);
-  }
-
-  Future<void> custom() async {
-    String text = '';
-    final name = await showDialog<String>(
-      context: context,
-      builder: floorRoute(
-        (ctx) => AlertDialog(
-          title: const Text('自定义动作'),
-          content: TextField(
-            autofocus: true,
-            maxLength: 60,
-            decoration: const InputDecoration(labelText: '动作名称'),
-            onChanged: (v) => text = v,
-            onSubmitted: (v) {
-              if (v.trim().isNotEmpty) Navigator.pop(ctx, v.trim());
-            },
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (text.trim().isNotEmpty) Navigator.pop(ctx, text.trim());
-              },
-              child: const Text('使用动作'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (name != null && mounted) select(name);
-  }
-
-  Widget picker() {
-    final names = sets.map((s) => s.exercise).toSet().take(6);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          '最近练过',
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        if (names.isEmpty) const Text('还没有练过的动作。从动作库选一个，记下第一组后就会出现在这里。'),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            for (final n in names)
-              ActionChip(label: Text(n), onPressed: () => select(n)),
-          ],
-        ),
-        Wrap(
-          spacing: 8,
-          children: [
-            FilledButton.icon(
-              icon: const Icon(Icons.search),
-              label: const Text('全部动作'),
-              onPressed: () async {
-                final name = await browse();
-                if (mounted && name != null) select(name);
-              },
-            ),
-            TextButton(onPressed: custom, child: const Text('＋ 自定义动作')),
-          ],
-        ),
-      ],
-    );
   }
 
   Widget quick() {
@@ -826,43 +727,13 @@ class TrainingPageState extends State<TrainingPage>
     );
   }
 
-  Widget selectionPanel() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      picker(),
-      if (undoTarget case final saved?)
-        Row(
-          children: [
-            Expanded(child: Text('已记 ${saved.exercise} · ${saved.summary}')),
-            TextButton(
-              onPressed: writing ? null : undo,
-              child: const Text('撤销'),
-            ),
-          ],
-        ),
-      if (error != null)
-        Text(
-          error!,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
-    ],
-  );
-
   @override
   Widget build(BuildContext context) =>
       FloorTheme(child: Builder(builder: screen));
   Widget screen(BuildContext context) => PopScope(
-    canPop:
-        widget.onLeave == null &&
-        !writing &&
-        (exercise == null || widget.initialExercise != null),
+    canPop: widget.onLeave == null && !writing,
     onPopInvokedWithResult: (popped, _) {
-      if (popped || writing) return;
-      if (exercise != null && widget.initialExercise == null) {
-        changeExercise();
-      } else if (widget.onLeave != null) {
-        leave(null);
-      }
+      if (!popped && widget.onLeave != null) leave(null);
     },
     child: Scaffold(
       bottomNavigationBar: widget.showNavigation
@@ -874,96 +745,79 @@ class TrainingPageState extends State<TrainingPage>
               },
             )
           : null,
-      appBar: exercise == null
-          ? AppBar(
-              leading: widget.onLeave == null
-                  ? null
-                  : BackButton(onPressed: () => leave(null)),
-              title: const Text('训练记录'),
-            )
-          : AppBar(
-              bottom: !showOffer
-                  ? null
-                  : PreferredSize(
-                      preferredSize: const Size.fromHeight(48),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(
-                          children: [
-                            const Expanded(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  '在通知栏查看休息倒计时',
-                                  style: TextStyle(fontSize: 14),
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () => chooseNotifications(true),
-                              child: const Text('开启'),
-                            ),
-                            IconButton(
-                              tooltip: '暂不开启',
-                              onPressed: () => chooseNotifications(false),
-                              icon: const Icon(Icons.close, size: 18),
-                            ),
-                          ],
+      appBar: AppBar(
+        bottom: !showOffer
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            '在通知栏查看休息倒计时',
+                            style: TextStyle(fontSize: 14),
+                          ),
                         ),
                       ),
-                    ),
-              actions: [
-                if (selectedEntry case final entry?
-                    when entry.equipment != "自定义")
-                  TextButton(
-                    onPressed: writing
-                        ? null
-                        : () => openExerciseGuide(context, entry, figure),
-                    child: const Text('看指导'),
-                  ),
-              ],
-              toolbarHeight: 48,
-              leading: widget.onLeave != null && widget.initialExercise != null
-                  ? BackButton(onPressed: () => leave(null))
-                  : null,
-              automaticallyImplyLeading: widget.initialExercise != null,
-              centerTitle: false,
-              titleSpacing: 12,
-              title: widget.initialExercise == null
-                  ? TextButton.icon(
-                      onPressed: writing ? null : changeExercise,
-                      icon: const Icon(Icons.arrow_back_ios_new, size: 18),
-                      label: const Text('换动作'),
-                    )
-                  : FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Image(
-                            image: brandLogo,
-                            color: context.accentGold,
-                            width: 40,
-                            height: 40,
-                            excludeFromSemantics: true,
-                          ),
-                          Text(
-                            'My Gym',
-                            style: TextStyle(
-                              fontFamily: brandFont,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 21,
-                            ),
-                          ),
-                        ],
+                      TextButton(
+                        onPressed: () => chooseNotifications(true),
+                        child: const Text('开启'),
                       ),
-                    ),
+                      IconButton(
+                        tooltip: '暂不开启',
+                        onPressed: () => chooseNotifications(false),
+                        icon: const Icon(Icons.close, size: 18),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+        actions: [
+          if (selectedEntry case final entry? when entry.equipment != "自定义")
+            TextButton(
+              onPressed: writing
+                  ? null
+                  : () => openExerciseGuide(context, entry, figure),
+              child: const Text('看指导'),
             ),
+        ],
+        toolbarHeight: 48,
+        leading: widget.onLeave != null
+            ? BackButton(onPressed: () => leave(null))
+            : null,
+        centerTitle: false,
+        titleSpacing: 12,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image(
+                image: brandLogo,
+                color: context.accentGold,
+                width: 40,
+                height: 40,
+                excludeFromSemantics: true,
+              ),
+              Text(
+                'My Gym',
+                style: TextStyle(
+                  fontFamily: brandFont,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 21,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
       body: SafeArea(
-        child: exercise != null
-            ? quick()
-            : loading
+        child: loading
             ? const Center(child: CircularProgressIndicator())
             : readFailed
             ? Center(
@@ -972,16 +826,7 @@ class TrainingPageState extends State<TrainingPage>
                   child: const Text('读取记录失败，点此重试'),
                 ),
               )
-            : Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-                    child: selectionPanel(),
-                  ),
-                ),
-              ),
+            : quick(),
       ),
     ),
   );
