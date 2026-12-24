@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="274" height="22" viewBox="0 0 274 22" role="img" aria-label="Release v1.0.11 · Android APK · iOS 源码">
+  <path fill="#303238" d="M4 0h89q4 0 4 4v14q0 4-4 4H4q-4 0-4-4V4q0-4 4-4M108 0h83q4 0 4 4v14q0 4-4 4h-83q-4 0-4-4V4q0-4 4-4M206 0h64q4 0 4 4v14q0 4-4 4h-64q-4 0-4-4V4q0-4 4-4"/>
+  <path fill="#ffe59e" d="M52 0h41q4 0 4 4v14q0 4-4 4H52zM158 0h33q4 0 4 4v14q0 4-4 4h-33zM232 0h38q4 0 4 4v14q0 4-4 4h-38z"/>
+  <g text-anchor="middle" font-family="Verdana,Arial,sans-serif" font-size="11" fill="white">
+    <text x="26" y="15">Release</text><text x="131" y="15">Android</text><text x="217" y="15">iOS</text>
+    <g fill="#232323"><text x="74" y="15">v1.0.11</text><text x="176" y="15">APK</text><text x="253" y="15">源码</text></g>
+  </g>
+</svg>
