@@ -16,6 +16,7 @@ void main() {
     WidgetTester t,
     List<(double, int)> history, {
     ThemeMode mode = ThemeMode.light,
+    bool pounds = false,
   }) async {
     final day = DateTime.now().subtract(const Duration(days: 2));
     final log = MemoryLog()
@@ -35,7 +36,10 @@ void main() {
         initialMode: mode,
         log: log,
         gymStore: MemoryGym()
-          ..options = const GymOptions(floorSelection: {TrainingFocus.chest}),
+          ..options = GymOptions(
+            pounds: pounds,
+            floorSelection: const {TrainingFocus.chest},
+          ),
         figureStore: MemoryFigureStore(DemoFigure.male),
       ),
     );
@@ -103,7 +107,8 @@ void main() {
       final log = await launch(t, [(45, 8), (45, 9), (45, 9)], mode: mode);
       expect(t.widgetList<Text>(labels).map((w) => w.data), [
         name,
-        '上次 45 kg × 8/9/9',
+        '上次重量',
+        '45 kg',
       ]);
       await t.tap(find.text(name));
       await t.binding.setSurfaceSize(const Size(320, 740));
@@ -160,23 +165,47 @@ void main() {
     });
   }
 
-  testWidgets('变重记录明确展示末组', (t) async {
+  testWidgets('变重记录只展示末组重量', (t) async {
     await launch(t, [(90, 8), (80, 8)]);
     expect(t.widgetList<Text>(labels).map((w) => w.data), [
       name,
-      '上次末组 80 kg × 8',
+      '上次重量',
+      '80 kg',
     ]);
   });
 
-  testWidgets('窄屏大字多组优先简化，记录保持单行', (t) async {
+  testWidgets('窄屏大字多组显示完整重量，标签和数值同排', (t) async {
     await t.binding.setSurfaceSize(const Size(320, 740));
     addTearDown(() => t.binding.setSurfaceSize(null));
     t.platformDispatcher.textScaleFactorTestValue = 1.35;
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
     await launch(t, List.filled(8, (127.5, 12)));
-    expect(labels, findsNWidgets(2));
-    final line = t.widget<Text>(labels.last);
-    expect(line.maxLines, 1);
-    expect(line.data, anyOf('上次末组 127.5 kg × 12', '上次 8 组'));
+    expect(t.widgetList<Text>(labels).map((w) => w.data), [
+      name,
+      '上次重量',
+      '127.5 kg',
+    ]);
+    expect(
+      t.getCenter(find.text('上次重量')).dy,
+      closeTo(t.getCenter(find.text('127.5 kg')).dy, 1),
+    );
+  });
+
+  testWidgets('上次重量沿用磅制', (t) async {
+    await launch(t, [(20, 8)], pounds: true);
+    expect(t.widgetList<Text>(labels).map((w) => w.data), [
+      name,
+      '上次重量',
+      '44.1 lb',
+    ]);
+  });
+
+  testWidgets('无负重保留原语义，不显示组次', (t) async {
+    await launch(t, [(0, 8)]);
+    expect(t.widgetList<Text>(labels).map((w) => w.data), [
+      name,
+      '上次重量',
+      '无负重',
+    ]);
   });
 }

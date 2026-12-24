@@ -140,6 +140,24 @@ String workoutKey(TrainingSet row) =>
     row.workout ??
     'old-${row.time.toLocal().toIso8601String().split('T').first}';
 
+/// Keep each visit in place and preserve chronological order within each lift.
+Set<String> displayExercises(List<TrainingSet> sets) {
+  final names = sets.map((s) => s.exercise).toSet();
+  if (!sets.any((s) => s.exerciseRank != null)) return names;
+  final ordered = <String>{};
+  for (final visit in Workout.group(sets).reversed) {
+    final ranks = <String, int>{
+      for (final row in visit.sets)
+        if (row.exerciseRank != null) row.exercise: row.exerciseRank!,
+    };
+    final ranked = ranks.keys.toList()
+      ..sort((a, b) => ranks[a]!.compareTo(ranks[b]!));
+    ordered.addAll(ranked);
+    ordered.addAll(visit.sets.map((s) => s.exercise));
+  }
+  return ordered;
+}
+
 class Workout {
   Workout(this.id, this.sets);
   final String id;
@@ -149,7 +167,7 @@ class Workout {
   bool get finished =>
       sets.first.workout == null || sets.any((s) => s.finished != null);
   Map<String, int> get counts => {
-    for (final name in sets.map((s) => s.exercise).toSet())
+    for (final name in displayExercises(sets))
       name: sets.where((s) => s.exercise == name).length,
   };
   static List<Workout> group(Iterable<TrainingSet> rows) {

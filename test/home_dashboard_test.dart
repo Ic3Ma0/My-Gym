@@ -286,7 +286,7 @@ void main() {
     expect(gym.options.floorSelection, isEmpty);
     await tap(t, '开始训练');
     await tap(t, '沿用上次 · 背');
-    await tap(t, '应用选择 · 1 个部位');
+    await tap(t, '应用选择（1）');
     expect(gym.options.floorSelection, {TrainingFocus.back});
     expect(find.text('今日训练'), findsOneWidget);
     expect(find.textContaining('筛选结果'), findsOneWidget);

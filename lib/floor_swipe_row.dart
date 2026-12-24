@@ -78,7 +78,8 @@ class FloorExtent extends StatelessWidget {
   });
   final bool entering, leaving;
   final Widget child;
-  final VoidCallback onRemoved;
+  final VoidCallback? onRemoved;
+  static const exitDuration = Duration(milliseconds: 340);
   @override
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
@@ -86,7 +87,9 @@ class FloorExtent extends StatelessWidget {
       tween: Tween(begin: entering ? 0.0 : 1.0, end: leaving ? 0.0 : 1.0),
       duration: reduced
           ? Duration.zero
-          : Duration(milliseconds: leaving ? 340 : 310),
+          : leaving
+          ? exitDuration
+          : const Duration(milliseconds: 310),
       curve: leaving ? _collapse : _glide,
       onEnd: leaving ? onRemoved : null,
       builder: (_, v, child) => IgnorePointer(
@@ -114,7 +117,7 @@ class FloorSwipeRow extends StatefulWidget {
     required this.entering,
   });
   final Widget child;
-  final VoidCallback copy, remove;
+  final VoidCallback? copy, remove;
   final bool leaving, entering;
   @override
   State<FloorSwipeRow> createState() => _FloorSwipeRowState();
@@ -127,6 +130,7 @@ class _FloorSwipeRowState extends State<FloorSwipeRow>
   bool ready = false;
   double get limit => math.min(72, width * .21);
   void move(double dx) {
+    if (widget.copy == null && dx > 0) dx = 0;
     motion.stop();
     FocusManager.instance.primaryFocus?.unfocus();
     final distance = dx.abs(), extra = math.max(0.0, distance - limit);
@@ -137,13 +141,16 @@ class _FloorSwipeRowState extends State<FloorSwipeRow>
   }
 
   void release(double? dx) {
-    if (dx != null && dx.abs() >= limit) {
+    if (dx != null && (dx <= -limit || (dx >= limit && widget.copy != null))) {
       move(dx);
       if (dx < 0) {
-        widget.remove();
+        widget.remove?.call();
+        // Rebound if the edit was rejected or a previous visit remains.
+        // An accepted deletion switches to the exit motion in didUpdateWidget.
+        animate(260, 0, _glide);
         return;
       }
-      widget.copy();
+      widget.copy!();
       animate(265, 0, _glide);
     } else {
       ready = false;
@@ -179,6 +186,14 @@ class _FloorSwipeRowState extends State<FloorSwipeRow>
     if (widget.leaving && !oldWidget.leaving) {
       ready = true;
       animate(190, -width, const Cubic(.35, 0, .48, 1));
+    } else if (!widget.leaving &&
+        (oldWidget.leaving ||
+            (widget.remove == null &&
+                oldWidget.remove != null &&
+                offset != 0))) {
+      // Disabling a recognizer mid-swipe may dispose it without a release.
+      ready = false;
+      animate(260, 0, _glide);
     }
   }
 
@@ -196,16 +211,19 @@ class _FloorSwipeRowState extends State<FloorSwipeRow>
       final reduced = MediaQuery.disableAnimationsOf(context);
       return RawGestureDetector(
         gestures: {
-          _AxisLock: GestureRecognizerFactoryWithHandlers<_AxisLock>(
-            _AxisLock.new,
-            (g) {
-              g.move = move;
-              g.release = release;
-            },
-          ),
+          if (widget.remove != null)
+            _AxisLock: GestureRecognizerFactoryWithHandlers<_AxisLock>(
+              _AxisLock.new,
+              (g) {
+                g.move = move;
+                g.release = release;
+              },
+            ),
         },
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(
+            widget is FloorSwipeHeader ? 18 : 12,
+          ),
           child: Stack(
             children: [
               if (offset != 0)
@@ -266,4 +284,14 @@ class _FloorSwipeRowState extends State<FloorSwipeRow>
       );
     },
   );
+}
+
+// Only the header participates, so expanded rows retain both swipe actions.
+class FloorSwipeHeader extends FloorSwipeRow {
+  const FloorSwipeHeader({
+    super.key,
+    required super.child,
+    required super.remove,
+    required super.leaving,
+  }) : super(copy: null, entering: false);
 }

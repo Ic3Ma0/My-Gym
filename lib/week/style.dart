@@ -130,7 +130,10 @@ Widget dayTile(
           child: InkWell(
             onTap: enabled ? onTap : null,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+              padding: EdgeInsets.symmetric(
+                vertical: calendar ? 5 : 3,
+                horizontal: 2,
+              ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -159,13 +162,13 @@ Widget dayTile(
                     )
                   else
                     SizedBox(
-                      height: 15,
+                      height: 10,
                       child: Center(
                         child: best
                             ? Icon(
                                 Icons.emoji_events_rounded,
                                 color: gold(context),
-                                size: 15,
+                                size: 10,
                               )
                             : Icon(
                                 Icons.circle,

@@ -9,12 +9,10 @@ class FloorFocusPicker extends StatefulWidget {
     super.key,
     required this.selected,
     this.previous = const {},
-    this.allowClear = false,
     required this.counts,
     required this.onApply,
   });
 
-  final bool allowClear;
   final Set<TrainingFocus> selected, previous;
   final Map<TrainingFocus, int> counts;
   final Future<void> Function(Set<TrainingFocus>) onApply;
@@ -28,7 +26,7 @@ class _FloorFocusPickerState extends State<FloorFocusPicker> {
   bool saving = false, failed = false;
 
   Future<void> apply() async {
-    if (saving || (draft.isEmpty && !widget.allowClear)) return;
+    if (saving || draft.isEmpty) return;
     setState(() {
       saving = true;
       failed = false;
@@ -136,23 +134,65 @@ class _FloorFocusPickerState extends State<FloorFocusPicker> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
-          if (widget.allowClear)
-            TextButton(
-              onPressed: saving ? null : () => setState(draft.clear),
-              child: const Text('清空'),
-            ),
+          const SizedBox(height: 18),
           if (failed) const Text('选择未能保存，请重试。'),
-          FilledButton(
-            onPressed: saving || (draft.isEmpty && !widget.allowClear)
-                ? null
-                : apply,
-            child: Text(draft.isEmpty ? '应用选择' : '应用选择 · ${draft.length} 个部位'),
-          ),
+          LayoutBuilder(builder: _actions),
         ],
       ),
     ),
   );
+
+  Widget _actions(BuildContext context, BoxConstraints box) {
+    final colors = Theme.of(context).colorScheme;
+    final light = colors.brightness == Brightness.light;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          if (draft.isNotEmpty)
+            SizedBox(
+              width: box.maxWidth * .27,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: colors.surface,
+                  foregroundColor: colors.onSurface,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  textStyle: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onPressed: saving ? null : () => setState(draft.clear),
+                child: const Text('清空'),
+              ),
+            ),
+          Expanded(
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                backgroundColor: light
+                    ? const Color(0xff202328)
+                    : const Color(0xff45474c),
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: light
+                    ? const Color(0xff595f69)
+                    : const Color(0xff333538),
+                disabledForegroundColor: light
+                    ? const Color(0xfff1f2f5)
+                    : const Color(0xff989aa1),
+              ),
+              onPressed: saving || draft.isEmpty ? null : apply,
+              child: Text(
+                draft.isEmpty ? '应用选择' : '应用选择（${draft.length}）',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class FloorFocusStrip extends StatelessWidget {

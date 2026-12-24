@@ -12,7 +12,7 @@ import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
 
 class _Plan extends TodayTrainingPlan {
   @override
-  Future<Set<String>> read(DateTime day) async => {};
+  Future<TodayArrangement> layout(DateTime day) async => TodayArrangement({});
 }
 
 void main() {

@@ -5,6 +5,7 @@ import 'package:forty_five_lb/floor_theme.dart';
 import 'package:forty_five_lb/main.dart';
 import 'package:forty_five_lb/training_log.dart';
 import 'package:forty_five_lb/workout_navigation.dart';
+import 'package:forty_five_lb/training_calendar.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'memory_figure_store.dart';
@@ -24,6 +25,46 @@ void main() {
     expect(find.text(titles[index]), findsOneWidget);
     expect(find.byTooltip('个人中心'), index == 3 ? findsOneWidget : findsNothing);
     expect(find.textContaining('继续 ·'), findsNothing);
+  }
+
+  for (final (width, height, top, bottom, scale) in [
+    (402.0, 874.0, 62.0, 34.0, 1.0),
+    (390.0, 844.0, 47.0, 34.0, 1.0),
+    (393.0, 852.0, 59.0, 34.0, 1.0),
+    (375.0, 667.0, 20.0, 0.0, 1.0),
+    (390.0, 844.0, 47.0, 34.0, 1.8),
+  ]) {
+    testWidgets('Week 月历完整可达 $width × $height 字号 $scale', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(width, height);
+      t.view.padding = FakeViewPadding(top: top, bottom: bottom);
+      t.view.viewPadding = t.view.padding;
+      addTearDown(t.view.reset);
+      t.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpWidget(
+        TrainingApp(
+          initialMode: ThemeMode.light,
+          gymStore: MemoryGym(),
+          log: MemoryLog(),
+          figureStore: MemoryFigureStore(DemoFigure.male),
+        ),
+      );
+      await t.pumpAndSettle();
+      await tap(t, 'Week');
+      final month = find.byType(MonthDots);
+      final scroll = Scrollable.of(t.element(month)).position;
+      if (height < 844 || scale > 1) {
+        expect(scroll.maxScrollExtent, greaterThan(0));
+        await t.drag(find.text('肌群分布'), const Offset(0, -500));
+        await t.pumpAndSettle();
+      } else {
+        expect(scroll.maxScrollExtent, 0);
+      }
+      expect(t.getBottomLeft(month).dy, lessThan(t.getTopLeft(bar).dy));
+      await tap(t, '查看月历');
+      expect(find.byType(TrainingCalendar), findsOneWidget);
+    });
   }
 
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {

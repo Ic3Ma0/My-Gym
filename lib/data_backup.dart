@@ -80,6 +80,7 @@ class GymBackup {
               s.kg >= 0 &&
               s.reps > 0 &&
               (s.targetSets ?? 1) > 0 &&
+              (s.exerciseRank ?? 0) >= 0 &&
               (s.workout?.isNotEmpty ?? true) &&
               (s.exerciseId?.isNotEmpty ?? true),
         );
@@ -123,7 +124,17 @@ class GymBackup {
       if (plan != null) {
         final date = DateTime.parse(plan['date']);
         _check(
-          plan.length == 2 &&
+          plan.keys.every(
+                const {'date', 'names', 'order', 'removed'}.contains,
+              ) &&
+              ['order', 'removed'].every(
+                (key) =>
+                    !plan.containsKey(key) ||
+                    (plan[key] is List &&
+                        (plan[key] as List).every(
+                          (e) => e is String && e.isNotEmpty,
+                        )),
+              ) &&
               DateTime(date.year, date.month, date.day).toIso8601String() ==
                   plan['date'] &&
               (plan['names'] as List).every((e) => e is String && e.isNotEmpty),
@@ -286,6 +297,8 @@ class BackupStore {
       photos[e.key] = base64Encode(bytes);
       machines[e.key]!['photo'] = _photoName(bytes);
     }
+    // Resolve any interrupted removal before exporting the public plan schema.
+    await log.todayPlan.layout(DateTime.now());
     final rows = await log.read();
     // Do not silently discard fields written by a newer app.
     final stored = jsonDecode(await read(_history, '[]')) as List;
@@ -301,6 +314,7 @@ class BackupStore {
             'workout',
             'finished',
             'targetSets',
+            'exerciseRank',
             'eventId',
             'supplemental',
             'note',

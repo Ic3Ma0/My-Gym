@@ -75,11 +75,17 @@ class TrainingPageState extends State<TrainingPage>
 
   String? workoutId;
   RestClock? clock;
-  Set<String> planned = {};
+  TodayArrangement arrangement = const TodayArrangement({});
+  Set<String> get planned => arrangement.order.isEmpty
+      ? arrangement.names
+      : arrangement.sequence([
+          if (!arrangement.removed.contains(exercise)) ?exercise,
+          for (final row in sets)
+            if (row.workout == workoutId) row.exercise,
+        ]);
   DateTime? planDay;
   int restRequest = 0;
-  TodayTrainingPlan get planStore =>
-      widget.plan ?? TodayTrainingPlan(directory: widget.log.directory);
+  TodayTrainingPlan get planStore => widget.plan ?? widget.log.todayPlan;
 
   int planVersion = 0;
   bool planFailed = false;
@@ -111,10 +117,10 @@ class TrainingPageState extends State<TrainingPage>
     final version = ++planVersion;
     final now = widget.currentTime();
     try {
-      final names = await planStore.read(now);
+      final layout = await planStore.layout(now);
       if (!mounted || version != planVersion) return;
       planFailed = false;
-      planned = names;
+      arrangement = layout;
       planDay = now;
       if (clock != null && sets.any((r) => restSource(r) == clock!.source)) {
         syncHint();
@@ -122,7 +128,7 @@ class TrainingPageState extends State<TrainingPage>
     } catch (_) {
       if (version != planVersion) return;
       planFailed = true;
-      planned = {};
+      arrangement = const TodayArrangement({});
     }
   }
 
@@ -537,6 +543,7 @@ class TrainingPageState extends State<TrainingPage>
   }
 
   Future<void> openToday(String name, String? insight) async {
+    String? successor;
     final finished = await showFloorEditor(
       context,
       FloorEditor(
@@ -554,11 +561,22 @@ class TrainingPageState extends State<TrainingPage>
         onSelect: (next) {
           if (mounted && exercise != next) select(next);
         },
-        onPlanned: (day, names) {
+        onPlanned: (day, layout) {
           if (!mounted) return;
+          if (layout.removed.contains(name) &&
+              !arrangement.removed.contains(name)) {
+            successor = nextExercise(
+              sets,
+              workoutId!,
+              name,
+              sessionGoals,
+              planned,
+              afterGoal: true,
+            )?.name;
+          }
           planVersion++;
           planDay = day;
-          planned = names;
+          arrangement = layout;
           planFailed = false;
           syncHint();
         },
@@ -578,6 +596,23 @@ class TrainingPageState extends State<TrainingPage>
         await load();
       }
     } else {
+      if (exercise == name &&
+          arrangement.removed.contains(name) &&
+          !sets.any(
+            (row) => row.exercise == name && row.workout == workoutId,
+          )) {
+        final next = successor != null && planned.contains(successor)
+            ? successor
+            : nextExercise(
+                sets,
+                workoutId!,
+                name,
+                sessionGoals,
+                planned,
+                afterGoal: true,
+              )?.name;
+        if (next != null) select(next);
+      }
       await refreshAfterLock();
       if (mounted) readRest();
     }

@@ -10,12 +10,14 @@ import 'workout.dart';
 List<TrainingSet> removeTodayExercise(
   List<TrainingSet> rows,
   List<TrainingSet> shown,
-  DateTime now,
-) {
+  DateTime now, {
+  String? sessionId,
+}) {
   final name = shown.first.exercise;
   final targets = rows.where(
     (s) =>
         s.exercise == name &&
+        (sessionId == null || workoutKey(s) == sessionId) &&
         trainingDay(s.time) == trainingDay(now) &&
         !s.time.isAfter(now),
   );
@@ -27,42 +29,6 @@ List<TrainingSet> removeTodayExercise(
     rows = SetCorrection.delete(row).apply(rows, now);
   }
   return rows;
-}
-
-Future<bool> confirmRemoval(
-  BuildContext context,
-  List<TrainingSet> sets,
-) async {
-  final day = trainingDay(sets.first.time);
-  final visits = sets.map(workoutKey).toSet().length;
-  return await showDialog<bool>(
-        context: context,
-        builder: floorRoute(
-          (ctx) => AlertDialog(
-            scrollable: true,
-            title: const Text('从今天移除？'),
-            content: Text(
-              '将删除${day.year}年${day.month}月${day.day}日'
-              '${visits > 1 ? '全部 $visits 场中' : ''}「${sets.first.exercise}」的 ${sets.length} 组记录。'
-              '\n其他日期和训练计划不受影响。',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('取消'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(
-                  '确认移除',
-                  style: TextStyle(color: Theme.of(ctx).colorScheme.error),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ) ==
-      true;
 }
 
 Future<void> editFloorSet(

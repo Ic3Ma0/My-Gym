@@ -19,6 +19,47 @@ void main() {
   tearDown(() => dir.delete(recursive: true));
   final day = DateTime(2026, 4, 7, 16);
   const name = '高位下拉';
+  test('已结束场次手排后补记再删原组，重启仍保留动作顺序', () async {
+    const other = '引体向上';
+    final now = day.add(const Duration(hours: 1));
+    await log.save([
+      TrainingSet(name, 60, 8, day, workout: 'am', finished: day).ranked(0),
+      TrainingSet(
+        other,
+        0,
+        6,
+        day.subtract(const Duration(minutes: 1)),
+        workout: 'am',
+      ).ranked(1),
+    ]);
+    final rows = await log.read();
+    expect(displayExercises(rows), orderedEquals([name, other]));
+    final extra = supplement(
+      name: name,
+      kg: 55,
+      reps: 9,
+      goal: 3,
+      visit: Workout.group(rows).single,
+      currentId: 'pm',
+      now: now,
+    );
+    final added = await log.saveCorrection(
+      rows,
+      SetCorrection.add(extra).apply(rows, now),
+    );
+    final original = added.singleWhere(
+      (s) => s.exercise == name && !s.supplemental,
+    );
+    await log.saveCorrection(
+      added,
+      SetCorrection.delete(original).apply(added, now),
+    );
+    final saved = await TrainingLog(directory: dir).read();
+    expect(displayExercises(saved), orderedEquals([name, other]));
+    expect(saved.singleWhere((s) => s.supplemental).exerciseRank, 0);
+    expect(Workout.group(saved).single.finished, isTrue);
+  });
+
   test('截图11组，删同值中的一组变10，已结束场次补回11，修改中间组、重启', () async {
     final first = day.subtract(const Duration(minutes: 31));
     final start = first.toUtc().toIso8601String();

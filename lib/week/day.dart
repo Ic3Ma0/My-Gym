@@ -16,10 +16,12 @@ Future<void> showTrainingDay(
 ) {
   final sets = h.days[day] ?? [];
   final visits = Workout.group(sets);
-  final byName = <String, List<TrainingSet>>{};
+  final byName = <String, List<TrainingSet>>{
+    for (final name in displayExercises(sets)) name: [],
+  };
   var peak = 1;
   for (final set in sets) {
-    (byName[set.exercise] ??= []).add(set);
+    byName[set.exercise]!.add(set);
     peak = max(peak, set.reps);
   }
   void summary(List<Workout> selected) {

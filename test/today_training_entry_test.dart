@@ -122,7 +122,13 @@ void main() {
     await start(t);
     expect(find.text('3 组 · 2 个动作'), findsOneWidget);
     await tap(t, counter);
-    expect(find.text('3 组　·　2 个动作'), findsOneWidget);
+    expect(find.text('2 个动作', findRichText: true), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Text && w.textSpan?.toPlainText() == '3 组',
+      ),
+      findsOneWidget,
+    );
     await tap(t, find.byTooltip('增加次数').last);
     await tap(t, find.byTooltip('训练$other'));
     expect(find.text('3 组 · 2 个动作'), findsOneWidget);
@@ -132,7 +138,13 @@ void main() {
     await t.pumpAndSettle();
     expect(counter, findsNothing);
     await tap(t, entry);
-    expect(find.text('0 组　·　0 个动作'), findsOneWidget);
+    expect(find.text('0 个动作', findRichText: true), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Text && w.textSpan?.toPlainText() == '0 组',
+      ),
+      findsOneWidget,
+    );
     expect(log.rows, hasLength(4));
   });
 }

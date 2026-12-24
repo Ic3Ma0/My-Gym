@@ -116,7 +116,6 @@ class NavigationHomeState extends State<NavigationHome>
     builder: floorSheet(
       (_) => FloorFocusPicker(
         selected: scope,
-        allowClear: tab == WorkoutTab.floor,
         previous: previous,
         counts: data.todaySetsByFocus,
         onApply: (selection) async {
@@ -459,7 +458,7 @@ class NavigationHomeState extends State<NavigationHome>
     BuildContext context,
     List<TrainingSet> rows,
     DateTime now, {
-    String? initialExercise,
+    String? onlyExercise,
   }) async {
     final current = draft?.valid(rows, now) == true ? draft : null;
     final finished = await showFloorEditor(
@@ -467,13 +466,13 @@ class NavigationHomeState extends State<NavigationHome>
       FloorEditor(
         currentId: current?.id,
         currentTime: widget.currentTime,
-        initialExercise: initialExercise,
+        onlyExercise: onlyExercise,
         rows: rows,
         now: now,
         log: widget.log,
         options: options,
         figure: widget.figure,
-        store: TodayTrainingPlan(directory: widget.log.directory),
+        store: widget.log.todayPlan,
         onSaved: (updated) {
           if (mounted) {
             setState(() {
@@ -496,7 +495,8 @@ class NavigationHomeState extends State<NavigationHome>
     List<TrainingSet> today, {
     required int pending,
     required VoidCallback open,
-    List<TrainingSet>? previous,
+    required bool common,
+    TrainingSet? previous,
     bool top = false,
     bool bottom = false,
   }) {
@@ -523,7 +523,6 @@ class NavigationHomeState extends State<NavigationHome>
         fit: BoxFit.contain,
       );
     }
-    final common = previous != null;
     const radius = Radius.circular(18);
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -596,8 +595,8 @@ class NavigationHomeState extends State<NavigationHome>
                                   color: c.onSurfaceVariant,
                                 ),
                               )
-                            else if (previous.isNotEmpty)
-                              previousLine(previous),
+                            else if (previous != null)
+                              previousLine(c, previous),
                           ],
                         ),
                       ),
@@ -617,44 +616,51 @@ class NavigationHomeState extends State<NavigationHome>
     );
   }
 
-  Widget previousLine(List<TrainingSet> sets) {
-    final last = sets.last;
+  Widget previousLine(ColorScheme colors, TrainingSet last) {
     final load = last.kg == 0
         ? '无负重'
         : '${perDumbbell(last.exercise) ? '单只 ' : ''}${options.weight(last.kg)} ${options.unit}';
-    final same = sets.every((s) => s.kg == last.kg);
-    final candidates = [
-      if (same && sets.length <= 4)
-        '上次 $load × ${sets.map((s) => s.reps).join('/')}',
-      if (sets.length > 1) '上次末组 $load × ${last.reps}',
-      '上次 ${sets.length} 组',
-    ];
-    const style = TextStyle(fontSize: 13);
-    return LayoutBuilder(
-      builder: (context, box) {
-        final painter = TextPainter(
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-          maxLines: 1,
-        );
-        final label = candidates.firstWhere((line) {
-          painter.text = TextSpan(
-            text: line,
-            style: DefaultTextStyle.of(context).style.merge(
-              style.copyWith(color: context.floorColors.onSurfaceVariant),
+    final dark = colors.brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 7,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              decoration: BoxDecoration(
+                color: dark
+                    ? colors.surfaceContainerHigh
+                    : const Color(0xfff0f2f5),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: Text(
+                '上次重量',
+                style: TextStyle(
+                  color: dark
+                      ? colors.onSurfaceVariant
+                      : const Color(0xff676c75),
+                  fontSize: 12,
+                  height: 19 / 12,
+                ),
+              ),
             ),
-          );
-          painter.layout(maxWidth: box.maxWidth);
-          return !painter.didExceedMaxLines;
-        }, orElse: () => candidates.last);
-        painter.dispose();
-        return Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: style.copyWith(color: context.floorColors.onSurfaceVariant),
-        );
-      },
+            Text(
+              load,
+              style: TextStyle(
+                color: dark ? colors.onSurface : const Color(0xff464b54),
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+                height: 20 / 14,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -691,13 +697,11 @@ class NavigationHomeState extends State<NavigationHome>
     final others = filtered
         ? <Exercise>[]
         : ranked.where((e) => !picks.contains(e)).toList();
-    final previous = <String, List<TrainingSet>>{};
+    // Rows are newest first, so the first eligible set is the last load used.
+    final previous = <String, TrainingSet>{};
     for (final row in rows) {
       if (workoutKey(row) == visit?.id || row.time.isAfter(data.now)) continue;
-      final sets = previous[row.exercise] ??= [];
-      if (sets.isEmpty || workoutKey(sets.first) == workoutKey(row)) {
-        sets.add(row);
-      }
+      previous[row.exercise] ??= row;
     }
     final targets = SessionTargets.lookup(widget.log, visit?.id);
     final counts = visit?.counts ?? const <String, int>{};
@@ -717,10 +721,9 @@ class NavigationHomeState extends State<NavigationHome>
         e,
         today,
         pending: target > done ? target - done : 0,
-        open: () => openToday(context, rows, data.now, initialExercise: e.name),
-        previous: common
-            ? previous[e.name]?.reversed.toList() ?? const []
-            : null,
+        open: () => openToday(context, rows, data.now, onlyExercise: e.name),
+        common: common,
+        previous: previous[e.name],
         top: top,
         bottom: bottom,
       );
@@ -1020,15 +1023,20 @@ class NavigationHomeState extends State<NavigationHome>
                         excluded != null) {
                       return dashboard(data, rows, now, header);
                     }
-                    return ListView(
+                    Widget content({double? viewportHeight}) => ListView(
                       key: PageStorageKey(title),
                       controller: tab == WorkoutTab.floor ? floorScroll : null,
-                      padding: EdgeInsets.fromLTRB(
-                        20,
-                        tab == WorkoutTab.floor ? 15 : 20,
-                        20,
-                        24,
-                      ),
+                      padding: tab == WorkoutTab.week
+                          ? const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            )
+                          : EdgeInsets.fromLTRB(
+                              20,
+                              tab == WorkoutTab.floor ? 15 : 20,
+                              20,
+                              24,
+                            ),
                       children: [
                         header,
                         SizedBox(height: tab == WorkoutTab.floor ? 0 : 12),
@@ -1043,6 +1051,7 @@ class NavigationHomeState extends State<NavigationHome>
                           ...floor(context, data, rows)
                         else if (tab == WorkoutTab.week)
                           WeekView(
+                            viewportHeight: viewportHeight,
                             rows: rows,
                             data: data,
                             figure: widget.figure,
@@ -1063,6 +1072,11 @@ class NavigationHomeState extends State<NavigationHome>
                             onTrain: train,
                           ),
                       ],
+                    );
+                    if (tab != WorkoutTab.week) return content();
+                    return LayoutBuilder(
+                      builder: (_, box) =>
+                          content(viewportHeight: box.maxHeight),
                     );
                   },
                 ),

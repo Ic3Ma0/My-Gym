@@ -28,76 +28,93 @@ class MonthDots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
+    final cells = _cells(month);
+    final summary = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        scaled(
+          monthName(month),
+          style: heading,
+          alignment: Alignment.centerLeft,
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Text('累计训练', style: TextStyle(fontSize: 14)),
+            Text(
+              '${history.trainedIn(month).length} 天',
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        Row(
+          children: [
+            Flexible(
+              child: Text(
+                '查看月历',
+                style: TextStyle(
+                  color: gold(context),
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+            Icon(Icons.chevron_right, color: gold(context), size: 17),
+          ],
+        ),
+      ],
+    );
+    final dots = ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: cells.length > 35 ? 116 : 140),
+      child: GridView.count(
+        shrinkWrap: true,
+        primary: false,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        crossAxisCount: 7,
+        children: [
+          for (final day in cells)
+            Padding(
+              padding: const EdgeInsets.all(3),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(6),
+                  color: day == null
+                      ? Colors.transparent
+                      : history.days.containsKey(day)
+                      ? c.onSurface
+                      : c.onSurface.withValues(alpha: .1),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
     return Semantics(
       button: true,
       label: '训练月历',
       child: reportCard(
         context,
         onTap: onTap,
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    '累计训练',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  scaled(
-                    '${history.trainedIn(month).length} 天',
-                    style: const TextStyle(
-                      fontSize: 33,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  scaled(
-                    monthName(month),
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 140),
-                    child: GridView.count(
-                      shrinkWrap: true,
-                      primary: false,
-                      physics: const NeverScrollableScrollPhysics(),
-                      padding: EdgeInsets.zero,
-                      crossAxisCount: 7,
-                      children: [
-                        for (final day in _cells(month))
-                          Padding(
-                            padding: const EdgeInsets.all(3),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(6),
-                                color: day == null
-                                    ? Colors.transparent
-                                    : history.days.containsKey(day)
-                                    ? c.onSurface
-                                    : c.onSurface.withValues(alpha: .1),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        LayoutBuilder(
+          builder: (context, box) {
+            if (box.maxWidth <
+                148 + MediaQuery.textScalerOf(context).scale(134)) {
+              return Column(
+                children: [summary, const SizedBox(height: 12), dots],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: summary),
+                dots,
+              ],
+            );
+          },
         ),
       ),
     );

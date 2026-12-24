@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'design_system.dart';
@@ -66,18 +68,76 @@ class FloorProgressBar extends StatelessWidget {
   );
 }
 
+class _TodayTotals extends StatelessWidget {
+  const _TodayTotals({required this.today, required this.options});
+
+  final TodayTraining today;
+  final GymOptions options;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.floorColors;
+    Widget metric(String value, String unit) => Text.rich(
+      TextSpan(
+        text: value,
+        style: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.w800,
+          color: colors.onSurface,
+        ),
+        children: [
+          TextSpan(
+            text: ' $unit',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+      maxLines: 1,
+    );
+
+    // Scale the whole line together only when its natural width exceeds the panel.
+    return LayoutBuilder(
+      builder: (context, box) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: box.maxWidth),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            spacing: 16,
+            children: [
+              metric('${today.actual.length}', '个动作'),
+              metric('${today.count}', '组'),
+              metric(today.metrics.volumeText(options), options.unit),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 Future<bool> showFloorEditor(BuildContext context, FloorEditor editor) async {
   final result = await showModalBottomSheet<Object>(
     context: context,
     isScrollControlled: true,
     enableDrag: false,
+    useSafeArea: editor.onlyExercise != null,
     backgroundColor: Colors.transparent,
     showDragHandle: false,
     sheetAnimationStyle: GymDesign.sheetMotion(context),
-    builder: (ctx) => FractionallySizedBox(
-      heightFactor: MediaQuery.sizeOf(ctx).height < 570 ? 1 : .94,
-      child: editor,
-    ),
+    builder: (ctx) => editor.onlyExercise != null
+        ? editor
+        : FractionallySizedBox(
+            heightFactor: MediaQuery.sizeOf(ctx).height < 570 ? 1 : .94,
+            child: editor,
+          ),
   );
   if (!context.mounted) return false;
   if (result is String) editor.onSelect(result);
@@ -111,13 +171,13 @@ class FloorEditor extends StatefulWidget {
     this.onPlanned,
     this.current,
     this.currentId,
-    this.initialExercise,
+    this.onlyExercise,
     this.insight,
   });
   final ValueChanged<String> onSelect;
   final TodayTrainingPlan store;
-  final void Function(DateTime, Set<String>)? onPlanned;
-  final String? current, currentId, insight, initialExercise;
+  final void Function(DateTime, TodayArrangement)? onPlanned;
+  final String? current, currentId, insight, onlyExercise;
   final List<TrainingSet> rows;
   final DateTime now;
   final DateTime Function() currentTime;
@@ -143,12 +203,7 @@ class _FloorEditorState extends State<FloorEditor> {
   final scroll = ScrollController();
   late List<TrainingSet> rows = widget.rows;
   late Map<String, List<_Line>> groups = groupRows();
-  late final expanded = <String>{
-    ?(widget.current ??
-        (groups.containsKey(widget.initialExercise)
-            ? widget.initialExercise
-            : groups.keys.firstOrNull)),
-  };
+  late final expanded = <String>{?(widget.current ?? groups.keys.firstOrNull)};
   Future<void> pending = Future.value();
   int revision = 0, writes = 0;
   String? error;
@@ -163,35 +218,170 @@ class _FloorEditorState extends State<FloorEditor> {
     sessionId,
   );
   TodayTraining get today => TodayTraining(rows, now);
-  Set<String> plan = {};
-  bool planning = true, planError = false;
+  Set<String> plan = {}, removed = {};
+  // A fresh set explicitly resumes an exercise hidden earlier today.
+  String? get current {
+    final name = widget.current;
+    if (!removed.contains(name)) return name;
+    return rows.any(
+          (row) =>
+              row.exercise == name &&
+              workoutKey(row) == sessionId &&
+              !row.time.isAfter(now),
+        )
+        ? name
+        : null;
+  }
+
+  List<String> order = [];
+
+  List<String> get cards {
+    final visible = {?current, ...groups.keys, ...plan};
+    return {...order.where(visible.contains), ...visible}.toList();
+  }
+
+  bool loadingPlan = true, planError = false, savingPlan = false;
+  late Future<void> planRead;
+  // A route can be rebuilt while storage is unavailable. Keep the snapshot
+  // with its log, never across training days.
+  static final _repairs = Expando<({DateTime day, PlanRemoval layout})>();
+  PlanRemoval? get restorePlan {
+    final repair = _repairs[widget.log];
+    return repair != null && repair.day == trainingDay(now)
+        ? repair.layout
+        : null;
+  }
+
+  bool get planning => loadingPlan || savingPlan;
+  bool get editsLocked => closing || savingPlan || restorePlan != null;
+
+  void reorder(int from, int to) {
+    if (from == to || planning || planError || closing) return;
+    final next = cards;
+    next.insert(to, next.removeAt(from));
+    saveLayout(plan, next, reordering: true);
+  }
+
+  Future<bool> saveLayout(
+    Set<String> names,
+    List<String> next, {
+    bool reordering = false,
+    Set<String>? hidden,
+    PlanRemoval? removal,
+    bool rollback = false,
+  }) async {
+    if (trainingDay(widget.currentTime()) != today.day) {
+      setState(() => error = '日期已变化，请重新打开');
+      return false;
+    }
+    final previous = order;
+    setState(() {
+      order = next;
+      savingPlan = true;
+    });
+    try {
+      if (removal != null) {
+        await removal.write(widget.store, today.day, rollback: rollback);
+      } else {
+        await widget.store.save(
+          today.day,
+          names,
+          order: next,
+          removed: hidden ?? removed,
+        );
+      }
+    } on PlanConflict {
+      try {
+        final latest = await widget.store.layout(today.day);
+        plan = latest.names;
+        order = latest.order;
+        removed = latest.removed;
+        widget.onPlanned?.call(today.day, latest);
+        error = rollback ? null : '安排已更新，请核对后重试';
+        return rollback;
+      } catch (_) {
+        order = previous;
+        planError = true;
+        return false;
+      }
+    } catch (_) {
+      order = previous;
+      error = reordering ? '顺序未能保存，请重试' : '安排未能保存，请重试';
+      return false;
+    } finally {
+      if (mounted) setState(() => savingPlan = false);
+    }
+    removed = hidden ?? removed;
+    plan = names;
+    error = null;
+    widget.onPlanned?.call(today.day, TodayArrangement(names, next, removed));
+    return true;
+  }
+
   @override
   void initState() {
     super.initState();
-    loadPlan();
+    if (widget.onlyExercise == null || restorePlan != null) {
+      planRead = loadPlan();
+    }
+  }
+
+  // If a log write and its compensating plan write both fail, do not
+  // reload the half-committed layout or let a new edit overwrite it.
+  Future<bool> restoreLayout(PlanRemoval removal) async {
+    final before = removal.before;
+    final log = widget.log;
+    _repairs[log] = (day: today.day, layout: removal);
+    final saved = await saveLayout(
+      before.names,
+      before.order,
+      hidden: before.removed,
+      removal: removal,
+      rollback: true,
+    );
+    if (saved) _repairs[log] = null;
+    if (!mounted) return saved;
+    setState(() {
+      planError = !saved;
+      if (!saved) {
+        plan = before.names;
+        order = before.order;
+        removed = before.removed;
+        error = '未能保存，原安排待恢复，请重试安排';
+      }
+    });
+    if (!saved) widget.onPlanned?.call(today.day, before);
+    return saved;
   }
 
   Future<void> loadPlan() async {
     try {
-      final names = await widget.store.read(now);
+      if (restorePlan case final before?) {
+        await restoreLayout(before);
+        return;
+      }
+      final layout = await widget.store.layout(now);
       if (mounted) {
         setState(() {
-          plan = names;
+          removed = layout.removed;
+          plan = layout.names;
+          order = layout.order;
           planError = false;
         });
       }
     } catch (_) {
       if (mounted) setState(() => planError = true);
     } finally {
-      if (mounted) setState(() => planning = false);
+      if (mounted) setState(() => loadingPlan = false);
     }
   }
 
   Future<void> arrange() async {
     if (planning || closing || writes > 0) return;
     if (planError) {
-      setState(() => planning = true);
-      await loadPlan();
+      setState(() => loadingPlan = true);
+      planRead = loadPlan();
+      await planRead;
       return;
     }
     final selected = await Navigator.push<Set<String>>(
@@ -204,7 +394,7 @@ class _FloorEditorState extends State<FloorEditor> {
               ...plan,
               ...rows.map((r) => r.exercise),
             ]),
-            planned: {...plan, ?widget.current},
+            planned: {...plan, ?current},
             planFigure: widget.figure,
             logged: rows
                 .where((r) => workoutKey(r) == sessionId)
@@ -215,25 +405,15 @@ class _FloorEditorState extends State<FloorEditor> {
       ),
     );
     if (!mounted || selected == null) return;
-    if (trainingDay(widget.currentTime()) != today.day) {
-      setState(() => error = '日期已变化，请重新打开');
-      return;
-    }
-    setState(() => planning = true);
-    try {
-      await widget.store.save(today.day, selected);
-      widget.onPlanned?.call(today.day, selected);
-      if (mounted) {
-        setState(() {
-          plan = selected;
-          error = null;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => error = '安排未能保存，请重试');
-    } finally {
-      if (mounted) setState(() => planning = false);
-    }
+    final retained = order
+        .where(
+          (name) =>
+              selected.contains(name) ||
+              groups.containsKey(name) ||
+              name == current,
+        )
+        .toList();
+    await saveLayout(selected, retained, hidden: removed.difference(selected));
   }
 
   int goal(String name) => SessionTargets.goalFor(
@@ -243,7 +423,7 @@ class _FloorEditorState extends State<FloorEditor> {
   );
 
   Future<void> supplement(String name) async {
-    if (writes > 0 || closing) return;
+    if (writes > 0 || editsLocked) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -290,6 +470,7 @@ class _FloorEditorState extends State<FloorEditor> {
 
   @override
   void dispose() {
+    exitTimer?.cancel();
     scroll.dispose();
     super.dispose();
   }
@@ -341,7 +522,7 @@ class _FloorEditorState extends State<FloorEditor> {
     int? reps,
   }) {
     final row = line.row;
-    if (line.leaving || !rows.contains(row) || closing) return;
+    if (line.leaving || !rows.contains(row) || editsLocked) return;
     if (!copy &&
         !remove &&
         (kg ?? row.kg) == row.kg &&
@@ -361,7 +542,7 @@ class _FloorEditorState extends State<FloorEditor> {
       line.collapse =
           list.any((l) => !l.leaving) ||
           plan.contains(row.exercise) ||
-          widget.current == row.exercise;
+          current == row.exercise;
       if (MediaQuery.disableAnimationsOf(context)) {
         list.remove(line);
         if (list.isEmpty) groups.remove(row.exercise);
@@ -381,6 +562,12 @@ class _FloorEditorState extends State<FloorEditor> {
       }
     }
     commit(next, removed: remove ? [row] : const []);
+    if (remove &&
+        widget.onlyExercise != null &&
+        !actual.containsKey(row.exercise)) {
+      // Wait for the final deletion. A failed write keeps the restored rows open.
+      close();
+    }
   }
 
   void follow(_Line added) {
@@ -416,16 +603,97 @@ class _FloorEditorState extends State<FloorEditor> {
     WidgetsBinding.instance.addPostFrameCallback(frame);
   }
 
+  // Keep the outgoing card in its slot through the same collapse as a set.
+  // It is visual only; totals and the saved order use the live rows.
+  ({String name, int index, List<_Line> lines, bool current})? exiting;
+  Timer? exitTimer;
+
   Future<void> removeGroup(String name) async {
-    final sets = today.actual[name]!.reversed.toList();
-    if (!await confirmRemoval(context, sets) ||
-        !mounted ||
-        !sets.every(rows.contains)) {
-      return;
+    if (closing || writes > 0 || planning || planError) return;
+    final sets =
+        today.actual[name]?.reversed
+            .where((r) => workoutKey(r) == sessionId)
+            .toList() ??
+        <TrainingSet>[];
+    final slot = (
+      name: name,
+      index: cards.indexOf(name),
+      current: current == name,
+      lines: groups[name] ?? <_Line>[],
+    );
+    final before = TodayArrangement(plan, order, removed);
+    final scheduled = current == name || plan.contains(name);
+    final after = TodayArrangement({...plan}..remove(name), order, {
+      ...removed,
+      name,
+    });
+    final removal = scheduled && sets.isNotEmpty
+        ? PlanRemoval(before, after, sets)
+        : null;
+    final version = revision;
+    Future<void> apply() async {
+      if (scheduled &&
+          (!await saveLayout(
+                after.names,
+                after.order,
+                hidden: after.removed,
+                removal: removal,
+              ) ||
+              !mounted)) {
+        return;
+      }
+      if (slot.index >= 0 &&
+          slot.lines.length == sets.length &&
+          !MediaQuery.disableAnimationsOf(context)) {
+        setState(() => exiting = slot);
+        // A fast scroll can dispose the list item before its onEnd callback.
+        exitTimer?.cancel();
+        exitTimer = Timer(
+          FloorExtent.exitDuration,
+          () => setState(() => exiting = null),
+        );
+      }
+      if (sets.isEmpty) return;
+
+      final next = removeTodayExercise(rows, sets, now, sessionId: sessionId);
+      commit(next, removed: sets);
+      groups = groupRows();
+      await pending;
     }
-    final next = removeTodayExercise(rows, sets, now);
-    commit(next, removed: sets);
-    groups = groupRows();
+
+    if (removal == null) {
+      await apply();
+    } else {
+      try {
+        await widget.log.withBackupLock(() async {
+          try {
+            await apply();
+          } finally {
+            await removal.release();
+          }
+        });
+      } on StateError {
+        if (mounted) setState(() => error = '正在保存，请重试');
+        return;
+      }
+      if (removal.onDisk && revision == version) {
+        try {
+          await widget.store.layout(today.day);
+          TodayTrainingPlan.changes.value++;
+        } catch (_) {
+          if (mounted) setState(() => planError = true);
+        }
+      }
+    }
+    if (mounted && revision != version) {
+      exitTimer?.cancel();
+      setState(() => exiting = null);
+      if (removal == null) return;
+      final failure = error;
+      if (await restoreLayout(removal) && mounted) {
+        setState(() => error = failure);
+      }
+    }
   }
 
   Workout? get active {
@@ -434,10 +702,10 @@ class _FloorEditorState extends State<FloorEditor> {
   }
 
   Future<void> close({bool finish = false, String? select}) async {
-    if (closing) return;
+    if (closing || savingPlan) return;
     FocusScope.of(context).unfocus();
     await Future<void>.microtask(() {});
-    if (!mounted || closing) return;
+    if (!mounted || closing || savingPlan) return;
     setState(() => closing = true);
     final version = revision;
     await pending;
@@ -446,8 +714,29 @@ class _FloorEditorState extends State<FloorEditor> {
       setState(() => closing = false);
       return;
     }
+    if (restorePlan case final before?) {
+      final restored = await restoreLayout(before);
+      if (!mounted) return;
+      if (!restored) {
+        // Yesterday's arrangement must not be written over a new day.
+        if (trainingDay(widget.currentTime()) != today.day) {
+          Navigator.pop(context);
+        } else {
+          setState(() => closing = false);
+        }
+        return;
+      }
+    }
     if (!finish || active == null) {
       Navigator.pop(context, select);
+      return;
+    }
+    // Final ranks depend on the stored order, even when Finish is the
+    // first interaction after opening the panel.
+    await planRead;
+    if (!mounted) return;
+    if (planError) {
+      setState(() => closing = false);
       return;
     }
     try {
@@ -461,9 +750,18 @@ class _FloorEditorState extends State<FloorEditor> {
         throw StateError('场次已变化');
       }
       final last = latest.firstWhere((r) => workoutKey(r) == sessionId);
-      await widget.log.saveCorrection(latest, [
-        for (final row in latest) identical(row, last) ? row.finish(time) : row,
-      ]);
+      final ranks = {
+        if (order.isNotEmpty)
+          for (final (i, name) in cards.indexed) name: i,
+      };
+      TrainingSet finalize(TrainingSet row) {
+        if (workoutKey(row) != sessionId) return row;
+        final rank = ranks[row.exercise];
+        final saved = rank == null ? row : row.ranked(rank);
+        return identical(row, last) ? saved.finish(time) : saved;
+      }
+
+      await widget.log.saveCorrection(latest, latest.map(finalize).toList());
       final saved = await widget.log.read();
       final ended = Workout.group(saved).firstWhere((w) => w.id == sessionId);
       if (!ended.finished) throw StateError('结束状态未保存');
@@ -490,13 +788,15 @@ class _FloorEditorState extends State<FloorEditor> {
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, box) => panel(context, box.maxWidth));
   Widget panel(BuildContext context, double w) {
-    final totals = today, c = context.floorColors;
-    final waiting = {?widget.current, ...plan}.difference(groups.keys.toSet());
-    final unchanged = identical(rows, widget.rows);
-
+    final c = context.floorColors;
     final inset = MediaQuery.viewInsetsOf(context).bottom;
     return PopScope(
-      canPop: !closing && writes == 0 && inset == 0,
+      canPop:
+          restorePlan == null &&
+          !savingPlan &&
+          !closing &&
+          writes == 0 &&
+          inset == 0,
       child: Padding(
         padding: EdgeInsets.only(bottom: inset),
         child: Material(
@@ -508,158 +808,13 @@ class _FloorEditorState extends State<FloorEditor> {
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 w * .03,
-                inset > 0 ? 0 : 15,
+                inset > 0 ? 0 : 10,
                 w * .03,
                 10,
               ),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: w * .015),
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              '今日训练',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (unchanged && widget.insight != null)
-                          Tooltip(
-                            message: widget.insight!,
-                            triggerMode: TooltipTriggerMode.tap,
-                            child: const SizedBox.square(
-                              dimension: 36,
-                              child: Icon(Icons.info_outline, size: 18),
-                            ),
-                          ),
-                        TextButton(
-                          onPressed: planning || writes > 0 ? null : arrange,
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            foregroundColor: c.tertiary,
-                          ),
-                          child: Text(
-                            planError ? '重试安排' : '安排动作',
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ),
-                        IconButton.filledTonal(
-                          tooltip: '关闭',
-                          onPressed: close,
-                          style: IconButton.styleFrom(
-                            backgroundColor: c.surfaceContainer,
-                            minimumSize: const Size.square(36),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          icon: const Icon(Icons.close, size: 19),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: w * .015,
-                      vertical: inset > 0 ? 2 : 9,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: FittedBox(
-                            alignment: Alignment.centerLeft,
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              '${totals.count} 组　·　${totals.actual.length} 个动作',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: FittedBox(
-                            alignment: Alignment.centerRight,
-                            fit: BoxFit.scaleDown,
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  const TextSpan(
-                                    text: '总训练量　',
-                                    style: TextStyle(fontSize: 13),
-                                  ),
-                                  TextSpan(
-                                    text: totals.metrics.volumeText(
-                                      widget.options,
-                                    ),
-                                    style: const TextStyle(
-                                      fontSize: 19,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: ' ${widget.options.unit}',
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (error != null)
-                    Text(
-                      error!,
-                      style: TextStyle(color: c.error, fontSize: 12),
-                    ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      controller: scroll,
-                      physics: const ClampingScrollPhysics(),
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Column(
-                        children: [
-                          for (final name in {
-                            if (groups.containsKey(widget.initialExercise))
-                              widget.initialExercise!,
-                            ?widget.current,
-                            ...groups.keys,
-                            ...waiting,
-                          })
-                            group(name, groups[name] ?? const [], w),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (inset == 0) ...[
-                    const Divider(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: c.brightness == Brightness.dark
-                              ? const Color(0xff404145)
-                              : const Color(0xff202124),
-                        ),
-                        onPressed: () => close(finish: true),
-                        child: FittedBox(
-                          child: Text(
-                            active == null
-                                ? (widget.current == null ? '返回动作列表' : '返回训练')
-                                : '结束训练',
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+              child: widget.onlyExercise != null
+                  ? exercisePanel(widget.onlyExercise!, w)
+                  : todayPanel(w, inset),
             ),
           ),
         ),
@@ -667,12 +822,142 @@ class _FloorEditorState extends State<FloorEditor> {
     );
   }
 
-  Widget group(String name, List<_Line> lines, double w) {
+  Widget todayPanel(double w, double inset) {
+    final totals = today, c = context.floorColors;
+    final names = cards;
+    final slot = exiting;
+    if (slot != null && !names.contains(slot.name)) {
+      names.insert(slot.index.clamp(0, names.length), slot.name);
+    }
+    final insight = identical(rows, widget.rows) ? widget.insight : null;
+    const title = Text(
+      '今日训练',
+      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+    );
+
+    return Column(
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: w * .015),
+          child: Row(
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: insight == null
+                      ? title
+                      : Tooltip(message: insight, child: title),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: planning || writes > 0 ? null : arrange,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  foregroundColor: c.brightness == Brightness.dark
+                      ? context.accentGold
+                      : const Color(0xffa36b00),
+                  textStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                icon: Icon(
+                  planError ? Icons.refresh_rounded : Icons.add_rounded,
+                  size: 21,
+                ),
+                label: Text(planError ? '重试安排' : '动作'),
+              ),
+              const SizedBox(width: 4),
+              IconButton.filledTonal(
+                tooltip: '关闭',
+                onPressed: close,
+                style: IconButton.styleFrom(
+                  backgroundColor: c.surfaceContainer,
+                  minimumSize: const Size.square(36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: const Icon(Icons.close, size: 19),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            w * .03,
+            inset > 0 ? 0 : 12,
+            w * .03,
+            inset > 0 ? 4 : 22,
+          ),
+          child: _TodayTotals(today: totals, options: widget.options),
+        ),
+        if (error != null || planError)
+          Text(
+            error ?? '今日安排读取失败，请重试安排后再移除或结束训练',
+            style: TextStyle(color: c.error, fontSize: 12),
+          ),
+        Expanded(
+          child: ReorderableListView(
+            scrollController: scroll,
+            physics: const ClampingScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 6),
+            buildDefaultDragHandles: false,
+            onReorderItem: reorder,
+            proxyDecorator: (child, index, animation) =>
+                Material(type: MaterialType.transparency, child: child),
+            children: [
+              for (final (i, name) in names.indexed)
+                group(
+                  name,
+                  slot?.name == name ? slot!.lines : groups[name] ?? const [],
+                  w,
+                  sortIndex:
+                      slot == null &&
+                          names.length > 1 &&
+                          !planning &&
+                          !planError &&
+                          writes == 0 &&
+                          !closing &&
+                          inset == 0
+                      ? i
+                      : null,
+                ),
+            ],
+          ),
+        ),
+        if (inset == 0) ...[
+          const Divider(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: c.brightness == Brightness.dark
+                    ? const Color(0xff404145)
+                    : const Color(0xff202124),
+              ),
+              onPressed: savingPlan ? null : () => close(finish: true),
+              child: FittedBox(
+                child: Text(
+                  active == null
+                      ? (widget.current == null ? '返回动作列表' : '返回训练')
+                      : '结束训练',
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget group(String name, List<_Line> lines, double w, {int? sortIndex}) {
     final live = lines.where((l) => !l.leaving).toList();
     final waiting = lines.isEmpty;
+    final dismissing = exiting?.name == name;
     final leaving =
+        dismissing ||
         !waiting && live.isEmpty && !lines.every((line) => line.collapse);
-    final current = widget.current == name;
+    final current = dismissing ? exiting!.current : this.current == name;
     final done = rows
         .where(
           (r) =>
@@ -692,8 +977,10 @@ class _FloorEditorState extends State<FloorEditor> {
     return FloorExtent(
       key: ValueKey(name),
       leaving: leaving,
-      onRemoved: () => setState(() => groups.remove(name)),
+      onRemoved: dismissing ? null : () => setState(() => groups.remove(name)),
       child: FloorSetCard(
+        leaving: dismissing,
+        sortIndex: sortIndex,
         name: name,
         asset: exerciseThumbnail(name, widget.figure),
         current: current,
@@ -707,7 +994,14 @@ class _FloorEditorState extends State<FloorEditor> {
             if (!expanded.remove(name)) expanded.add(name);
           });
         },
-        remove: live.isEmpty ? null : () => removeGroup(name),
+        remove:
+            !closing &&
+                writes == 0 &&
+                !planning &&
+                !planError &&
+                (done > 0 || current || plan.contains(name))
+            ? () => removeGroup(name)
+            : null,
         supplement: () => supplement(name),
         add: waiting
             ? () => supplement(name)
@@ -731,37 +1025,117 @@ class _FloorEditorState extends State<FloorEditor> {
                   ],
                 ),
               ),
-            for (final line in lines)
-              FloorExtent(
-                key: line.key,
-                entering: line.entering,
-                leaving: line.collapse,
-                onRemoved: () => setState(() {
-                  lines.remove(line);
-                  if (lines.isEmpty) groups.remove(name);
-                }),
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: FloorSwipeRow(
-                    copy: () => change(line, copy: true),
-                    remove: () => change(line, remove: true),
-                    leaving: line.leaving,
-                    entering: line.entering,
-                    child: setLine(
-                      line,
-                      line.leaving
-                          ? lines.indexOf(line) + 1
-                          : live.indexOf(line) + 1,
-                      w,
-                    ),
-                  ),
-                ),
-              ),
+            ...setRows(name, lines, live, w),
           ],
         ),
       ),
     );
   }
+
+  Widget exercisePanel(String name, double w) {
+    final c = context.floorColors;
+    final lines = groups[name] ?? <_Line>[];
+    final live = lines.where((line) => !line.leaving).toList();
+    final asset = exerciseThumbnail(name, widget.figure);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            if (asset != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: ColoredBox(
+                  color: const Color(0xffeeeeed),
+                  child: Image.asset(
+                    asset,
+                    width: 44,
+                    height: 44,
+                    excludeFromSemantics: true,
+                  ),
+                ),
+              ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Text(
+              '${live.length} 组',
+              style: TextStyle(color: c.onSurfaceVariant),
+            ),
+            IconButton(
+              tooltip: '再来一组',
+              onPressed: editsLocked || live.isEmpty
+                  ? null
+                  : () => change(live.last, copy: true),
+              icon: Icon(Icons.add, color: c.tertiary),
+            ),
+            IconButton(
+              tooltip: '关闭',
+              onPressed: close,
+              icon: const Icon(Icons.close, size: 20),
+            ),
+          ],
+        ),
+        if (error != null)
+          Text(error!, style: TextStyle(color: c.error, fontSize: 12)),
+        const SizedBox(height: 8),
+        Flexible(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: ColoredBox(
+              color: c.surfaceContainer,
+              child: SingleChildScrollView(
+                controller: scroll,
+                padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+                child: Column(children: setRows(name, lines, live, w)),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> setRows(
+    String name,
+    List<_Line> lines,
+    List<_Line> live,
+    double w,
+  ) => [
+    for (final line in lines)
+      FloorExtent(
+        key: line.key,
+        entering: line.entering,
+        leaving: line.collapse,
+        onRemoved: () => setState(() {
+          lines.remove(line);
+          if (lines.isEmpty) groups.remove(name);
+        }),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: FloorSwipeRow(
+            copy: editsLocked ? null : () => change(line, copy: true),
+            remove: editsLocked ? null : () => change(line, remove: true),
+            leaving: line.leaving,
+            entering: line.entering,
+            child: setLine(
+              line,
+              line.leaving ? lines.indexOf(line) + 1 : live.indexOf(line) + 1,
+              w,
+            ),
+          ),
+        ),
+      ),
+  ];
 
   Widget visitCount(int count, int target, {String prefix = ''}) {
     final extra = count > target ? ' · 加练 ${count - target} 组' : '';
@@ -779,7 +1153,7 @@ class _FloorEditorState extends State<FloorEditor> {
     final options = widget.options;
     final weight = options.pounds ? options.weight(row.kg) : row.weight;
     return ColoredBox(
-      color: widget.current == row.exercise
+      color: current == row.exercise
           ? c.surfaceContainerHigh
           : c.surfaceContainer,
       child: SizedBox(

@@ -98,6 +98,10 @@ TrainingSet supplement({
     finished: end,
     targetSets: goal,
     supplemental: true,
+    exerciseRank: visit?.sets
+        .where((s) => s.exercise == name && s.exerciseRank != null)
+        .lastOrNull
+        ?.exerciseRank,
   );
 }
 
@@ -262,6 +266,102 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
     }
   }
 
+  Widget header(BuildContext context) {
+    final colors = context.floorColors;
+    final time = choices[selected]?.start ?? DateTime.now();
+    final clock = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 5,
+      children: [
+        Icon(Icons.schedule_rounded, size: 16, color: colors.onSurfaceVariant),
+        Text(
+          '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
+          style: TextStyle(color: colors.onSurfaceVariant, fontSize: 14),
+        ),
+        if (choices.length > 1) const Icon(Icons.expand_more, size: 16),
+      ],
+    );
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            widget.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+          ),
+        ),
+        const SizedBox(width: 6),
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width * .35,
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: choices.length == 1
+                ? Semantics(label: label(selected), child: clock)
+                : PopupMenuButton<String>(
+                    tooltip: '所属场次',
+                    enabled: !busy,
+                    initialValue: selected,
+                    itemBuilder: (_) => [
+                      for (final id in choices.keys)
+                        PopupMenuItem(value: id, child: Text(label(id))),
+                    ],
+                    onSelected: (id) {
+                      if (id == selected) return;
+                      setState(() {
+                        selected = id;
+                        fill();
+                      });
+                    },
+                    child: SizedBox(height: 48, child: clock),
+                  ),
+          ),
+        ),
+        IconButton(
+          tooltip: '关闭',
+          onPressed: busy ? null : () => Navigator.pop(context),
+          icon: Icon(Icons.close, color: colors.onSurfaceVariant, size: 20),
+        ),
+      ],
+    );
+  }
+
+  Widget values() {
+    final weight = SetValueStepper(
+      compact: !editing,
+      label: '重量',
+      unit: widget.options.unit,
+      value: kg,
+      minimum: 0,
+      step: widget.options.stepFor(widget.name),
+      format: weightLabel,
+      toKg: widget.options.toKg,
+      onChanged: busy ? null : (v) => setState(() => kg = v),
+    );
+    final repsControl = SetValueStepper(
+      compact: !editing,
+      label: '次数',
+      unit: '次',
+      value: reps.toDouble(),
+      minimum: 1,
+      step: 1,
+      format: (n) => n.round().toString(),
+      onChanged: busy ? null : (v) => setState(() => reps = v.round()),
+    );
+
+    return editing
+        ? Column(spacing: 8, children: [weight, repsControl])
+        : Row(
+            spacing: 10,
+            children: [
+              Expanded(child: weight),
+              Expanded(child: repsControl),
+            ],
+          );
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !busy,
@@ -269,98 +369,80 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
       top: false,
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
-          20,
-          6,
-          20,
+          editing ? 20 : 14,
+          editing ? 6 : 0,
+          editing ? 20 : 14,
           18 + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              widget.name,
-              style: TextStyle(color: context.floorColors.onSurfaceVariant),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              editing ? '修改第 ${widget.number} 组' : '补记一组',
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 14),
-            if (editing || choices.length == 1)
+            if (editing) ...[
+              Text(
+                widget.name,
+                style: TextStyle(color: context.floorColors.onSurfaceVariant),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '修改第 ${widget.number} 组',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 14),
               Text(
                 label(selected),
                 style: TextStyle(color: context.floorColors.onSurfaceVariant),
-              )
-            else
-              DropdownButtonFormField<String>(
-                isExpanded: true,
-                initialValue: selected,
-                decoration: const InputDecoration(labelText: '所属场次'),
-                items: [
-                  for (final id in choices.keys)
-                    DropdownMenuItem(value: id, child: Text(label(id))),
-                ],
-                onChanged: busy
-                    ? null
-                    : (id) {
-                        if (id != null) {
-                          setState(() {
-                            selected = id;
-                            fill();
-                          });
-                        }
-                      },
               ),
-            const SizedBox(height: 18),
-            SetValueStepper(
-              label: '重量',
-              unit: widget.options.unit,
-              value: kg,
-              minimum: 0,
-              step: widget.options.stepFor(widget.name),
-              format: weightLabel,
-              toKg: widget.options.toKg,
-              onChanged: busy ? null : (v) => setState(() => kg = v),
-            ),
-            const SizedBox(height: 8),
-            SetValueStepper(
-              label: '次数',
-              unit: '次',
-              value: reps.toDouble(),
-              minimum: 1,
-              step: 1,
-              format: (n) => n.round().toString(),
-              onChanged: busy ? null : (v) => setState(() => reps = v.round()),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '左右滑动调整，点中间数字输入',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: context.floorColors.onSurfaceVariant,
-                fontSize: 12,
+            ] else
+              header(context),
+            SizedBox(height: editing ? 18 : 10),
+            values(),
+            if (editing) ...[
+              const SizedBox(height: 6),
+              Text(
+                '左右滑动调整，点中间数字输入',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: context.floorColors.onSurfaceVariant,
+                  fontSize: 12,
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
+            ],
+            const SizedBox(height: 16),
             if (error != null)
               Text(
                 error!,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             FilledButton(
+              style: editing
+                  ? null
+                  : FilledButton.styleFrom(
+                      backgroundColor:
+                          context.floorColors.brightness == Brightness.dark
+                          ? const Color(0xff404145)
+                          : const Color(0xff202124),
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(48, 50),
+                      textStyle: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
               onPressed: busy ? null : () => submit(),
-              child: Text(editing ? '保存修改' : '确认补记'),
+              child: Text(editing ? '保存修改' : '补记一组'),
             ),
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              children: [
-                TextButton(
-                  onPressed: busy ? null : () => Navigator.pop(context),
-                  child: const Text('取消'),
-                ),
-                if (editing)
+            if (editing)
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  TextButton(
+                    onPressed: busy ? null : () => Navigator.pop(context),
+                    child: const Text('取消'),
+                  ),
                   TextButton(
                     onPressed: busy ? null : () => submit(delete: true),
                     child: Text(
@@ -370,8 +452,8 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
                       ),
                     ),
                   ),
-              ],
-            ),
+                ],
+              ),
           ],
         ),
       ),

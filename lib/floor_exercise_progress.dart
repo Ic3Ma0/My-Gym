@@ -78,7 +78,7 @@ class FloorExerciseProgress extends StatelessWidget {
     final c = context.floorColors;
     return Semantics(
       button: true,
-      label: '$name，今日已练 $done 组，待练 $pending 组，查看今日训练',
+      label: '$name，今日已练 $done 组，待练 $pending 组，编辑组记录',
       excludeSemantics: true,
       onTap: open,
       child: InkWell(
