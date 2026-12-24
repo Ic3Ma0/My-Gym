@@ -128,13 +128,16 @@ Future<bool> showFloorEditor(BuildContext context, FloorEditor editor) async {
     context: context,
     isScrollControlled: true,
     enableDrag: false,
+    useSafeArea: editor.onlyExercise != null,
     backgroundColor: Colors.transparent,
     showDragHandle: false,
     sheetAnimationStyle: GymDesign.sheetMotion(context),
-    builder: (ctx) => FractionallySizedBox(
-      heightFactor: MediaQuery.sizeOf(ctx).height < 570 ? 1 : .94,
-      child: editor,
-    ),
+    builder: (ctx) => editor.onlyExercise != null
+        ? editor
+        : FractionallySizedBox(
+            heightFactor: MediaQuery.sizeOf(ctx).height < 570 ? 1 : .94,
+            child: editor,
+          ),
   );
   if (!context.mounted) return false;
   if (result is String) editor.onSelect(result);
@@ -168,13 +171,13 @@ class FloorEditor extends StatefulWidget {
     this.onPlanned,
     this.current,
     this.currentId,
-    this.initialExercise,
+    this.onlyExercise,
     this.insight,
   });
   final ValueChanged<String> onSelect;
   final TodayTrainingPlan store;
   final void Function(DateTime, TodayArrangement)? onPlanned;
-  final String? current, currentId, insight, initialExercise;
+  final String? current, currentId, insight, onlyExercise;
   final List<TrainingSet> rows;
   final DateTime now;
   final DateTime Function() currentTime;
@@ -200,12 +203,7 @@ class _FloorEditorState extends State<FloorEditor> {
   final scroll = ScrollController();
   late List<TrainingSet> rows = widget.rows;
   late Map<String, List<_Line>> groups = groupRows();
-  late final expanded = <String>{
-    ?(widget.current ??
-        (groups.containsKey(widget.initialExercise)
-            ? widget.initialExercise
-            : groups.keys.firstOrNull)),
-  };
+  late final expanded = <String>{?(widget.current ?? groups.keys.firstOrNull)};
   Future<void> pending = Future.value();
   int revision = 0, writes = 0;
   String? error;
@@ -238,12 +236,7 @@ class _FloorEditorState extends State<FloorEditor> {
   List<String> order = [];
 
   List<String> get cards {
-    final visible = {
-      if (groups.containsKey(widget.initialExercise)) widget.initialExercise!,
-      ?current,
-      ...groups.keys,
-      ...plan,
-    };
+    final visible = {?current, ...groups.keys, ...plan};
     return {...order.where(visible.contains), ...visible}.toList();
   }
 
@@ -328,7 +321,9 @@ class _FloorEditorState extends State<FloorEditor> {
   @override
   void initState() {
     super.initState();
-    planRead = loadPlan();
+    if (widget.onlyExercise == null || restorePlan != null) {
+      planRead = loadPlan();
+    }
   }
 
   // If a log write and its compensating plan write both fail, do not
@@ -567,6 +562,12 @@ class _FloorEditorState extends State<FloorEditor> {
       }
     }
     commit(next, removed: remove ? [row] : const []);
+    if (remove &&
+        widget.onlyExercise != null &&
+        !actual.containsKey(row.exercise)) {
+      // Wait for the final deletion. A failed write keeps the restored rows open.
+      close();
+    }
   }
 
   void follow(_Line added) {
@@ -787,18 +788,7 @@ class _FloorEditorState extends State<FloorEditor> {
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, box) => panel(context, box.maxWidth));
   Widget panel(BuildContext context, double w) {
-    final totals = today, c = context.floorColors;
-    final names = cards;
-    final slot = exiting;
-    if (slot != null && !names.contains(slot.name)) {
-      names.insert(slot.index.clamp(0, names.length), slot.name);
-    }
-    final insight = identical(rows, widget.rows) ? widget.insight : null;
-    const title = Text(
-      '今日训练',
-      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
-    );
-
+    final c = context.floorColors;
     final inset = MediaQuery.viewInsetsOf(context).bottom;
     return PopScope(
       canPop:
@@ -822,131 +812,141 @@ class _FloorEditorState extends State<FloorEditor> {
                 w * .03,
                 10,
               ),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: w * .015),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: insight == null
-                                ? title
-                                : Tooltip(message: insight, child: title),
-                          ),
-                        ),
-                        TextButton.icon(
-                          onPressed: planning || writes > 0 ? null : arrange,
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            foregroundColor: c.brightness == Brightness.dark
-                                ? context.accentGold
-                                : const Color(0xffa36b00),
-                            textStyle: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          icon: Icon(
-                            planError
-                                ? Icons.refresh_rounded
-                                : Icons.add_rounded,
-                            size: 21,
-                          ),
-                          label: Text(planError ? '重试安排' : '动作'),
-                        ),
-                        const SizedBox(width: 4),
-                        IconButton.filledTonal(
-                          tooltip: '关闭',
-                          onPressed: close,
-                          style: IconButton.styleFrom(
-                            backgroundColor: c.surfaceContainer,
-                            minimumSize: const Size.square(36),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          icon: const Icon(Icons.close, size: 19),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      w * .03,
-                      inset > 0 ? 0 : 12,
-                      w * .03,
-                      inset > 0 ? 4 : 22,
-                    ),
-                    child: _TodayTotals(today: totals, options: widget.options),
-                  ),
-                  if (error != null || planError)
-                    Text(
-                      error ?? '今日安排读取失败，请重试安排后再移除或结束训练',
-                      style: TextStyle(color: c.error, fontSize: 12),
-                    ),
-                  Expanded(
-                    child: ReorderableListView(
-                      scrollController: scroll,
-                      physics: const ClampingScrollPhysics(),
-                      padding: const EdgeInsets.only(bottom: 6),
-                      buildDefaultDragHandles: false,
-                      onReorderItem: reorder,
-                      proxyDecorator: (child, index, animation) => Material(
-                        type: MaterialType.transparency,
-                        child: child,
-                      ),
-                      children: [
-                        for (final (i, name) in names.indexed)
-                          group(
-                            name,
-                            slot?.name == name
-                                ? slot!.lines
-                                : groups[name] ?? const [],
-                            w,
-                            sortIndex:
-                                slot == null &&
-                                    names.length > 1 &&
-                                    !planning &&
-                                    !planError &&
-                                    writes == 0 &&
-                                    !closing &&
-                                    inset == 0
-                                ? i
-                                : null,
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (inset == 0) ...[
-                    const Divider(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: c.brightness == Brightness.dark
-                              ? const Color(0xff404145)
-                              : const Color(0xff202124),
-                        ),
-                        onPressed: savingPlan
-                            ? null
-                            : () => close(finish: true),
-                        child: FittedBox(
-                          child: Text(
-                            active == null
-                                ? (widget.current == null ? '返回动作列表' : '返回训练')
-                                : '结束训练',
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+              child: widget.onlyExercise != null
+                  ? exercisePanel(widget.onlyExercise!, w)
+                  : todayPanel(w, inset),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget todayPanel(double w, double inset) {
+    final totals = today, c = context.floorColors;
+    final names = cards;
+    final slot = exiting;
+    if (slot != null && !names.contains(slot.name)) {
+      names.insert(slot.index.clamp(0, names.length), slot.name);
+    }
+    final insight = identical(rows, widget.rows) ? widget.insight : null;
+    const title = Text(
+      '今日训练',
+      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+    );
+
+    return Column(
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: w * .015),
+          child: Row(
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: insight == null
+                      ? title
+                      : Tooltip(message: insight, child: title),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: planning || writes > 0 ? null : arrange,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  foregroundColor: c.brightness == Brightness.dark
+                      ? context.accentGold
+                      : const Color(0xffa36b00),
+                  textStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                icon: Icon(
+                  planError ? Icons.refresh_rounded : Icons.add_rounded,
+                  size: 21,
+                ),
+                label: Text(planError ? '重试安排' : '动作'),
+              ),
+              const SizedBox(width: 4),
+              IconButton.filledTonal(
+                tooltip: '关闭',
+                onPressed: close,
+                style: IconButton.styleFrom(
+                  backgroundColor: c.surfaceContainer,
+                  minimumSize: const Size.square(36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: const Icon(Icons.close, size: 19),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            w * .03,
+            inset > 0 ? 0 : 12,
+            w * .03,
+            inset > 0 ? 4 : 22,
+          ),
+          child: _TodayTotals(today: totals, options: widget.options),
+        ),
+        if (error != null || planError)
+          Text(
+            error ?? '今日安排读取失败，请重试安排后再移除或结束训练',
+            style: TextStyle(color: c.error, fontSize: 12),
+          ),
+        Expanded(
+          child: ReorderableListView(
+            scrollController: scroll,
+            physics: const ClampingScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 6),
+            buildDefaultDragHandles: false,
+            onReorderItem: reorder,
+            proxyDecorator: (child, index, animation) =>
+                Material(type: MaterialType.transparency, child: child),
+            children: [
+              for (final (i, name) in names.indexed)
+                group(
+                  name,
+                  slot?.name == name ? slot!.lines : groups[name] ?? const [],
+                  w,
+                  sortIndex:
+                      slot == null &&
+                          names.length > 1 &&
+                          !planning &&
+                          !planError &&
+                          writes == 0 &&
+                          !closing &&
+                          inset == 0
+                      ? i
+                      : null,
+                ),
+            ],
+          ),
+        ),
+        if (inset == 0) ...[
+          const Divider(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: c.brightness == Brightness.dark
+                    ? const Color(0xff404145)
+                    : const Color(0xff202124),
+              ),
+              onPressed: savingPlan ? null : () => close(finish: true),
+              child: FittedBox(
+                child: Text(
+                  active == null
+                      ? (widget.current == null ? '返回动作列表' : '返回训练')
+                      : '结束训练',
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -1025,39 +1025,117 @@ class _FloorEditorState extends State<FloorEditor> {
                   ],
                 ),
               ),
-            for (final line in lines)
-              FloorExtent(
-                key: line.key,
-                entering: line.entering,
-                leaving: line.collapse,
-                onRemoved: () => setState(() {
-                  lines.remove(line);
-                  if (lines.isEmpty) groups.remove(name);
-                }),
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: FloorSwipeRow(
-                    copy: editsLocked ? null : () => change(line, copy: true),
-                    remove: editsLocked
-                        ? null
-                        : () => change(line, remove: true),
-                    leaving: line.leaving,
-                    entering: line.entering,
-                    child: setLine(
-                      line,
-                      line.leaving
-                          ? lines.indexOf(line) + 1
-                          : live.indexOf(line) + 1,
-                      w,
-                    ),
-                  ),
-                ),
-              ),
+            ...setRows(name, lines, live, w),
           ],
         ),
       ),
     );
   }
+
+  Widget exercisePanel(String name, double w) {
+    final c = context.floorColors;
+    final lines = groups[name] ?? <_Line>[];
+    final live = lines.where((line) => !line.leaving).toList();
+    final asset = exerciseThumbnail(name, widget.figure);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            if (asset != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: ColoredBox(
+                  color: const Color(0xffeeeeed),
+                  child: Image.asset(
+                    asset,
+                    width: 44,
+                    height: 44,
+                    excludeFromSemantics: true,
+                  ),
+                ),
+              ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Text(
+              '${live.length} 组',
+              style: TextStyle(color: c.onSurfaceVariant),
+            ),
+            IconButton(
+              tooltip: '再来一组',
+              onPressed: editsLocked || live.isEmpty
+                  ? null
+                  : () => change(live.last, copy: true),
+              icon: Icon(Icons.add, color: c.tertiary),
+            ),
+            IconButton(
+              tooltip: '关闭',
+              onPressed: close,
+              icon: const Icon(Icons.close, size: 20),
+            ),
+          ],
+        ),
+        if (error != null)
+          Text(error!, style: TextStyle(color: c.error, fontSize: 12)),
+        const SizedBox(height: 8),
+        Flexible(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: ColoredBox(
+              color: c.surfaceContainer,
+              child: SingleChildScrollView(
+                controller: scroll,
+                padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+                child: Column(children: setRows(name, lines, live, w)),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> setRows(
+    String name,
+    List<_Line> lines,
+    List<_Line> live,
+    double w,
+  ) => [
+    for (final line in lines)
+      FloorExtent(
+        key: line.key,
+        entering: line.entering,
+        leaving: line.collapse,
+        onRemoved: () => setState(() {
+          lines.remove(line);
+          if (lines.isEmpty) groups.remove(name);
+        }),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: FloorSwipeRow(
+            copy: editsLocked ? null : () => change(line, copy: true),
+            remove: editsLocked ? null : () => change(line, remove: true),
+            leaving: line.leaving,
+            entering: line.entering,
+            child: setLine(
+              line,
+              line.leaving ? lines.indexOf(line) + 1 : live.indexOf(line) + 1,
+              w,
+            ),
+          ),
+        ),
+      ),
+  ];
 
   Widget visitCount(int count, int target, {String prefix = ''}) {
     final extra = count > target ? ' · 加练 ${count - target} 组' : '';

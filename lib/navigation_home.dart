@@ -458,7 +458,7 @@ class NavigationHomeState extends State<NavigationHome>
     BuildContext context,
     List<TrainingSet> rows,
     DateTime now, {
-    String? initialExercise,
+    String? onlyExercise,
   }) async {
     final current = draft?.valid(rows, now) == true ? draft : null;
     final finished = await showFloorEditor(
@@ -466,7 +466,7 @@ class NavigationHomeState extends State<NavigationHome>
       FloorEditor(
         currentId: current?.id,
         currentTime: widget.currentTime,
-        initialExercise: initialExercise,
+        onlyExercise: onlyExercise,
         rows: rows,
         now: now,
         log: widget.log,
@@ -721,7 +721,7 @@ class NavigationHomeState extends State<NavigationHome>
         e,
         today,
         pending: target > done ? target - done : 0,
-        open: () => openToday(context, rows, data.now, initialExercise: e.name),
+        open: () => openToday(context, rows, data.now, onlyExercise: e.name),
         common: common,
         previous: previous[e.name],
         top: top,
