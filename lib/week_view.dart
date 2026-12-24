@@ -15,12 +15,14 @@ import 'workout.dart';
 class WeekView extends StatefulWidget {
   const WeekView({
     super.key,
+    this.viewportHeight,
     required this.rows,
     required this.data,
     required this.figure,
     required this.options,
     required this.onTrainMuscle,
   });
+  final double? viewportHeight;
   final List<TrainingSet> rows;
   final TrainingOverview data;
   final DemoFigure figure;
@@ -256,6 +258,9 @@ class _WeekViewState extends State<WeekView>
         ),
         const SizedBox(height: 12),
         MuscleCard(
+          // The compact page needs 682 logical pixels. Eight taller rows
+          // need another 16, including the list's bottom padding.
+          spacious: (widget.viewportHeight ?? 0) >= 698,
           history: h,
           stats: WeekMuscles(rows, h.options),
           onTrain: widget.onTrainMuscle,

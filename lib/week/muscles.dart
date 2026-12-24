@@ -9,10 +9,12 @@ import 'style.dart';
 class MuscleCard extends StatelessWidget {
   const MuscleCard({
     super.key,
+    required this.spacious,
     required this.history,
     required this.stats,
     required this.onTrain,
   });
+  final bool spacious;
   final ReportHistory history;
   final WeekMuscles stats;
   final ValueChanged<Muscle> onTrain;
@@ -79,7 +81,7 @@ class MuscleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
     final groups = stats.sorted;
-    final rowHeight = MediaQuery.sizeOf(context).height > 850 ? 33.0 : 31.0;
+    final rowHeight = spacious ? 33.0 : 31.0;
     final secondary = c.onSurface.withValues(alpha: .36);
     return reportCard(
       context,

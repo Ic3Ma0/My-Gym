@@ -1024,7 +1024,7 @@ class NavigationHomeState extends State<NavigationHome>
                         excluded != null) {
                       return dashboard(data, rows, now, header);
                     }
-                    return ListView(
+                    Widget content({double? viewportHeight}) => ListView(
                       key: PageStorageKey(title),
                       controller: tab == WorkoutTab.floor ? floorScroll : null,
                       padding: tab == WorkoutTab.week
@@ -1052,6 +1052,7 @@ class NavigationHomeState extends State<NavigationHome>
                           ...floor(context, data, rows)
                         else if (tab == WorkoutTab.week)
                           WeekView(
+                            viewportHeight: viewportHeight,
                             rows: rows,
                             data: data,
                             figure: widget.figure,
@@ -1072,6 +1073,11 @@ class NavigationHomeState extends State<NavigationHome>
                             onTrain: train,
                           ),
                       ],
+                    );
+                    if (tab != WorkoutTab.week) return content();
+                    return LayoutBuilder(
+                      builder: (_, box) =>
+                          content(viewportHeight: box.maxHeight),
                     );
                   },
                 ),
