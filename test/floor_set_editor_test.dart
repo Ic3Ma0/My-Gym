@@ -169,7 +169,13 @@ void main() {
   testWidgets('长按、取消、多场移除、连续移除，今日统计同步', (t) async {
     final log = MemoryLog()..rows = sample(DateTime.now());
     await launch(t, log);
-    expect(find.text('11 组　·　5 个动作'), findsOneWidget);
+    expect(find.text('5 个动作', findRichText: true), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Text && w.textSpan?.toPlainText() == '11 组',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('从今天移除'), findsNothing);
     await remove(t, inCard(curl));
 
@@ -184,7 +190,13 @@ void main() {
     await remove(t, inCard(row));
     await tap(t, find.text('确认移除'));
     expect(inCard(row), findsNothing);
-    expect(find.text('8 组　·　3 个动作'), findsOneWidget);
+    expect(find.text('3 个动作', findRichText: true), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Text && w.textSpan?.toPlainText() == '8 组',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('已练 8 组 · 3 个动作'), findsOneWidget);
   });
   testWidgets('深色窄屏大字编辑重量次数，直接删除、最后一组与返回', (t) async {

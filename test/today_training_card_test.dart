@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/design_system.dart';
 import 'package:forty_five_lb/training_page.dart';
+import 'package:forty_five_lb/floor_progress_bar.dart';
+import 'package:forty_five_lb/floor_set_card.dart';
+import 'package:forty_five_lb/workout.dart';
 import 'package:forty_five_lb/today_training_plan.dart';
 import 'package:forty_five_lb/training_log.dart';
 
@@ -77,6 +80,88 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  for (final dark in [false, true]) {
+    testWidgets('今日训练 A 版三项同排，零值、千分位和大额磅数 dark=$dark', (t) async {
+      final width = dark ? 320.0 : 390.0;
+      await t.binding.setSurfaceSize(Size(width, 640));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final now = DateTime(2026, 12, 24, 12);
+      Future<void> check(List<TrainingSet> rows, List<String> labels) async {
+        await t.pumpWidget(
+          MaterialApp(
+            theme: GymDesign.theme(dark ? Brightness.dark : Brightness.light),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(dark ? 1.8 : 1)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: FloorEditor(
+                key: UniqueKey(),
+                rows: rows,
+                now: now,
+                log: log,
+                store: plan,
+                insight: '训练提示',
+                options: GymOptions(pounds: dark),
+                figure: DemoFigure.male,
+                onSaved: (_) {},
+                onSelect: (_) {},
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(find.byIcon(Icons.info_outline), findsNothing);
+        expect(find.text('动作'), findsOneWidget);
+        expect(find.byTooltip('关闭'), findsOneWidget);
+        final metrics = [
+          for (final label in labels)
+            find.byWidgetPredicate(
+              (w) => w is Text && w.textSpan?.toPlainText() == label,
+            ),
+        ];
+        final rects = metrics.map((f) {
+          final span = t.widget<Text>(f).textSpan! as TextSpan;
+          expect(
+            span.style!.fontSize,
+            greaterThan(span.children!.single.style!.fontSize!),
+          );
+          expect(span.style!.fontWeight, FontWeight.w800);
+          final box = t.renderObject<RenderBox>(f);
+          return Rect.fromPoints(
+            box.localToGlobal(Offset.zero),
+            box.localToGlobal(box.size.bottomRight(Offset.zero)),
+          );
+        }).toList();
+        expect(rects.first.left, closeTo(width * .06, 1));
+        expect(rects.last.right, closeTo(width * .94, 1));
+        expect(rects.first.right, lessThan(rects[1].left));
+        expect(rects[1].right, lessThan(rects.last.left));
+        for (final r in rects) {
+          expect(r.top, closeTo(rects.first.top, 1));
+        }
+        expect(t.takeException(), isNull);
+      }
+
+      await check([], ['0 个动作', '0 组', dark ? '0 lb' : '0 kg']);
+      if (dark) {
+        await check(
+          [TrainingSet(a, 1234.567, 1000, now)],
+          ['1 个动作', '1 组', '2,721,754.3 lb'],
+        );
+      } else {
+        await check(
+          [
+            for (int i = 0; i < 11; i++)
+              TrainingSet('动作${i % 5}', i == 0 ? 95 : 40, i == 0 ? 1 : 10, now),
+          ],
+          ['5 个动作', '11 组', '4,095 kg'],
+        );
+      }
+    });
+  }
+
   testWidgets('小屏深色大字，排序可滚动，保存失败回退，退出保留展开及加组', (t) async {
     await t.binding.setSurfaceSize(const Size(320, 640));
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -106,10 +191,10 @@ void main() {
     expect(find.byTooltip('调整顺序'), findsNothing);
     final list = find.byType(ReorderableListView);
     final edge = t.getRect(list).centerRight - const Offset(22, 0);
-    await t.dragFrom(edge, const Offset(0, -340));
+    await t.dragFrom(edge, const Offset(0, -460));
     await t.pumpAndSettle();
     expect(find.text('坐姿腿屈伸').hitTestable(), findsOneWidget);
-    await t.dragFrom(edge, const Offset(0, 450));
+    await t.dragFrom(edge, const Offset(0, 500));
     await t.pumpAndSettle();
     plan.fail = true;
     await t.timedDrag(
@@ -136,11 +221,11 @@ void main() {
     await t.tap(find.byTooltip('增加次数').last);
     await t.pumpAndSettle();
     expect(log.rows.single.reps, 9);
-    expect(find.text('总训练量　180 kg', findRichText: true), findsOneWidget);
+    expect(find.text('180 kg', findRichText: true), findsOneWidget);
     await t.tap(find.byTooltip('减少次数').last);
     await t.pumpAndSettle();
     expect(log.rows.single.reps, 8);
-    expect(find.text('总训练量　160 kg', findRichText: true), findsOneWidget);
+    expect(find.text('160 kg', findRichText: true), findsOneWidget);
     expect(find.textContaining('点次数修改'), findsNothing);
     expect(log.rows, hasLength(1));
   });
@@ -150,11 +235,17 @@ void main() {
     expect(find.text('已练 0 项 · 0 组 · —'), findsNothing);
     await t.drag(find.text('今日训练'), const Offset(0, -75));
     await t.pumpAndSettle();
-    await tap(t, '安排动作');
+    await tap(t, '动作');
     await tap(t, b);
     expect(find.text('已选 2 项'), findsOneWidget);
     await tap(t, '保存安排');
-    expect(find.text('0 组　·　0 个动作'), findsOneWidget);
+    expect(find.text('0 个动作', findRichText: true), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Text && w.textSpan?.toPlainText() == '0 组',
+      ),
+      findsOneWidget,
+    );
     expect(plan.names, {a, b});
     expect(log.rows, isEmpty);
     for (final name in [a, b]) {
@@ -164,7 +255,7 @@ void main() {
     await tap(t, '记下 20 kg × 8 次');
     expect(log.rows.single.exercise, b);
     await tap(t, '今日训练');
-    await tap(t, '安排动作');
+    await tap(t, '动作');
     await tap(t, '平板哑铃卧推');
     expect(find.text('已选 3 项'), findsOneWidget);
     await tap(t, '保存安排');
@@ -215,11 +306,16 @@ void main() {
     expect(find.text('已练 1 项 · 1 组 · —'), findsNothing);
     await tap(t, '今日训练');
     expect(find.bySemanticsLabel('$a，今日已练 1 组，待练 3 组'), findsOneWidget);
-    expect(find.text('1 组').hitTestable(), findsOneWidget);
+    expect(
+      find
+          .descendant(of: find.byType(FloorSetCard), matching: find.text('1 组'))
+          .hitTestable(),
+      findsOneWidget,
+    );
     expect(find.bySemanticsLabel('20 kg'), findsOneWidget);
     expect(log.rows.single.workout, 'done');
     plan.fail = true;
-    await tap(t, '安排动作');
+    await tap(t, '动作');
     await tap(t, b);
     expect(find.text('已选 2 项'), findsOneWidget);
     await tap(t, '保存安排');

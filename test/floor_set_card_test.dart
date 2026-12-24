@@ -47,7 +47,7 @@ void main() {
     );
     final rows = find.byType(FloorSwipeRow);
     void total(int kg) =>
-        expect(find.text('总训练量　$kg kg', findRichText: true), findsOneWidget);
+        expect(find.text('$kg kg', findRichText: true), findsOneWidget);
     total(300);
     expect(marks, findsNWidgets(3));
     final rects = [for (var i = 0; i < 3; i++) t.getRect(marks.at(i))];

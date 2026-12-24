@@ -187,7 +187,13 @@ void main() {
     expect(find.textContaining('本场 1/2 组'), findsOneWidget);
     expect(find.text('2 组完成 · 加练 1 组'), findsOneWidget);
     expect(find.textContaining('加练 2 组'), findsNothing);
-    expect(find.text('4 组　·　1 个动作'), findsOneWidget);
+    expect(find.text('1 个动作', findRichText: true), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Text && w.textSpan?.toPlainText() == '4 组',
+      ),
+      findsOneWidget,
+    );
     await t.tap(find.byTooltip('训练$a'));
     await t.pumpAndSettle();
     await tap(t, '记下 10 kg × 8 次');
@@ -309,7 +315,7 @@ void main() {
     expect(find.textContaining('胸部 · 自定义'), findsNothing);
     await open(t, log, plan, name: '平板杠铃卧推', options: custom);
     await tap(t, '今日训练');
-    await tap(t, '安排动作');
+    await tap(t, '动作');
     await t.enterText(find.byType(TextField), 'chestpress');
     await t.pumpAndSettle();
     expect(find.text('胸部 · 自定义'), findsOneWidget);

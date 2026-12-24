@@ -113,7 +113,7 @@ void main() {
         t.getSize(finish).width,
         closeTo(t.view.physicalSize.width * .94, 1),
       );
-      expect(find.text('总训练量　240 kg', findRichText: true), findsOneWidget);
+      expect(find.text('240 kg', findRichText: true), findsOneWidget);
       await t.drag(lines.first, const Offset(100, 0));
       await t.pumpAndSettle();
       expect(find.bySemanticsLabel('$name，今日已练 3 组，待练 0 组'), findsOneWidget);
@@ -127,7 +127,7 @@ void main() {
       await press(find.text('Floor'));
       await press(find.byType(FloorProgressBar));
       expect(find.bySemanticsLabel('$name，今日已练 3 组，待练 1 组'), findsOneWidget);
-      expect(find.text('总训练量　340 kg', findRichText: true), findsOneWidget);
+      expect(find.text('340 kg', findRichText: true), findsOneWidget);
       expect(highlight, findsNothing);
       await t.drag(lines.last, const Offset(-90, 0));
       await t.pumpAndSettle();
@@ -281,14 +281,14 @@ void main() {
     final log = await launch(t, count: 1);
     await tap(t, find.byTooltip('再来一组'));
     expect(log.rows.map((r) => r.kg), [10, 10]);
-    expect(find.text('总训练量　160 kg', findRichText: true), findsOneWidget);
+    expect(find.text('160 kg', findRichText: true), findsOneWidget);
     await t.drag(lines.first, const Offset(-90, 0));
     await t.pump();
     await t.drag(lines.last, const Offset(-90, 0));
     await t.pumpAndSettle();
     expect(log.rows, isEmpty);
     expect(lines, findsNothing);
-    expect(find.text('总训练量　0 kg', findRichText: true), findsOneWidget);
+    expect(find.text('0 kg', findRichText: true), findsOneWidget);
     await tap(t, find.byTooltip('关闭'));
     expect(log.rows, isEmpty);
   });

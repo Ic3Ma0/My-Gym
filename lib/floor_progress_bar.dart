@@ -66,6 +66,61 @@ class FloorProgressBar extends StatelessWidget {
   );
 }
 
+class _TodayTotals extends StatelessWidget {
+  const _TodayTotals({required this.today, required this.options});
+
+  final TodayTraining today;
+  final GymOptions options;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.floorColors;
+    Widget metric(String value, String unit) => Text.rich(
+      TextSpan(
+        text: value,
+        style: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.w800,
+          color: colors.onSurface,
+        ),
+        children: [
+          TextSpan(
+            text: ' $unit',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+      maxLines: 1,
+    );
+
+    // Scale the whole line together only when its natural width exceeds the panel.
+    return LayoutBuilder(
+      builder: (context, box) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: box.maxWidth),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            spacing: 16,
+            children: [
+              metric('${today.actual.length}', '个动作'),
+              metric('${today.count}', '组'),
+              metric(today.metrics.volumeText(options), options.unit),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 Future<bool> showFloorEditor(BuildContext context, FloorEditor editor) async {
   final result = await showModalBottomSheet<Object>(
     context: context,
@@ -541,7 +596,11 @@ class _FloorEditorState extends State<FloorEditor> {
   Widget panel(BuildContext context, double w) {
     final totals = today, c = context.floorColors;
     final names = cards;
-    final unchanged = identical(rows, widget.rows);
+    final insight = identical(rows, widget.rows) ? widget.insight : null;
+    const title = Text(
+      '今日训练',
+      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+    );
 
     final inset = MediaQuery.viewInsetsOf(context).bottom;
     return PopScope(
@@ -557,7 +616,7 @@ class _FloorEditorState extends State<FloorEditor> {
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 w * .03,
-                inset > 0 ? 0 : 15,
+                inset > 0 ? 0 : 10,
                 w * .03,
                 10,
               ),
@@ -567,39 +626,36 @@ class _FloorEditorState extends State<FloorEditor> {
                     padding: EdgeInsets.symmetric(horizontal: w * .015),
                     child: Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
-                            child: Text(
-                              '今日训练',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                            child: insight == null
+                                ? title
+                                : Tooltip(message: insight, child: title),
                           ),
                         ),
-                        if (unchanged && widget.insight != null)
-                          Tooltip(
-                            message: widget.insight!,
-                            triggerMode: TooltipTriggerMode.tap,
-                            child: const SizedBox.square(
-                              dimension: 36,
-                              child: Icon(Icons.info_outline, size: 18),
-                            ),
-                          ),
-                        TextButton(
+                        TextButton.icon(
                           onPressed: planning || writes > 0 ? null : arrange,
                           style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            foregroundColor: c.tertiary,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            foregroundColor: c.brightness == Brightness.dark
+                                ? context.accentGold
+                                : const Color(0xffa36b00),
+                            textStyle: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                          child: Text(
-                            planError ? '重试安排' : '安排动作',
-                            style: const TextStyle(fontSize: 13),
+                          icon: Icon(
+                            planError
+                                ? Icons.refresh_rounded
+                                : Icons.add_rounded,
+                            size: 21,
                           ),
+                          label: Text(planError ? '重试安排' : '动作'),
                         ),
+                        const SizedBox(width: 4),
                         IconButton.filledTonal(
                           tooltip: '关闭',
                           onPressed: close,
@@ -614,53 +670,13 @@ class _FloorEditorState extends State<FloorEditor> {
                     ),
                   ),
                   Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: w * .015,
-                      vertical: inset > 0 ? 2 : 9,
+                    padding: EdgeInsets.fromLTRB(
+                      w * .03,
+                      inset > 0 ? 0 : 12,
+                      w * .03,
+                      inset > 0 ? 4 : 22,
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: FittedBox(
-                            alignment: Alignment.centerLeft,
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              '${totals.count} 组　·　${totals.actual.length} 个动作',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: FittedBox(
-                            alignment: Alignment.centerRight,
-                            fit: BoxFit.scaleDown,
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  const TextSpan(
-                                    text: '总训练量　',
-                                    style: TextStyle(fontSize: 13),
-                                  ),
-                                  TextSpan(
-                                    text: totals.metrics.volumeText(
-                                      widget.options,
-                                    ),
-                                    style: const TextStyle(
-                                      fontSize: 19,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: ' ${widget.options.unit}',
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                    child: _TodayTotals(today: totals, options: widget.options),
                   ),
                   if (error != null)
                     Text(
