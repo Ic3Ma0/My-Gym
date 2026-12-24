@@ -98,6 +98,10 @@ TrainingSet supplement({
     finished: end,
     targetSets: goal,
     supplemental: true,
+    exerciseRank: visit?.sets
+        .where((s) => s.exercise == name && s.exerciseRank != null)
+        .lastOrNull
+        ?.exerciseRank,
   );
 }
 
