@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'week/report.dart';
+import 'week/volume.dart';
 import 'week/style.dart';
 import 'week/muscles.dart';
 
@@ -166,7 +167,19 @@ class _WeekViewState extends State<WeekView>
     final stats = [
       stat('$trained', '天'),
       stat('${rows.length}', '组'),
-      stat(rows.isEmpty ? '0' : h.minutes(start, 7), '分钟'),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (number, unit) in h.elapsedParts(start, 7))
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: stat(number, unit),
+              ),
+          ],
+        ),
+      ),
     ];
     void go(int n) => setState(() => weeksAgo = n);
     return Column(
@@ -174,7 +187,7 @@ class _WeekViewState extends State<WeekView>
       children: [
         reportCard(
           context,
-          padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 2),
           Column(
             children: [
               Row(
@@ -220,7 +233,7 @@ class _WeekViewState extends State<WeekView>
                 explicitChildNodes: true,
                 label: '${rows.length} 组 · $trained 个训练日',
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 44),
+                  constraints: const BoxConstraints(minHeight: 40),
                   child: LayoutBuilder(
                     builder: (context, box) {
                       if (MediaQuery.textScalerOf(context).scale(260) >
@@ -243,7 +256,7 @@ class _WeekViewState extends State<WeekView>
                                 color: c.outlineVariant,
                               ),
                             Flexible(
-                              flex: stat == stats.last ? 3 : 2,
+                              flex: stat == stats.last ? 4 : 2,
                               child: stat,
                             ),
                           ],
@@ -256,16 +269,21 @@ class _WeekViewState extends State<WeekView>
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
+        WeekVolume(history: h, start: start),
+        const SizedBox(height: 8),
         MuscleCard(
-          // The compact page needs 682 logical pixels. Eight taller rows
-          // need another 16, including the list's bottom padding.
-          spacious: (widget.viewportHeight ?? 0) >= 698,
+          // Reserve the header, overview, volume, month and gutters at
+          // standard scale. Bigger text and shorter screens scroll naturally.
+          rowHeight:
+              (((widget.viewportHeight ?? 685) - 493) /
+                      TrainingFocus.values.length)
+                  .clamp(24.0, 36.0),
           history: h,
           stats: WeekMuscles(rows, h.options),
           onTrain: widget.onTrainMuscle,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         MonthDots(history: h, month: month, onTap: () => calendar(h, month)),
       ],
     );

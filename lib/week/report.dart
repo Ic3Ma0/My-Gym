@@ -142,3 +142,15 @@ extension Minutes on ReportHistory {
     return '${elapsed.estimated ? "约" : ""}${seconds < 60 ? "<1" : (seconds / 60).round()}';
   }
 }
+
+extension WeekTime on ReportHistory {
+  List<(String, String)> elapsedParts(DateTime start, int length) {
+    final elapsed = duration(start, length);
+    final seconds = elapsed.duration.inSeconds;
+    if (seconds == 0) return [('—', '')];
+    final prefix = elapsed.estimated ? '约' : '';
+    if (seconds < 60) return [('$prefix<1', '分钟')];
+    final minutes = (seconds / 60).round();
+    return [('$prefix${minutes ~/ 60}', '小时'), ('${minutes % 60}', '分钟')];
+  }
+}
