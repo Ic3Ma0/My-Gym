@@ -13,7 +13,9 @@ import 'figure_picker.dart';
 import 'floor_exercise_progress.dart';
 import 'floor_focus_picker.dart';
 import 'floor_header.dart';
+import 'floor_header_type.dart';
 import 'floor_progress_bar.dart';
+import 'floor_set_editor.dart';
 import 'today_training_plan.dart';
 import 'floor_theme.dart';
 import 'floor_training_session.dart';
@@ -26,6 +28,7 @@ import 'local_directory.dart';
 import 'muscle_map.dart';
 import 'pose_demo.dart';
 import 'profile.dart';
+import 'rest_notification.dart';
 import 'progress_view.dart';
 import 'training_effects.dart';
 import 'training_log.dart';
@@ -430,6 +433,35 @@ class NavigationHomeState extends State<NavigationHome>
       setState(() => tab = returnTab!);
       returnTab = null;
     }
+  }
+
+  Future<List<TrainingSet>> saveWeek(
+    List<TrainingSet> original,
+    List<TrainingSet> next,
+  ) async {
+    final List<TrainingSet> saved;
+    try {
+      saved = await widget.log.saveCorrection(original, next);
+    } catch (_) {
+      if (mounted) reloadHistory();
+      rethrow;
+    }
+    if (mounted) setState(() => track(Future.value(saved)));
+    if (next.length < original.length) {
+      final today = trainingDay(widget.currentTime());
+      // A transferred note/end marker can replace a surviving object.
+      final remaining = {
+        for (final row in next) (row.workout, restSource(row)),
+      };
+      await cancelRemovedRest(
+        original.where(
+          (s) =>
+              trainingDay(s.time) == today &&
+              !remaining.contains((s.workout, restSource(s))),
+        ),
+      );
+    }
+    return saved;
   }
 
   void reloadHistory() {
@@ -991,6 +1023,40 @@ class NavigationHomeState extends State<NavigationHome>
                                     ),
                                   ),
                           )
+                        : tab == WorkoutTab.week
+                        ? Padding(
+                            padding: const EdgeInsets.fromLTRB(6, 5, 6, 0),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              child: Row(
+                                spacing: 8,
+                                children: [
+                                  Container(
+                                    width: 34,
+                                    height: 34,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xff101010),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Image(
+                                      image: brandLogo,
+                                      excludeFromSemantics: true,
+                                    ),
+                                  ),
+                                  Flexible(
+                                    child: FloorHeaderText(
+                                      title,
+                                      28,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface,
+                                      heading: true,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
                         : Row(
                             children: [
                               if (tab == WorkoutTab.home)
@@ -1039,7 +1105,13 @@ class NavigationHomeState extends State<NavigationHome>
                             ),
                       children: [
                         header,
-                        SizedBox(height: tab == WorkoutTab.floor ? 0 : 12),
+                        SizedBox(
+                          height: tab == WorkoutTab.floor
+                              ? 0
+                              : tab == WorkoutTab.week
+                              ? 6
+                              : 12,
+                        ),
                         if (snapshot.hasError)
                           TextButton(
                             onPressed: reloadHistory,
@@ -1051,6 +1123,7 @@ class NavigationHomeState extends State<NavigationHome>
                           ...floor(context, data, rows)
                         else if (tab == WorkoutTab.week)
                           WeekView(
+                            save: saveWeek,
                             viewportHeight: viewportHeight,
                             rows: rows,
                             data: data,
