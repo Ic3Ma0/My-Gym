@@ -79,7 +79,7 @@ class TrainingPageState extends State<TrainingPage>
   Set<String> get planned => arrangement.order.isEmpty
       ? arrangement.names
       : arrangement.sequence([
-          ?exercise,
+          if (!arrangement.removed.contains(exercise)) ?exercise,
           for (final row in sets)
             if (row.workout == workoutId) row.exercise,
         ]);
@@ -544,6 +544,7 @@ class TrainingPageState extends State<TrainingPage>
   }
 
   Future<void> openToday(String name, String? insight) async {
+    String? successor;
     final finished = await showFloorEditor(
       context,
       FloorEditor(
@@ -563,6 +564,17 @@ class TrainingPageState extends State<TrainingPage>
         },
         onPlanned: (day, layout) {
           if (!mounted) return;
+          if (layout.removed.contains(name) &&
+              !arrangement.removed.contains(name)) {
+            successor = nextExercise(
+              sets,
+              workoutId!,
+              name,
+              sessionGoals,
+              planned,
+              afterGoal: true,
+            )?.name;
+          }
           planVersion++;
           planDay = day;
           arrangement = layout;
@@ -585,6 +597,23 @@ class TrainingPageState extends State<TrainingPage>
         await load();
       }
     } else {
+      if (exercise == name &&
+          arrangement.removed.contains(name) &&
+          !sets.any(
+            (row) => row.exercise == name && row.workout == workoutId,
+          )) {
+        final next = successor != null && planned.contains(successor)
+            ? successor
+            : nextExercise(
+                sets,
+                workoutId!,
+                name,
+                sessionGoals,
+                planned,
+                afterGoal: true,
+              )?.name;
+        if (next != null) select(next);
+      }
       await refreshAfterLock();
       if (mounted) readRest();
     }

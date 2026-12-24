@@ -21,18 +21,21 @@ import 'memory_training_stores.dart';
 import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
 
 class _Plan extends TodayTrainingPlan {
+  Set<String> hidden = {};
   _Plan(this.names);
   Set<String> names;
   List<String> savedOrder = [];
   @override
   Future<TodayArrangement> layout(DateTime day) async =>
-      TodayArrangement({...names}, savedOrder);
+      TodayArrangement({...names}, savedOrder, hidden);
   @override
   Future<void> save(
     DateTime day,
     Set<String> next, {
     List<String> order = const [],
+    Set<String> removed = const {},
   }) async {
+    hidden = removed;
     names = {...next};
     savedOrder = order;
   }

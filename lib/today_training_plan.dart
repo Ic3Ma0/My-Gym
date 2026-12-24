@@ -10,8 +10,12 @@ import 'training_overview.dart';
 import 'workout.dart';
 
 class TodayArrangement {
-  const TodayArrangement(this.names, [this.order = const []]);
-  final Set<String> names;
+  const TodayArrangement(
+    this.names, [
+    this.order = const [],
+    this.removed = const {},
+  ]);
+  final Set<String> names, removed;
   final List<String> order;
 
   // Previous visits can appear on today's panel without being scheduled again.
@@ -42,6 +46,7 @@ class TodayTrainingPlan {
     return TodayArrangement(
       (data['names'] as List).cast<String>().toSet(),
       List<String>.from(data['order'] ?? const []),
+      Set<String>.from(data['removed'] ?? const []),
     );
   }
 
@@ -49,6 +54,7 @@ class TodayTrainingPlan {
     DateTime day,
     Set<String> names, {
     List<String> order = const [],
+    Set<String> removed = const {},
   }) async {
     final file = await _file;
     final temp = File('${file.path}.tmp');
@@ -57,6 +63,7 @@ class TodayTrainingPlan {
         'date': trainingDay(day).toIso8601String(),
         'names': names.toList(),
         if (order.isNotEmpty) 'order': order,
+        if (removed.isNotEmpty) 'removed': removed.toList(),
       }),
       flush: true,
     );

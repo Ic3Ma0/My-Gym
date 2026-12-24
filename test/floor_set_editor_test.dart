@@ -166,7 +166,7 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('长按、取消、多场移除、连续移除，今日统计同步', (t) async {
+  testWidgets('长按、取消、仅移除本场，保留同日此前场次并同步统计', (t) async {
     final log = MemoryLog()..rows = sample(DateTime.now());
     await launch(t, log);
     expect(find.text('5 个动作', findRichText: true), findsOneWidget);
@@ -179,25 +179,24 @@ void main() {
     expect(find.text('从今天移除'), findsNothing);
     await remove(t, inCard(curl));
 
-    expect(find.textContaining('全部 2 场中「杠铃弯举」的 2 组'), findsOneWidget);
+    expect(find.textContaining('本场「杠铃弯举」的 1 组'), findsOneWidget);
     await tap(t, find.text('取消'));
     expect(log.rows, hasLength(11));
     await remove(t, inCard(curl));
 
     await tap(t, find.text('确认移除'));
-    expect(log.rows, hasLength(9));
-    expect(inCard(curl), findsNothing);
+    expect(log.rows, hasLength(10));
+    expect(log.rows.where((r) => r.exercise == curl).single.workout, 'early');
+    expect(inCard(curl), findsOneWidget);
     await remove(t, inCard(row));
+    expect(find.text('确认移除'), findsNothing);
+    expect(inCard(row), findsOneWidget);
+    await remove(t, inCard('坐姿器械推胸'));
     await tap(t, find.text('确认移除'));
-    expect(inCard(row), findsNothing);
-    expect(find.text('3 个动作', findRichText: true), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is Text && w.textSpan?.toPlainText() == '8 组',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('已练 8 组 · 3 个动作'), findsOneWidget);
+    expect(inCard('坐姿器械推胸'), findsNothing);
+    expect(find.text('4 个动作', findRichText: true), findsOneWidget);
+    expect(find.text('9 组', findRichText: true), findsOneWidget);
+    expect(find.text('已练 9 组 · 4 个动作'), findsOneWidget);
   });
   testWidgets('深色窄屏大字编辑重量次数，直接删除、最后一组与返回', (t) async {
     final log = MemoryLog()..rows = [sample(DateTime.now()).first];

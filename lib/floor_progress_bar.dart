@@ -218,13 +218,28 @@ class _FloorEditorState extends State<FloorEditor> {
     sessionId,
   );
   TodayTraining get today => TodayTraining(rows, now);
-  Set<String> plan = {};
+  Set<String> plan = {}, removed = {};
+  ({String name, TodayArrangement before})? undo;
+  // A fresh set explicitly resumes an exercise hidden earlier today.
+  String? get current {
+    final name = widget.current;
+    if (!removed.contains(name)) return name;
+    return rows.any(
+          (row) =>
+              row.exercise == name &&
+              workoutKey(row) == sessionId &&
+              !row.time.isAfter(now),
+        )
+        ? name
+        : null;
+  }
+
   List<String> order = [];
 
   List<String> get cards {
     final visible = {
       if (groups.containsKey(widget.initialExercise)) widget.initialExercise!,
-      ?widget.current,
+      ?current,
       ...groups.keys,
       ...plan,
     };
@@ -241,14 +256,15 @@ class _FloorEditorState extends State<FloorEditor> {
     saveLayout(plan, next, reordering: true);
   }
 
-  Future<void> saveLayout(
+  Future<bool> saveLayout(
     Set<String> names,
     List<String> next, {
     bool reordering = false,
+    Set<String>? hidden,
   }) async {
     if (trainingDay(widget.currentTime()) != today.day) {
       setState(() => error = '日期已变化，请重新打开');
-      return;
+      return false;
     }
     final previous = order;
     setState(() {
@@ -256,17 +272,25 @@ class _FloorEditorState extends State<FloorEditor> {
       savingPlan = true;
     });
     try {
-      await widget.store.save(today.day, names, order: next);
+      await widget.store.save(
+        today.day,
+        names,
+        order: next,
+        removed: hidden ?? removed,
+      );
     } catch (_) {
       order = previous;
       error = reordering ? '顺序未能保存，请重试' : '安排未能保存，请重试';
-      return;
+      return false;
     } finally {
       if (mounted) setState(() => savingPlan = false);
     }
+    removed = hidden ?? removed;
+    undo = null;
     plan = names;
     error = null;
-    widget.onPlanned?.call(today.day, TodayArrangement(names, next));
+    widget.onPlanned?.call(today.day, TodayArrangement(names, next, removed));
+    return true;
   }
 
   @override
@@ -280,6 +304,7 @@ class _FloorEditorState extends State<FloorEditor> {
       final layout = await widget.store.layout(now);
       if (mounted) {
         setState(() {
+          removed = layout.removed;
           plan = layout.names;
           order = layout.order;
           planError = false;
@@ -309,7 +334,7 @@ class _FloorEditorState extends State<FloorEditor> {
               ...plan,
               ...rows.map((r) => r.exercise),
             ]),
-            planned: {...plan, ?widget.current},
+            planned: {...plan, ?current},
             planFigure: widget.figure,
             logged: rows
                 .where((r) => workoutKey(r) == sessionId)
@@ -325,10 +350,10 @@ class _FloorEditorState extends State<FloorEditor> {
           (name) =>
               selected.contains(name) ||
               groups.containsKey(name) ||
-              name == widget.current,
+              name == current,
         )
         .toList();
-    await saveLayout(selected, retained);
+    await saveLayout(selected, retained, hidden: removed.difference(selected));
   }
 
   int goal(String name) => SessionTargets.goalFor(
@@ -338,7 +363,7 @@ class _FloorEditorState extends State<FloorEditor> {
   );
 
   Future<void> supplement(String name) async {
-    if (writes > 0 || closing) return;
+    if (writes > 0 || closing || savingPlan) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -436,7 +461,7 @@ class _FloorEditorState extends State<FloorEditor> {
     int? reps,
   }) {
     final row = line.row;
-    if (line.leaving || !rows.contains(row) || closing) return;
+    if (line.leaving || !rows.contains(row) || closing || savingPlan) return;
     if (!copy &&
         !remove &&
         (kg ?? row.kg) == row.kg &&
@@ -456,7 +481,7 @@ class _FloorEditorState extends State<FloorEditor> {
       line.collapse =
           list.any((l) => !l.leaving) ||
           plan.contains(row.exercise) ||
-          widget.current == row.exercise;
+          current == row.exercise;
       if (MediaQuery.disableAnimationsOf(context)) {
         list.remove(line);
         if (list.isEmpty) groups.remove(row.exercise);
@@ -512,15 +537,56 @@ class _FloorEditorState extends State<FloorEditor> {
   }
 
   Future<void> removeGroup(String name) async {
-    final sets = today.actual[name]!.reversed.toList();
-    if (!await confirmRemoval(context, sets) ||
-        !mounted ||
-        !sets.every(rows.contains)) {
+    if (closing || writes > 0 || savingPlan) return;
+    final sets =
+        today.actual[name]?.reversed
+            .where((r) => workoutKey(r) == sessionId)
+            .toList() ??
+        <TrainingSet>[];
+    if (sets.isNotEmpty &&
+        (!await confirmRemoval(context, sets) ||
+            !mounted ||
+            !sets.every(rows.contains))) {
       return;
     }
-    final next = removeTodayExercise(rows, sets, now);
+    final before = TodayArrangement(plan, order, removed);
+    final scheduled = current == name || plan.contains(name);
+    if (scheduled) {
+      if (planning ||
+          planError ||
+          !await saveLayout(
+            {...plan}..remove(name),
+            order,
+            hidden: {...removed, name},
+          ) ||
+          !mounted) {
+        return;
+      }
+    }
+    if (sets.isEmpty) {
+      setState(() => undo = (name: name, before: before));
+      return;
+    }
+    final version = revision;
+    final next = removeTodayExercise(rows, sets, now, sessionId: sessionId);
     commit(next, removed: sets);
     groups = groupRows();
+    await pending;
+    if (mounted && scheduled && revision != version) {
+      final failure = error;
+      if (await saveLayout(
+            before.names,
+            before.order,
+            hidden: before.removed,
+          ) &&
+          mounted) {
+        setState(() => error = failure);
+      }
+    }
+  }
+
+  Future<void> restore(TodayArrangement before) async {
+    await saveLayout(before.names, before.order, hidden: before.removed);
   }
 
   Workout? get active {
@@ -713,6 +779,24 @@ class _FloorEditorState extends State<FloorEditor> {
                       ],
                     ),
                   ),
+                  if (undo case final action? when inset == 0)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '已移除「${action.name}」',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: planning || writes > 0 || closing
+                              ? null
+                              : () => restore(action.before),
+                          child: const Text('撤销'),
+                        ),
+                      ],
+                    ),
                   if (inset == 0) ...[
                     const Divider(height: 12),
                     SizedBox(
@@ -750,7 +834,7 @@ class _FloorEditorState extends State<FloorEditor> {
     final waiting = lines.isEmpty;
     final leaving =
         !waiting && live.isEmpty && !lines.every((line) => line.collapse);
-    final current = widget.current == name;
+    final current = this.current == name;
     final done = rows
         .where(
           (r) =>
@@ -786,7 +870,16 @@ class _FloorEditorState extends State<FloorEditor> {
             if (!expanded.remove(name)) expanded.add(name);
           });
         },
-        remove: live.isEmpty ? null : () => removeGroup(name),
+        remove:
+            !closing &&
+                writes == 0 &&
+                !savingPlan &&
+                (done > 0 ||
+                    ((current || plan.contains(name)) &&
+                        !planning &&
+                        !planError))
+            ? () => removeGroup(name)
+            : null,
         supplement: () => supplement(name),
         add: waiting
             ? () => supplement(name)
@@ -858,7 +951,7 @@ class _FloorEditorState extends State<FloorEditor> {
     final options = widget.options;
     final weight = options.pounds ? options.weight(row.kg) : row.weight;
     return ColoredBox(
-      color: widget.current == row.exercise
+      color: current == row.exercise
           ? c.surfaceContainerHigh
           : c.surfaceContainer,
       child: SizedBox(

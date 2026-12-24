@@ -1,7 +1,20 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'floor_exercise_progress.dart';
 import 'floor_theme.dart';
+import 'floor_swipe_row.dart';
+
+class _VerticalSort extends ReorderableDragStartListener {
+  const _VerticalSort({
+    required super.index,
+    required super.enabled,
+    required super.child,
+  });
+  @override
+  MultiDragGestureRecognizer createRecognizer() =>
+      VerticalMultiDragGestureRecognizer();
+}
 
 class FloorSetCard extends StatelessWidget {
   const FloorSetCard({
@@ -50,151 +63,158 @@ class FloorSetCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Padding(
-            padding: EdgeInsets.only(left: compact ? 4 : 9, right: 3),
-            child: Row(
-              children: [
-                // The add button, gaps and expanded set rows stay available for scrolling.
-                Expanded(
-                  child: ReorderableDragStartListener(
-                    index: sortIndex ?? 0,
-                    enabled: sortIndex != null,
-                    child: Row(
-                      children: [
-                        if (current)
-                          Container(
-                            key: ValueKey('当前动作-$name'),
-                            width: 3,
-                            height: 20,
-                            color: c.tertiary,
-                          ),
-                        Tooltip(
-                          message: '训练$name',
-                          child: InkWell(
-                            onTap: select,
-                            onLongPress: remove,
-                            borderRadius: BorderRadius.circular(10),
-                            child: SizedBox.square(
-                              dimension: 48,
-                              child: Container(
-                                margin: EdgeInsets.all(compact ? 6 : 3),
-                                decoration:
-                                    asset != null &&
-                                        c.brightness == Brightness.dark
-                                    ? BoxDecoration(
-                                        color: const Color(0xffeeeeed),
-                                        borderRadius: BorderRadius.circular(8),
-                                      )
-                                    : null,
-                                child: asset == null
-                                    ? const Icon(Icons.fitness_center)
-                                    : Image.asset(
-                                        asset!,
-                                        fit: BoxFit.contain,
-                                        excludeFromSemantics: true,
-                                      ),
-                              ),
+          FloorSwipeHeader(
+            remove: remove,
+            child: Padding(
+              padding: EdgeInsets.only(left: compact ? 4 : 9, right: 3),
+              child: Row(
+                children: [
+                  // The add button, gaps and expanded set rows stay available for scrolling.
+                  Expanded(
+                    child: _VerticalSort(
+                      index: sortIndex ?? 0,
+                      enabled: sortIndex != null,
+                      child: Row(
+                        children: [
+                          if (current)
+                            Container(
+                              key: ValueKey('当前动作-$name'),
+                              width: 3,
+                              height: 20,
+                              color: c.tertiary,
                             ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Semantics(
-                            button: true,
-                            expanded: empty ? null : expanded,
-                            label: '$name，今日已练 $done 组，待练 $pending 组',
-                            excludeSemantics: true,
-                            onTap: empty ? select : toggle,
-                            onLongPress: remove,
+                          Tooltip(
+                            message: '训练$name',
                             child: InkWell(
-                              onTap: empty ? select : toggle,
-                              onLongPress: remove,
-                              borderRadius: BorderRadius.circular(12),
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  minHeight: compact ? 70 : 76,
-                                ),
-                                child: Row(
-                                  spacing: compact ? 4 : 8,
-                                  children: [
-                                    Expanded(
-                                      child: Padding(
-                                        padding: const EdgeInsets.only(left: 4),
-                                        child: Text(
-                                          name,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: compact ? 14 : 16,
-                                            fontWeight: FontWeight.w600,
+                              onTap: select,
+                              onLongPress: empty ? null : remove,
+                              borderRadius: BorderRadius.circular(10),
+                              child: SizedBox.square(
+                                dimension: 48,
+                                child: Container(
+                                  margin: EdgeInsets.all(compact ? 6 : 3),
+                                  decoration:
+                                      asset != null &&
+                                          c.brightness == Brightness.dark
+                                      ? BoxDecoration(
+                                          color: const Color(0xffeeeeed),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
                                           ),
+                                        )
+                                      : null,
+                                  child: asset == null
+                                      ? const Icon(Icons.fitness_center)
+                                      : Image.asset(
+                                          asset!,
+                                          fit: BoxFit.contain,
+                                          excludeFromSemantics: true,
                                         ),
-                                      ),
-                                    ),
-                                    ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                        maxWidth: compact ? 46 : 66,
-                                      ),
-                                      child: FloorSetBars(
-                                        done: done,
-                                        pending: pending,
-                                      ),
-                                    ),
-                                    ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                        maxWidth: compact ? 48 : 60,
-                                      ),
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          '$done 组',
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    if (!empty)
-                                      AnimatedRotation(
-                                        duration: duration,
-                                        turns: expanded ? .5 : 0,
-                                        curve: Curves.easeOutCubic,
-                                        child: Icon(
-                                          Icons.keyboard_arrow_down_rounded,
-                                          size: 19,
-                                          color: c.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    const SizedBox.shrink(),
-                                  ],
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                          Expanded(
+                            child: Semantics(
+                              button: true,
+                              expanded: empty ? null : expanded,
+                              label: '$name，今日已练 $done 组，待练 $pending 组',
+                              excludeSemantics: true,
+                              onTap: empty ? select : toggle,
+                              onLongPress: empty ? null : remove,
+                              child: InkWell(
+                                onTap: empty ? select : toggle,
+                                onLongPress: empty ? null : remove,
+                                borderRadius: BorderRadius.circular(12),
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: compact ? 70 : 76,
+                                  ),
+                                  child: Row(
+                                    spacing: compact ? 4 : 8,
+                                    children: [
+                                      Expanded(
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(
+                                            left: 4,
+                                          ),
+                                          child: Text(
+                                            name,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: compact ? 14 : 16,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          maxWidth: compact ? 46 : 66,
+                                        ),
+                                        child: FloorSetBars(
+                                          done: done,
+                                          pending: pending,
+                                        ),
+                                      ),
+                                      ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          maxWidth: compact ? 48 : 60,
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            '$done 组',
+                                            style: const TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      if (!empty)
+                                        AnimatedRotation(
+                                          duration: duration,
+                                          turns: expanded ? .5 : 0,
+                                          curve: Curves.easeOutCubic,
+                                          child: Icon(
+                                            Icons.keyboard_arrow_down_rounded,
+                                            size: 19,
+                                            color: c.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      const SizedBox.shrink(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                SizedBox(
-                  height: 22,
-                  child: VerticalDivider(
-                    width: 1,
-                    color: c.outlineVariant,
-                    thickness: .7,
+                  SizedBox(
+                    height: 22,
+                    child: VerticalDivider(
+                      width: 1,
+                      color: c.outlineVariant,
+                      thickness: .7,
+                    ),
                   ),
-                ),
-                IconButton(
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size.square(48),
+                  IconButton(
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size.square(48),
+                    ),
+                    tooltip: empty ? '补记一组' : '再来一组',
+                    onPressed: add,
+                    onLongPress: empty ? null : supplement,
+                    color: c.tertiary,
+                    icon: const Icon(Icons.add_rounded, size: 24),
                   ),
-                  tooltip: empty ? '补记一组' : '再来一组',
-                  onPressed: add,
-                  onLongPress: empty ? null : supplement,
-                  color: c.tertiary,
-                  icon: const Icon(Icons.add_rounded, size: 24),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           TweenAnimationBuilder<double>(

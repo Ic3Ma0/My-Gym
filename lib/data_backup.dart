@@ -124,12 +124,17 @@ class GymBackup {
       if (plan != null) {
         final date = DateTime.parse(plan['date']);
         _check(
-          (plan.length == 2 ||
-                  (plan.length == 3 &&
-                      plan['order'] is List &&
-                      (plan['order'] as List).every(
-                        (e) => e is String && e.isNotEmpty,
-                      ))) &&
+          plan.keys.every(
+                const {'date', 'names', 'order', 'removed'}.contains,
+              ) &&
+              ['order', 'removed'].every(
+                (key) =>
+                    !plan.containsKey(key) ||
+                    (plan[key] is List &&
+                        (plan[key] as List).every(
+                          (e) => e is String && e.isNotEmpty,
+                        )),
+              ) &&
               DateTime(date.year, date.month, date.day).toIso8601String() ==
                   plan['date'] &&
               (plan['names'] as List).every((e) => e is String && e.isNotEmpty),

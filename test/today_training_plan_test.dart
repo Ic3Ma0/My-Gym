@@ -35,6 +35,14 @@ void main() {
     await store.save(day, {'推', '拉'});
     expect(await TodayTrainingPlan(directory: dir).read(day), {'推', '拉'});
     expect(await store.read(day.add(const Duration(minutes: 1))), isEmpty);
+    await store.save(day, {'拉'}, removed: {'推'}, order: ['拉', '推']);
+    final reopened = await TodayTrainingPlan(directory: dir).layout(day);
+    expect(reopened.removed, {'推'});
+    expect(reopened.names, {'拉'});
+    expect(
+      (await store.layout(day.add(const Duration(minutes: 1)))).removed,
+      isEmpty,
+    );
     expect(await log.read(), isEmpty);
   });
 }

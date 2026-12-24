@@ -58,7 +58,12 @@ void main() {
 
   test('手动顺序独立于安排，结束后的排序随备份恢复', () async {
     final plan = TodayTrainingPlan(directory: dir);
-    await plan.save(day, {'推', '拉'}, order: ['拉', '中文器械', '推']);
+    await plan.save(
+      day,
+      {'推', '拉'},
+      order: ['拉', '中文器械', '推'],
+      removed: {'卧推'},
+    );
     final reopened = await TodayTrainingPlan(directory: dir).layout(day);
     expect(reopened.names.toList(), ['推', '拉']);
     expect(reopened.sequence(['中文器械']).toList(), ['拉', '中文器械', '推']);
@@ -68,6 +73,7 @@ void main() {
     final decoded = GymBackup.decode((await store.snapshot()).encode());
     expect(decoded.rows.single.corrected(10, 2).exerciseRank, 1);
     expect(decoded.plan!['order'], reopened.order);
+    expect(decoded.plan!['removed'], ['卧推']);
   });
 
   test('跨目录完整恢复，重启一致，自动副本能恢复空状态，CSV 单位、转义、公式保护', () async {

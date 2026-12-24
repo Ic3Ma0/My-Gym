@@ -13,18 +13,21 @@ import 'memory_training_stores.dart';
 import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
 
 class _Plan extends TodayTrainingPlan {
+  Set<String> hidden = {};
   Set<String> names = {};
   bool fail = false;
   @override
   Future<TodayArrangement> layout(DateTime day) async =>
-      TodayArrangement({...names});
+      TodayArrangement({...names}, const [], hidden);
   @override
   Future<void> save(
     DateTime day,
     Set<String> next, {
     List<String> order = const [],
+    Set<String> removed = const {},
   }) async {
     if (fail) throw StateError('disk');
+    hidden = removed;
     names = {...next};
   }
 }
@@ -79,6 +82,97 @@ void main() {
     await t.tap(target);
     await t.pumpAndSettle();
   }
+
+  Future<void> reveal(WidgetTester t, String name) async {
+    await t.drag(find.byTooltip('训练$name'), const Offset(-180, 3));
+    await t.pumpAndSettle();
+    expect(find.text('移除'), findsOneWidget);
+  }
+
+  testWidgets('左滑只露出按钮，当前唯一零组可撤销、重开不复现、可重新添加', (t) async {
+    await start(t);
+    await tap(t, '今日训练');
+    await reveal(t, a);
+    expect(plan.hidden, isEmpty);
+    await tap(t, '移除');
+    expect(find.byType(FloorSetCard), findsNothing);
+    await tap(t, '撤销');
+    expect(find.byType(FloorSetCard), findsOneWidget);
+    await reveal(t, a);
+    await tap(t, '移除');
+    await t.tap(find.byTooltip('关闭'));
+    await t.pumpAndSettle();
+    await tap(t, '今日训练');
+    expect(find.byType(FloorSetCard), findsNothing);
+    await tap(t, '动作');
+    await tap(t, a);
+    await tap(t, '保存安排');
+    expect(plan.hidden, isEmpty);
+    expect(find.byType(FloorSetCard), findsOneWidget);
+    expect(log.rows, isEmpty);
+  });
+
+  testWidgets('减少动画时移除临时动作，主动再记后恢复高亮并保持选中', (t) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await start(t);
+    await tap(t, '今日训练');
+    await reveal(t, a);
+    await tap(t, '移除');
+    await t.tap(find.byTooltip('关闭'));
+    await t.pumpAndSettle();
+    await tap(t, '记下 20 kg × 8 次');
+    plan.names = {b};
+    await tap(t, '今日训练');
+    expect(find.byKey(const ValueKey('当前动作-$a')), findsOneWidget);
+    await t.tap(find.byTooltip('关闭'));
+    await t.pumpAndSettle();
+    expect(find.text(a), findsOneWidget);
+  });
+
+  testWidgets('已排零组移除失败不消失，成功后切到下一动作', (t) async {
+    plan.names = {a, b};
+    await start(t);
+    await tap(t, '今日训练');
+    plan.fail = true;
+    await reveal(t, b);
+    await tap(t, '移除');
+    expect(find.byType(FloorSetCard), findsNWidgets(2));
+    plan.fail = false;
+    await reveal(t, a);
+    await tap(t, '移除');
+    await t.tap(find.byTooltip('关闭'));
+    await t.pumpAndSettle();
+    expect(find.text(b), findsOneWidget);
+    await tap(t, '今日训练');
+    expect(find.byTooltip('训练$a'), findsNothing);
+    expect(plan.names, {b});
+  });
+
+  testWidgets('左滑本场有组动作，取消无写入、失败回滚、确认移除', (t) async {
+    plan.names = {a, b};
+    await start(t);
+    await tap(t, '记下 20 kg × 8 次');
+    await tap(t, '今日训练');
+    await reveal(t, a);
+    await tap(t, '移除');
+    await tap(t, '取消');
+    expect(log.rows, hasLength(1));
+    log.fail = true;
+    await reveal(t, a);
+    await tap(t, '移除');
+    await tap(t, '确认移除');
+    expect(log.rows, hasLength(1));
+    expect(plan.names, {a, b});
+    log.fail = false;
+    await reveal(t, a);
+    await tap(t, '移除');
+    await tap(t, '确认移除');
+    expect(log.rows, isEmpty);
+    expect(find.byTooltip('训练$a'), findsNothing);
+    expect(plan.names, {b});
+  });
 
   for (final dark in [false, true]) {
     testWidgets('今日训练 A 版三项同排，零值、千分位和大额磅数 dark=$dark', (t) async {

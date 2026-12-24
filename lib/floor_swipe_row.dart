@@ -267,3 +267,86 @@ class _FloorSwipeRowState extends State<FloorSwipeRow>
     },
   );
 }
+
+// Unlike a set swipe, dragging the header only reveals an action.
+class FloorSwipeHeader extends StatefulWidget {
+  const FloorSwipeHeader({
+    super.key,
+    required this.child,
+    required this.remove,
+  });
+  final Widget child;
+  final VoidCallback? remove;
+  @override
+  State<FloorSwipeHeader> createState() => _FloorSwipeHeaderState();
+}
+
+class _FloorSwipeHeaderState extends State<FloorSwipeHeader> {
+  static const width = 56.0;
+  bool open = false;
+  double? drag;
+
+  void show(bool value) => setState(() {
+    open = value;
+    drag = null;
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final offset = widget.remove == null ? 0.0 : drag ?? (open ? width : 0.0);
+    return TapRegion(
+      onTapOutside: open ? (_) => show(false) : null,
+      child: RawGestureDetector(
+        gestures: {
+          if (widget.remove != null)
+            _AxisLock: GestureRecognizerFactoryWithHandlers<_AxisLock>(
+              _AxisLock.new,
+              (g) {
+                g.move = (dx) => setState(() {
+                  drag = ((open ? width : 0.0) - dx).clamp(0.0, width);
+                });
+                g.release = (dx) =>
+                    show(dx == null ? open : drag! >= width / 2);
+              },
+            ),
+        },
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: offset),
+            duration: drag != null || MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 160),
+            curve: _glide,
+            child: widget.child,
+            builder: (context, distance, child) => Stack(
+              children: [
+                Transform.translate(offset: Offset(-distance, 0), child: child),
+                if (distance > 0)
+                  Positioned(
+                    top: 0,
+                    bottom: 0,
+                    right: distance - width,
+                    width: width,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xffc73332),
+                        foregroundColor: Colors.white,
+                        padding: EdgeInsets.zero,
+                        shape: const RoundedRectangleBorder(),
+                      ),
+                      onPressed: () {
+                        show(false);
+                        widget.remove?.call();
+                      },
+                      child: const FittedBox(child: Text('移除')),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
