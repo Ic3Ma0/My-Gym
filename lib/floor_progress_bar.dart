@@ -165,7 +165,6 @@ class _FloorEditorState extends State<FloorEditor> {
   TodayTraining get today => TodayTraining(rows, now);
   Set<String> plan = {};
   List<String> order = [];
-  bool sorting = false;
 
   List<String> get cards {
     final visible = {
@@ -184,10 +183,14 @@ class _FloorEditorState extends State<FloorEditor> {
     if (from == to || planning || closing) return;
     final next = cards;
     next.insert(to, next.removeAt(from));
-    saveLayout(plan, next);
+    saveLayout(plan, next, reordering: true);
   }
 
-  Future<void> saveLayout(Set<String> names, List<String> next) async {
+  Future<void> saveLayout(
+    Set<String> names,
+    List<String> next, {
+    bool reordering = false,
+  }) async {
     if (trainingDay(widget.currentTime()) != today.day) {
       setState(() => error = '日期已变化，请重新打开');
       return;
@@ -201,7 +204,7 @@ class _FloorEditorState extends State<FloorEditor> {
       await widget.store.save(today.day, names, order: next);
     } catch (_) {
       order = previous;
-      error = sorting ? '顺序未能保存，请重试' : '安排未能保存，请重试';
+      error = reordering ? '顺序未能保存，请重试' : '安排未能保存，请重试';
       return;
     } finally {
       if (mounted) setState(() => savingPlan = false);
@@ -564,20 +567,20 @@ class _FloorEditorState extends State<FloorEditor> {
                     padding: EdgeInsets.symmetric(horizontal: w * .015),
                     child: Row(
                       children: [
-                        Expanded(
+                        const Expanded(
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
                             child: Text(
-                              sorting ? '拖动右侧调整顺序' : '今日训练',
-                              style: const TextStyle(
+                              '今日训练',
+                              style: TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                           ),
                         ),
-                        if (!sorting && unchanged && widget.insight != null)
+                        if (unchanged && widget.insight != null)
                           Tooltip(
                             message: widget.insight!,
                             triggerMode: TooltipTriggerMode.tap,
@@ -586,30 +589,17 @@ class _FloorEditorState extends State<FloorEditor> {
                               child: Icon(Icons.info_outline, size: 18),
                             ),
                           ),
-                        if (!sorting && names.length > 1 && !planError)
-                          IconButton(
-                            tooltip: '调整顺序',
-                            icon: const Icon(Icons.swap_vert_rounded, size: 22),
-                            color: c.tertiary,
-                            onPressed:
-                                planning || writes > 0 || closing || inset > 0
-                                ? null
-                                : () => setState(() => sorting = true),
+                        TextButton(
+                          onPressed: planning || writes > 0 ? null : arrange,
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            foregroundColor: c.tertiary,
                           ),
-                        if (!sorting)
-                          TextButton(
-                            onPressed: planning || writes > 0 ? null : arrange,
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              foregroundColor: c.tertiary,
-                            ),
-                            child: Text(
-                              planError ? '重试安排' : '安排动作',
-                              style: const TextStyle(fontSize: 13),
-                            ),
+                          child: Text(
+                            planError ? '重试安排' : '安排动作',
+                            style: const TextStyle(fontSize: 13),
                           ),
+                        ),
                         IconButton.filledTonal(
                           tooltip: '关闭',
                           onPressed: close,
@@ -678,36 +668,34 @@ class _FloorEditorState extends State<FloorEditor> {
                       style: TextStyle(color: c.error, fontSize: 12),
                     ),
                   Expanded(
-                    child: sorting
-                        ? ReorderableListView(
-                            buildDefaultDragHandles: false,
-                            onReorderItem: reorder,
-                            proxyDecorator: (child, index, animation) =>
-                                Material(
-                                  type: MaterialType.transparency,
-                                  child: child,
-                                ),
-                            children: [
-                              for (final (i, name) in names.indexed)
-                                group(
-                                  name,
-                                  groups[name] ?? const [],
-                                  w,
-                                  sortIndex: i,
-                                ),
-                            ],
-                          )
-                        : SingleChildScrollView(
-                            controller: scroll,
-                            physics: const ClampingScrollPhysics(),
-                            padding: const EdgeInsets.only(bottom: 6),
-                            child: Column(
-                              children: [
-                                for (final name in names)
-                                  group(name, groups[name] ?? const [], w),
-                              ],
-                            ),
+                    child: ReorderableListView(
+                      scrollController: scroll,
+                      physics: const ClampingScrollPhysics(),
+                      padding: const EdgeInsets.only(bottom: 6),
+                      buildDefaultDragHandles: false,
+                      onReorderItem: reorder,
+                      proxyDecorator: (child, index, animation) => Material(
+                        type: MaterialType.transparency,
+                        child: child,
+                      ),
+                      children: [
+                        for (final (i, name) in names.indexed)
+                          group(
+                            name,
+                            groups[name] ?? const [],
+                            w,
+                            sortIndex:
+                                names.length > 1 &&
+                                    !planning &&
+                                    !planError &&
+                                    writes == 0 &&
+                                    !closing &&
+                                    inset == 0
+                                ? i
+                                : null,
                           ),
+                      ],
+                    ),
                   ),
                   if (inset == 0) ...[
                     const Divider(height: 12),
@@ -721,14 +709,10 @@ class _FloorEditorState extends State<FloorEditor> {
                         ),
                         onPressed: savingPlan
                             ? null
-                            : sorting
-                            ? () => setState(() => sorting = false)
                             : () => close(finish: true),
                         child: FittedBox(
                           child: Text(
-                            sorting
-                                ? '完成排序'
-                                : active == null
+                            active == null
                                 ? (widget.current == null ? '返回动作列表' : '返回训练')
                                 : '结束训练',
                           ),

@@ -97,23 +97,21 @@ void main() {
     final plan = _Plan({a, b, c});
     await open(t, log, plan);
     await tap(t, '今日训练');
-    await t.tap(find.byTooltip('调整顺序'));
-    await t.pumpAndSettle();
-    Future<void> drag(int index, double dy) async {
+    expect(find.byTooltip('调整顺序'), findsNothing);
+    Future<void> drag(String name, double dy) async {
       await t.timedDrag(
-        find.byIcon(Icons.drag_handle_rounded).at(index),
+        find.text(name).last,
         Offset(0, dy),
         const Duration(milliseconds: 500),
       );
       await t.pumpAndSettle();
     }
 
-    await drag(2, -96);
+    await drag(c, -96);
     expect(plan.savedOrder, [a, c, b]);
-    await drag(0, 180);
+    await drag(a, 180);
     expect(plan.savedOrder, [c, b, a]);
     expect(plan.names.toList(), [a, b, c]);
-    await tap(t, '完成排序');
     expect(find.byKey(const ValueKey('当前动作-$a')), findsOneWidget);
     await t.tap(find.byTooltip('关闭'));
     await t.pumpAndSettle();

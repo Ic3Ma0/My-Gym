@@ -103,17 +103,17 @@ void main() {
     );
     await t.pumpAndSettle();
     await tap(t, '今日训练');
-    await t.tap(find.byTooltip('调整顺序'));
-    await t.pumpAndSettle();
+    expect(find.byTooltip('调整顺序'), findsNothing);
     final list = find.byType(ReorderableListView);
-    await t.drag(list, const Offset(0, -340));
+    final edge = t.getRect(list).centerRight - const Offset(22, 0);
+    await t.dragFrom(edge, const Offset(0, -340));
     await t.pumpAndSettle();
     expect(find.text('坐姿腿屈伸').hitTestable(), findsOneWidget);
-    await t.drag(list, const Offset(0, 450));
+    await t.dragFrom(edge, const Offset(0, 450));
     await t.pumpAndSettle();
     plan.fail = true;
     await t.timedDrag(
-      find.byIcon(Icons.drag_handle_rounded).first,
+      find.text(a).last,
       const Offset(0, 100),
       const Duration(milliseconds: 500),
     );
@@ -123,7 +123,6 @@ void main() {
       t.getTopLeft(find.text(a).last).dy,
       lessThan(t.getTopLeft(find.text(b)).dy),
     );
-    await tap(t, '完成排序');
     expect(find.byTooltip('增加次数'), findsWidgets);
     await t.tap(find.byTooltip('再来一组'));
     await t.pumpAndSettle();
@@ -194,6 +193,7 @@ void main() {
     expect(find.bySemanticsLabel('25 kg'), findsNWidgets(3));
     expect(find.bySemanticsLabel('20 kg'), findsNWidgets(2));
     await t.ensureVisible(find.byTooltip('训练$b'));
+    await t.pumpAndSettle();
     await t.tap(find.byTooltip('训练$b'));
     await t.pumpAndSettle();
     await t.tap(find.text('今日训练'));
