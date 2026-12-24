@@ -17,6 +17,7 @@ class WeekView extends StatefulWidget {
   const WeekView({
     super.key,
     this.viewportHeight,
+    this.save,
     required this.rows,
     required this.data,
     required this.figure,
@@ -24,6 +25,7 @@ class WeekView extends StatefulWidget {
     required this.onTrainMuscle,
   });
   final double? viewportHeight;
+  final SaveHistory? save;
   final List<TrainingSet> rows;
   final TrainingOverview data;
   final DemoFigure figure;
@@ -148,46 +150,19 @@ class _WeekViewState extends State<WeekView>
     final rows = [for (final day in days) ...?h.days[day]];
     final month = index == 0 ? h.today : end;
     final c = Theme.of(context).colorScheme;
-    Widget stat(String value, String unit) => FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Text(
-            value,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(width: 4),
-          Text(unit, style: TextStyle(fontSize: 13, color: c.onSurfaceVariant)),
-        ],
-      ),
+    final volume = WeekVolume(
+      history: h,
+      start: start,
+      source: widget.rows,
+      save: widget.save,
     );
-    final stats = [
-      stat('$trained', '天'),
-      stat('${rows.length}', '组'),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (number, unit) in h.elapsedParts(start, 7))
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: stat(number, unit),
-              ),
-          ],
-        ),
-      ),
-    ];
     void go(int n) => setState(() => weeksAgo = n);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         reportCard(
           context,
-          padding: const EdgeInsets.fromLTRB(10, 0, 10, 2),
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
           Column(
             children: [
               Row(
@@ -222,55 +197,22 @@ class _WeekViewState extends State<WeekView>
                         child: dayTile(
                           h,
                           day,
-                          onTap: () => showTrainingDay(context, day, h),
+                          onTap: () => volume.open(context, initial: day),
                         ),
                       ),
                     ),
                 ],
               ),
-              Semantics(
-                container: true,
-                explicitChildNodes: true,
-                label: '${rows.length} 组 · $trained 个训练日',
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 40),
-                  child: LayoutBuilder(
-                    builder: (context, box) {
-                      if (MediaQuery.textScalerOf(context).scale(260) >
-                          box.maxWidth) {
-                        return Wrap(
-                          alignment: WrapAlignment.spaceEvenly,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 12,
-                          children: stats,
-                        );
-                      }
-                      return Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          for (final stat in stats) ...[
-                            if (stat != stats.first)
-                              Container(
-                                width: 1,
-                                height: 18,
-                                color: c.outlineVariant,
-                              ),
-                            Flexible(
-                              flex: stat == stats.last ? 4 : 2,
-                              child: stat,
-                            ),
-                          ],
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ),
             ],
           ),
         ),
         const SizedBox(height: 8),
-        WeekVolume(history: h, start: start),
+        Semantics(
+          container: true,
+          explicitChildNodes: true,
+          label: '${rows.length} 组 · $trained 个训练日',
+          child: volume,
+        ),
         const SizedBox(height: 8),
         MuscleCard(
           // Reserve the header, overview, volume, month and gutters at
