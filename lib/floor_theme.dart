@@ -51,7 +51,7 @@ class FloorTheme extends StatelessWidget {
             .copyWith(
               statusBarColor: Colors.transparent,
               systemNavigationBarColor: surface,
-              systemNavigationBarContrastEnforced: light ? null : false,
+              systemNavigationBarContrastEnforced: light,
               systemNavigationBarIconBrightness: light
                   ? Brightness.dark
                   : Brightness.light,

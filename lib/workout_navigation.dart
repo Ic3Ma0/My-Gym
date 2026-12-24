@@ -85,7 +85,7 @@ class WorkoutNavigation extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         systemNavigationBarColor: background,
-        systemNavigationBarContrastEnforced: dark ? false : null,
+        systemNavigationBarContrastEnforced: !dark,
         systemNavigationBarIconBrightness: dark
             ? Brightness.light
             : Brightness.dark,

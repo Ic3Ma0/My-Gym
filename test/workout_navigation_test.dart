@@ -71,6 +71,41 @@ void main() {
     });
   }
 
+  testWidgets('同一窗口切换主题时，底栏和个人中心均显式恢复浅色导航对比度', (t) async {
+    final platform = t.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.light;
+    await t.pumpWidget(
+      TrainingApp(
+        initialMode: ThemeMode.system,
+        gymStore: MemoryGym(),
+        log: MemoryLog(),
+        figureStore: MemoryFigureStore(),
+      ),
+    );
+    await t.pumpAndSettle();
+    Future<void> roundTrip() async {
+      for (final light in [true, false, true, false]) {
+        platform.platformBrightnessTestValue = light
+            ? Brightness.light
+            : Brightness.dark;
+        await t.pumpAndSettle();
+        final style = SystemChrome.latestStyle!;
+        expect(style.systemNavigationBarContrastEnforced, light);
+        expect(
+          style.systemNavigationBarIconBrightness,
+          light ? Brightness.dark : Brightness.light,
+        );
+      }
+    }
+
+    await roundTrip();
+    await t.tap(find.byTooltip('个人中心'));
+    await t.pumpAndSettle();
+    expect(bar, findsNothing);
+    await roundTrip();
+  });
+
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     testWidgets('底栏与手势区渲染同色，系统导航图标保持对比 $mode', (t) async {
       const key = ValueKey('navigation-frame');
@@ -96,7 +131,7 @@ void main() {
       final expected = dark ? const Color(0xff0d0d0f) : Colors.white;
       final overlay = SystemChrome.latestStyle!;
       expect(overlay.systemNavigationBarColor, expected);
-      expect(overlay.systemNavigationBarContrastEnforced, dark ? false : null);
+      expect(overlay.systemNavigationBarContrastEnforced, !dark);
       expect(
         overlay.systemNavigationBarIconBrightness,
         dark ? Brightness.light : Brightness.dark,
