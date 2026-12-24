@@ -143,7 +143,7 @@ class _HistoryDayState extends State<HistoryDay> {
     // Keep the stored precision when stepping. Only the label is rounded.
     final n = weight ? row.kg : row.reps.toDouble();
     final limit = weight ? options.toKg(999) : 999.0;
-    final delta = weight ? options.toKg(options.stepFor(row.exercise)) : 1.0;
+    final delta = weight ? options.stepFor(row.exercise) : 1.0;
     final unit = weight ? options.unit : '次';
     Widget button(int sign) {
       final stepped = (n + sign * delta).clamp(weight ? 0.0 : 1.0, limit);

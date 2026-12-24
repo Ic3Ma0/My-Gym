@@ -93,7 +93,7 @@ void main() {
     }
 
     Finder value(String text) => find.text(text, findRichText: true);
-    Future<void> open() async {
+    Future<void> open([GymOptions prefs = options]) async {
       await t.pumpWidget(const SizedBox.shrink());
       await t.pumpWidget(
         MaterialApp(
@@ -103,7 +103,7 @@ void main() {
             onSaveFigure: (_) async {},
             currentTime: () => DateTime(2026, 12, 24, 15),
             log: TrainingLog(directory: dir),
-            gymStore: MemoryGym()..options = options,
+            gymStore: MemoryGym()..options = prefs,
           ),
         ),
       );
@@ -119,12 +119,23 @@ void main() {
     await until(value('1 场'));
     final rows = await t.runAsync(() => log.read());
     expect(rows!.single.toJson(), evening.toJson());
-    await open();
-    await t.tap(find.byTooltip('增加重量'));
-    await until(value('93.18 lb'));
-    await t.tap(find.byTooltip('减少重量'));
-    await until(value('88.18 lb'));
-    expect((await t.runAsync(() => log.read()))!.single.kg, 40);
+    // Step sizes are in kg, as in quick logging. Only the label uses lb.
+    const custom = GymOptions(pounds: true, steps: {bench: 2.25});
+    for (final (prefs, kg, label) in [
+      (options, 45.0, '99.21 lb'),
+      (custom, 42.25, '93.15 lb'),
+    ]) {
+      await open(prefs);
+      expect(value('88.18 lb'), findsOneWidget);
+      await t.tap(find.byTooltip('增加重量'));
+      await until(value(label));
+      expect((await t.runAsync(() => log.read()))!.single.kg, kg);
+      await open(prefs);
+      expect(value(label), findsOneWidget);
+      await t.tap(find.byTooltip('减少重量'));
+      await until(value('88.18 lb'));
+      expect((await t.runAsync(() => log.read()))!.single.kg, 40);
+    }
     await t.tap(value('88.18 lb'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), '88.25');
