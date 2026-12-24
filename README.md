@@ -8,11 +8,11 @@
 <p align="center">记下重量和次数，自动开始组间倒计时。<br>练完看成绩单，周末回看各肌群练了几组。</p>
 
 <p align="center">
-  <a href="https://github.com/Ic3Ma0/My-Gym/releases/latest"><img src="docs/readme/platforms.svg" alt="v1.0.11 · Android 安装包 · iOS 源码" width="274"></a>
+  <a href="https://github.com/Ic3Ma0/My-Gym/releases/latest"><img src="docs/readme/platforms.svg" alt="v1.0.12 · Android 安装包 · iOS 源码" width="274"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/Ic3Ma0/My-Gym/releases/download/v1.0.11/My-Gym-12.apk" title="下载最新版 Android 安装包">下载 APK</a></strong> ·
+  <strong><a href="https://github.com/Ic3Ma0/My-Gym/releases/download/v1.0.12/My-Gym-13.apk" title="下载最新版 Android 安装包">下载 APK</a></strong> ·
   <a href="#快速上手">快速上手</a> ·
   <a href="#训练回顾与加重建议">训练回顾</a> ·
   <a href="https://github.com/Ic3Ma0/My-Gym/issues">反馈</a>
@@ -22,7 +22,7 @@
 
 ## 快速上手
 
-Android 用户在[最新发布页](https://github.com/Ic3Ma0/My-Gym/releases/latest)中选择 `My-Gym-12.apk`。升级前，先到「个人中心 → 数据管理 → 导出完整备份」保存 JSON 文件，再**直接覆盖安装，请勿先卸载**。
+Android 用户在[最新发布页](https://github.com/Ic3Ma0/My-Gym/releases/latest)中选择 `My-Gym-13.apk`。升级前，先到「个人中心 → 数据管理 → 导出完整备份」保存 JSON 文件，再**直接覆盖安装，请勿先卸载**。
 
 ### 今天练胸
 
