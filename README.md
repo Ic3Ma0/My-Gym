@@ -18,7 +18,7 @@
   <a href="https://github.com/Ic3Ma0/My-Gym/issues">反馈</a>
 </p>
 
-![平板杠铃卧推 20 kg × 8 次，记下第一组后开始 90 秒休息。Week 周报显示近 7 天练了 2 天，共 10 组。](docs/readme/training-flow.png)
+![平板杠铃卧推 20 kg × 8 次，记下第一组后开始 90 秒休息。Week 显示本周训练容量 12,760 kg，较上周同期下降 26.5%。](docs/readme/training-flow.png)
 
 ## 快速上手
 
@@ -44,10 +44,10 @@ Android 用户在[最新发布页](https://github.com/Ic3Ma0/My-Gym/releases/lat
 
 ## 训练回顾与加重建议
 
-打开 **Week** 看近 7 天的训练天数和肌群分布，点日期回看每一组。图中胸部练了 9 组，肩和三头各计 4.5 组，因为协同肌群每组计半组。
+本周练了 2 天、33 组，训练容量 12,760 kg，比上周同期少了 26.5%。在 **Week** 点「按天看」，再选一天，就能回看每一组。
 
 <p align="center">
-  <img src="docs/readme/review-week.png" width="316" alt="Week 周报显示近 7 天训练 2 天，共 10 组，约 66 分钟">
+  <img src="docs/readme/review-week.png" width="316" alt="Week 本周容量 12,760 kg，较上周同期下降 26.5%。肌群分布中胸部 13 组、肩部 9 组、二头 8.5 组">
   <img src="docs/readme/review-target.png" width="316" alt="Home 显示平板杠铃卧推 80 kg 已完成 24 次目标，Progress 显示工作重量提升 14%">
 </p>
 
