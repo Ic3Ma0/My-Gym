@@ -127,7 +127,7 @@ void main() {
     await tap('Week');
     await t.tap(find.bySemanticsLabel(RegExp('，训练日')));
     await t.pumpAndSettle();
-    expect(find.text('44.1 lb', findRichText: true), findsOneWidget);
+    expect(find.text('44.09 lb', findRichText: true), findsOneWidget);
     expect(find.text('8 次', findRichText: true), findsOneWidget);
     await tap('关闭');
     await t.ensureVisible(find.text('查看月历'));

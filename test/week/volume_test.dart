@@ -123,7 +123,7 @@ void main() {
     await tap(t, '按天看 ›');
     expect(find.text('66.1 lb'), findsNWidgets(2));
     await tap(t, '1/2 周四');
-    expect(find.text('22 lb', findRichText: true), findsOneWidget);
+    expect(find.text('22.05 lb', findRichText: true), findsOneWidget);
     expect(find.text('3 次', findRichText: true), findsOneWidget);
     await tap(t, '关闭');
     for (var i = 0; i < 2; i++) {
