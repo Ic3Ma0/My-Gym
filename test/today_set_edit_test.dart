@@ -129,7 +129,7 @@ void main() {
     await add(t);
     await exact(t, '次数', '6');
     log.wait = Completer<void>();
-    final p = t.getCenter(find.text('确认补记'));
+    final p = t.getCenter(find.text('补记一组'));
     await t.tapAt(p);
     await t.pump();
     await t.tapAt(p);
@@ -164,7 +164,7 @@ void main() {
     await t.pumpAndSettle();
     await exact(t, '重量', '0');
     await exact(t, '次数', '6');
-    await tap(t, '确认补记');
+    await tap(t, '补记一组');
     await t.tap(find.byTooltip('训练$down'));
     await t.pumpAndSettle();
     expect(log.rows.single.supplemental, isTrue);
@@ -199,7 +199,7 @@ void main() {
     expect(log.rows.last.reps, 12);
     await add(t, last: true);
     await exact(t, '重量', '22');
-    await tap(t, '确认补记');
+    await tap(t, '补记一组');
     expect(log.rows.first.workout, 'first');
     expect(log.rows.first.finished, now);
     expect(log.rows.first.kg, const GymOptions(pounds: true).toKg(22));

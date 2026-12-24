@@ -18,11 +18,12 @@ void main() {
     List<TrainingSet> rows,
     Future<void> Function(SetCorrection) save, {
     bool edit = false,
+    bool dark = false,
     GymOptions prefs = options,
   }) async {
     await t.pumpWidget(
       MaterialApp(
-        theme: buildBrandTheme(),
+        theme: dark ? ThemeData.dark() : buildBrandTheme(),
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
@@ -66,6 +67,60 @@ void main() {
     expect(find.byType(TodaySetEditor), findsOneWidget);
   }
 
+  for (final dark in [true, false]) {
+    testWidgets('补记并排控件，320宽大字、键盘、切换时间和场次 dark=$dark', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 568);
+      t.platformDispatcher.textScaleFactorTestValue = 1.7;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      addTearDown(t.view.resetDevicePixelRatio);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetViewInsets);
+      final now = DateTime.now();
+      SetCorrection? saved;
+      await open(
+        t,
+        [
+          TrainingSet(name, 10, 8, now, workout: 'session'),
+          TrainingSet(
+            name,
+            22.5,
+            9,
+            now.subtract(const Duration(microseconds: 1)),
+            workout: 'old',
+            finished: now,
+          ),
+        ],
+        (c) async => saved = c,
+        dark: dark,
+      );
+      expect(t.getCenter(weight).dy, t.getCenter(count).dy);
+      expect(t.getCenter(weight).dx, lessThan(t.getCenter(count).dx));
+      expect(find.text('补记一组'), findsOneWidget);
+      expect(find.text('取消'), findsNothing);
+      expect(find.textContaining('左右滑动'), findsNothing);
+      await step(t, '所属场次');
+      await t.tap(find.textContaining('已结束'));
+      await t.pumpAndSettle();
+      expect(t.widget<BenchWheel>(weight).value, 22.5);
+      await t.tap(count);
+      await t.pumpAndSettle();
+      t.view.viewInsets = const FakeViewPadding(bottom: 230);
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), '12');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      t.view.resetViewInsets();
+      await t.pumpAndSettle();
+      await t.tap(find.text('补记一组'));
+      await t.pumpAndSettle();
+      expect(saved!.addition!.workout, 'old');
+      expect(saved!.addition!.reps, 12);
+      expect(saved!.addition!.finished, now);
+      expect(t.takeException(), isNull);
+    });
+  }
+
   for (final editing in [true, false]) {
     testWidgets('${editing ? "修改" : "补记"}滑动重量次数、加减和重新读取，保留非整档及磅制精度', (t) async {
       late Directory dir;
@@ -99,7 +154,7 @@ void main() {
       expect(t.widget<BenchWheel>(count).value, 7);
       await step(t, '增加次数');
       expect(saved, isNull);
-      await t.tap(find.text(editing ? '保存修改' : '确认补记'));
+      await t.tap(find.text(editing ? '保存修改' : '补记一组'));
       await t.pumpAndSettle();
       await t.runAsync(() async {
         await log.saveCorrection(rows, saved!.apply(rows, DateTime.now()));
@@ -147,7 +202,7 @@ void main() {
     await t.tap(find.text('取消').last);
     await t.pumpAndSettle();
     expect(t.widget<BenchWheel>(weight).value, 0);
-    await t.tap(find.text('取消'));
+    await t.tap(find.byTooltip('关闭'));
     await t.pumpAndSettle();
     expect(find.byType(TodaySetEditor), findsNothing);
   });

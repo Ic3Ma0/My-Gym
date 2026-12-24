@@ -17,8 +17,10 @@ class BenchWheel extends StatefulWidget {
     required this.onChanged,
     this.onCenter,
     this.paired = false,
+    this.compactControl,
   });
   final bool paired;
+  final Widget? compactControl;
   final String label;
   final double value, min, max, step;
   final String Function(double) format;
@@ -163,77 +165,81 @@ class _BenchWheelState extends State<BenchWheel>
                   : null,
               onHorizontalDragEnd: (_) => release(),
               onHorizontalDragCancel: release,
-              child: SizedBox(
-                height: 56,
-                child: Center(
-                  child: AnimatedContainer(
-                    width: width,
+              child:
+                  widget.compactControl ??
+                  SizedBox(
                     height: 56,
-                    duration: reduced
-                        ? Duration.zero
-                        : const Duration(milliseconds: 120),
-                    curve: Curves.easeOutCubic,
-                    decoration: BoxDecoration(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: AnimatedBuilder(
-                      animation: snap,
-                      builder: (context, _) {
-                        final spacing = pressed
-                            ? width / (wide ? 7 : 5)
-                            : stride;
-                        return Stack(
-                          fit: StackFit.passthrough,
-                          alignment: Alignment.center,
-                          children: [
-                            Center(
-                              child: AnimatedContainer(
-                                duration: reduced
-                                    ? Duration.zero
-                                    : const Duration(milliseconds: 120),
-                                width: pressed ? spacing : stride * 1.22,
-                                height: 52,
-                                decoration: BoxDecoration(
-                                  color: colors.onSurface.withValues(
-                                    alpha: pressed
-                                        ? 0.14
-                                        : colors.brightness == Brightness.dark
-                                        ? 0.10
-                                        : .05,
+                    child: Center(
+                      child: AnimatedContainer(
+                        width: width,
+                        height: 56,
+                        duration: reduced
+                            ? Duration.zero
+                            : const Duration(milliseconds: 120),
+                        curve: Curves.easeOutCubic,
+                        decoration: BoxDecoration(
+                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: AnimatedBuilder(
+                          animation: snap,
+                          builder: (context, _) {
+                            final spacing = pressed
+                                ? width / (wide ? 7 : 5)
+                                : stride;
+                            return Stack(
+                              fit: StackFit.passthrough,
+                              alignment: Alignment.center,
+                              children: [
+                                Center(
+                                  child: AnimatedContainer(
+                                    duration: reduced
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 120),
+                                    width: pressed ? spacing : stride * 1.22,
+                                    height: 52,
+                                    decoration: BoxDecoration(
+                                      color: colors.onSurface.withValues(
+                                        alpha: pressed
+                                            ? 0.14
+                                            : colors.brightness ==
+                                                  Brightness.dark
+                                            ? 0.10
+                                            : .05,
+                                      ),
+                                      borderRadius: BorderRadius.circular(19),
+                                    ),
                                   ),
-                                  borderRadius: BorderRadius.circular(19),
                                 ),
-                              ),
-                            ),
-                            for (int i = -4; i <= 4; i++)
-                              if ((i - snap.value).abs() * spacing < width / 2)
-                                if (option(selected + i) case final v?)
-                                  Positioned(
-                                    key: ValueKey(i),
-                                    left:
-                                        width / 2 +
-                                        (i -
-                                                snap.value -
-                                                (i == 0 && !pressed
-                                                    ? 0.6
-                                                    : .5)) *
-                                            spacing,
-                                    width: i == 0 && !pressed
-                                        ? spacing * 1.2
-                                        : spacing,
-                                    top: 0,
-                                    bottom: 0,
-                                    child: slot(i, v),
-                                  ),
-                          ],
-                        );
-                      },
+                                for (int i = -4; i <= 4; i++)
+                                  if ((i - snap.value).abs() * spacing <
+                                      width / 2)
+                                    if (option(selected + i) case final v?)
+                                      Positioned(
+                                        key: ValueKey(i),
+                                        left:
+                                            width / 2 +
+                                            (i -
+                                                    snap.value -
+                                                    (i == 0 && !pressed
+                                                        ? 0.6
+                                                        : .5)) *
+                                                spacing,
+                                        width: i == 0 && !pressed
+                                            ? spacing * 1.2
+                                            : spacing,
+                                        top: 0,
+                                        bottom: 0,
+                                        child: slot(i, v),
+                                      ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
             ),
           );
         },

@@ -16,9 +16,11 @@ class SetValueStepper extends StatelessWidget {
     required this.format,
     required this.onChanged,
     this.toKg,
+    this.compact = false,
   });
 
   final String label, unit;
+  final bool compact;
   final double value, minimum, step;
   final String Function(double) format;
   final ValueChanged<double>? onChanged;
@@ -80,57 +82,104 @@ class SetValueStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onChanged != null;
-    final caption = toKg == null
-        ? label
-        : '$label · $unit    每档 ${format(step)} $unit';
-    final buttonStyle = IconButton.styleFrom(
-      minimumSize: const Size.square(48),
-      backgroundColor: context.floorColors.surfaceContainerHigh,
-      foregroundColor: context.floorColors.onSurface,
-      disabledBackgroundColor: context.floorColors.surfaceContainerHigh,
-      disabledForegroundColor: context.floorColors.outlineVariant,
+    final colors = context.floorColors;
+    final width = MediaQuery.sizeOf(context).width < 360 ? 36.0 : 44.0;
+    Widget button(bool add) {
+      final next = (value + (add ? step : -step)).clamp(
+        minimum,
+        double.infinity,
+      );
+      return IconButton(
+        style: IconButton.styleFrom(
+          minimumSize: Size(compact ? width : 48, 48),
+          padding: EdgeInsets.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          backgroundColor: compact
+              ? Colors.transparent
+              : colors.surfaceContainerHigh,
+          foregroundColor: colors.onSurface,
+          disabledBackgroundColor: compact
+              ? Colors.transparent
+              : colors.surfaceContainerHigh,
+          disabledForegroundColor: colors.outlineVariant,
+        ),
+        tooltip: '${add ? '增加' : '减少'}$label',
+        onPressed: enabled && next.isFinite && next != value
+            ? () => onChanged!(next)
+            : null,
+        icon: Icon(add ? Icons.add : Icons.remove),
+      );
+    }
+
+    final wheel = BenchWheel(
+      key: ValueKey('编辑$label'),
+      label: '$label（$unit）',
+      min: minimum,
+      value: value,
+      step: step,
+      format: format,
+      onChanged: onChanged,
+      onCenter: enabled ? () => exact(context) : null,
+      compactControl: !compact
+          ? null
+          : Material(
+              color: colors.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(14),
+              child: Row(
+                children: [
+                  button(false),
+                  Expanded(
+                    child: InkWell(
+                      onTap: enabled ? () => exact(context) : null,
+                      child: SizedBox(
+                        height: 54,
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text.rich(
+                              TextSpan(
+                                text: format(value),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.onSurface,
+                                  fontSize: 23,
+                                ),
+                                children: [
+                                  TextSpan(
+                                    text: ' $unit',
+                                    style: TextStyle(
+                                      color: colors.onSurfaceVariant,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  button(true),
+                ],
+              ),
+            ),
     );
+    if (compact) return wheel;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          caption,
-          style: TextStyle(color: context.floorColors.onSurfaceVariant),
+          toKg == null ? label : '$label · $unit    每档 ${format(step)} $unit',
+          style: TextStyle(color: colors.onSurfaceVariant),
         ),
         Row(
+          spacing: 6,
           children: [
-            IconButton(
-              style: buttonStyle,
-              tooltip: '减少$label',
-              onPressed: enabled && value > minimum
-                  ? () => onChanged!(
-                      (value - step).clamp(minimum, double.infinity),
-                    )
-                  : null,
-              icon: const Icon(Icons.remove),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: BenchWheel(
-                key: ValueKey('编辑$label'),
-                label: '$label（$unit）',
-                min: minimum,
-                value: value,
-                step: step,
-                format: format,
-                onChanged: onChanged,
-                onCenter: enabled ? () => exact(context) : null,
-              ),
-            ),
-            const SizedBox(width: 6),
-            IconButton(
-              style: buttonStyle,
-              tooltip: '增加$label',
-              onPressed: enabled && (value + step).isFinite
-                  ? () => onChanged!(value + step)
-                  : null,
-              icon: const Icon(Icons.add),
-            ),
+            button(false),
+            Expanded(child: wheel),
+            button(true),
           ],
         ),
       ],
