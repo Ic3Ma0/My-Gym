@@ -411,7 +411,7 @@ void main() {
     }
   });
 
-  testWidgets('320 宽大字号首页品牌单行，Me 使用个人轮廓', (t) async {
+  testWidgets('320 宽大字号首页品牌单行，设置齿轮与日期对齐', (t) async {
     await t.binding.setSurfaceSize(const Size(320, 667));
     addTearDown(() => t.binding.setSurfaceSize(null));
     t.platformDispatcher.textScaleFactorTestValue = 1.35;
@@ -448,14 +448,12 @@ void main() {
     expect(find.textContaining('天前'), findsNothing);
     expect(find.textContaining('二头'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('训练部位：.*二头')), findsOneWidget);
-    final avatar = find.byTooltip('个人中心');
+    final gear = find.byTooltip('个人中心');
     expect(find.byIcon(Icons.person_outline_rounded), findsNothing);
-    expect(t.getSize(avatar).shortestSide, greaterThanOrEqualTo(48));
-    expect(t.getCenter(avatar).dy, closeTo(t.getCenter(date).dy, .01));
-    expect(
-      t.getTopLeft(avatar).dx,
-      greaterThanOrEqualTo(t.getTopRight(date).dx),
-    );
+    expect(find.byIcon(Icons.settings_rounded), findsOneWidget);
+    expect(t.getSize(gear).shortestSide, greaterThanOrEqualTo(48));
+    expect(t.getCenter(gear).dy, closeTo(t.getCenter(date).dy, .01));
+    expect(t.getTopLeft(gear).dx, greaterThanOrEqualTo(t.getTopRight(date).dx));
     await t.tap(find.byTooltip('个人中心'));
     await t.pumpAndSettle();
     expect(find.text('个人中心'), findsOneWidget);

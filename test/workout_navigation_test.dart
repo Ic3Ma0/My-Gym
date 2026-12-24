@@ -93,8 +93,14 @@ void main() {
       final bounds = t.getRect(background);
       void checkHome() {
         check(t, 3);
+        final gear = find.byIcon(Icons.settings_rounded);
+        expect(t.getSize(find.byTooltip('个人中心')), const Size.square(48));
+        expect(
+          t.getSemantics(gear),
+          isSemantics(label: '设置', isButton: true, hasTapAction: true),
+        );
         expect(t.getRect(background), bounds);
-        expect(bounds, Rect.fromLTRB(0, 844 - inset - 74, 390, 844));
+        expect(bounds, Rect.fromLTRB(0, 844 - inset - 60, 390, 844));
         final box =
             t.widget<DecoratedBox>(background).decoration as BoxDecoration;
         expect(box.color, dark ? const Color(0xff1d1e21) : Colors.white);
@@ -109,7 +115,7 @@ void main() {
           final dest = find.widgetWithText(NavigationDestination, name);
           expect(
             t.getRect(dest),
-            Rect.fromLTWH(side + width * i, bounds.top, width, 74),
+            Rect.fromLTWH(side + width * i, bounds.top, width, 60),
           );
           expect(find.text(name).hitTestable(), findsOneWidget);
         }
@@ -119,7 +125,7 @@ void main() {
       }
 
       checkHome();
-      await t.tap(find.byTooltip('个人中心'));
+      await t.tapAt(t.getTopLeft(find.byTooltip('个人中心')) + const Offset(2, 2));
       await t.pumpAndSettle();
       expect(find.text('个人中心'), findsOneWidget);
       await t.pageBack();
@@ -151,7 +157,7 @@ void main() {
         final colors = context.floorColors;
         for (final (i, name) in labels.indexed) {
           final dest = find.widgetWithText(NavigationDestination, name);
-          expect(t.getSize(dest).width, closeTo(width, .5));
+          expect(t.getSize(dest), Size(width, 60));
           final semantics = t.getSemantics(dest);
           expect(semantics.label, contains(name));
           expect(
@@ -163,11 +169,28 @@ void main() {
           final color = index == i ? colors.tertiary : colors.onSurfaceVariant;
           expect(t.widget<Text>(find.text(name)).style!.color, color);
           if (i == 0 && index == 0) {
-            final mark = t.widget<Image>(find.byWidget(icon));
+            final logo = find.descendant(
+              of: dest,
+              matching: find.byType(Image),
+            );
+            final mark = t.widget<Image>(logo);
+            expect(
+              t.getTopLeft(find.text(name)).dy - t.getCenter(logo).dy,
+              closeTo(13, .1),
+            );
             expect(mark.image, brandLogo);
             expect(mark.color, context.accentGold);
           } else {
-            final glyph = t.widget<Icon>(find.byWidget(icon));
+            final glyphFinder = find.descendant(
+              of: dest,
+              matching: find.byType(Icon),
+            );
+            final glyph = t.widget<Icon>(glyphFinder);
+            expect(
+              t.getTopLeft(find.text(name)).dy -
+                  t.getBottomLeft(glyphFinder).dy,
+              closeTo(2.5, .1),
+            );
             expect(glyph.color, color);
             expect(
               glyph.icon,
