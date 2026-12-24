@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../design_system.dart';
 import '../session_report.dart';
 import '../training_log.dart';
+import '../training_log_recovery.dart';
 import '../workout.dart';
 import 'history_day.dart';
 import 'report.dart';
@@ -181,8 +182,10 @@ class WeekVolume extends StatelessWidget {
                 history.options,
                 history.figure,
               );
+            } on RestoredCorrection {
+              error = '保存失败，已保留原记录';
             } catch (_) {
-              error = '保存失败，已保留原记录，请重新打开后重试';
+              error = '保存失败，请重新打开核对记录';
             }
             if (context.mounted) update(() => busy = false);
           }
