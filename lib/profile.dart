@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import 'appearance.dart';
-import 'brand_theme.dart';
 import 'app_update.dart';
 import 'figure_picker.dart';
 import 'training_effects.dart';
@@ -128,49 +127,25 @@ class ProfileButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return IconButton(
-      tooltip: '个人中心',
-      onPressed: open,
-      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-      padding: const EdgeInsets.all(6),
-      icon: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: dark ? raisedPanel : const Color(0xfffffcf6),
-          border: Border.all(
-            color: gold.withValues(alpha: dark ? .55 : .85),
-            width: .85,
+    final colors = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: '个人中心',
+      child: IconButton(
+        onPressed: open,
+        style: IconButton.styleFrom(
+          minimumSize: const Size.square(36),
+          fixedSize: const Size.square(36),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
           ),
+          backgroundColor: colors.surfaceContainerHigh,
+          foregroundColor: colors.onSurface,
+          overlayColor: colors.onSurface,
         ),
-        child: CustomPaint(
-          size: const Size.square(36),
-          painter: _Portrait(dark ? bodyWhite : panel),
-        ),
+        icon: const Icon(Icons.settings_rounded, size: 23, semanticLabel: '设置'),
       ),
     );
   }
-}
-
-class _Portrait extends CustomPainter {
-  const _Portrait(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final ink = Paint()..color = color;
-    canvas.save();
-    canvas.scale(size.width / 36, size.height / 36);
-    canvas.drawCircle(const Offset(18, 12.5), 5.25, ink);
-    final shoulders = Path()
-      ..moveTo(7.5, 25)
-      ..cubicTo(9, 17.5, 27, 17.5, 28.5, 25)
-      ..cubicTo(29, 30.5, 7, 30.5, 7.5, 25)
-      ..close();
-    canvas.drawPath(shoulders, ink);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_Portrait old) => color != old.color;
 }
