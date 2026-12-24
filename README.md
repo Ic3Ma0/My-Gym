@@ -3,7 +3,7 @@
 <p align="center">
 <img alt="Floor 浅色与深色界面对照。左图是平板杠铃卧推，目标 3 组，重量 20 kg、次数 8。右图第一段亮起，显示第 1 组完成，倒计时 01:30。" src="docs/readme/floor-pair.png" width="628"/>
 </p>
-<p align="center"><strong><a href="https://github.com/Ic3Ma0/My-Gym/releases/download/v1.0.5/My-Gym-6.apk">下载 Android 安装包（APK）</a></strong>　·　<a href="https://github.com/Ic3Ma0/My-Gym/releases/latest">查看更新说明</a></p>
+<p align="center"><strong><a href="https://github.com/Ic3Ma0/My-Gym/releases/download/v1.0.10/My-Gym-11.apk">下载 Android 安装包（APK）</a></strong>　·　<a href="https://github.com/Ic3Ma0/My-Gym/releases/latest">查看更新说明</a></p>
 <p align="center">截图为 My Gym 预览版，界面可能与安装版略有不同。</p>
 <h2>今天练胸</h2>
 <p>选肌群，按手边的器械挑动作。上次推了多重，卡片上就有。</p>

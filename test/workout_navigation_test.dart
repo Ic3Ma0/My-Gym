@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forty_five_lb/brand_theme.dart';
 import 'package:forty_five_lb/figure_picker.dart';
+import 'package:forty_five_lb/floor_theme.dart';
 import 'package:forty_five_lb/main.dart';
 import 'package:forty_five_lb/training_log.dart';
 import 'package:forty_five_lb/workout_navigation.dart';
@@ -25,6 +27,65 @@ void main() {
   }
 
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets('Home 通栏贴底，安全区只避让一次，个人中心返回后位置稳定 $mode', (t) async {
+      final dark = mode == ThemeMode.dark;
+      final inset = dark ? 34.0 : 0.0;
+      final side = dark ? 12.0 : 0.0;
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(390, 844);
+      t.view.padding = FakeViewPadding(left: side, right: side, bottom: inset);
+      t.view.viewPadding = t.view.padding;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        TrainingApp(
+          initialMode: mode,
+          gymStore: MemoryGym(),
+          log: MemoryLog(),
+          figureStore: MemoryFigureStore(DemoFigure.male),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      final background = find
+          .ancestor(of: bar, matching: find.byType(DecoratedBox))
+          .first;
+      final bounds = t.getRect(background);
+      void checkHome() {
+        check(t, 3);
+        expect(t.getRect(background), bounds);
+        expect(bounds, Rect.fromLTRB(0, 844 - inset - 74, 390, 844));
+        final box =
+            t.widget<DecoratedBox>(background).decoration as BoxDecoration;
+        expect(box.color, dark ? const Color(0xff1d1e21) : Colors.white);
+        expect(box.borderRadius, isNull);
+        final border = box.border! as Border;
+        expect(border, Border(top: border.top));
+        expect(border.top.width, 0);
+        expect(border.top.style, BorderStyle.solid);
+        expect(t.widget<NavigationBar>(bar).indicatorColor, Colors.transparent);
+        final width = (390 - 2 * side) / 4;
+        for (final (i, name) in labels.indexed) {
+          final dest = find.widgetWithText(NavigationDestination, name);
+          expect(
+            t.getRect(dest),
+            Rect.fromLTWH(side + width * i, bounds.top, width, 74),
+          );
+          expect(find.text(name).hitTestable(), findsOneWidget);
+        }
+        final color = dark ? gold : const Color(0xff87641d);
+        expect(t.widget<Icon>(find.byIcon(Icons.home_rounded)).color, color);
+        expect(t.widget<Text>(find.text('Home')).style!.color, color);
+      }
+
+      checkHome();
+      await t.tap(find.byTooltip('个人中心'));
+      await t.pumpAndSettle();
+      expect(find.text('个人中心'), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      checkHome();
+    });
+
     testWidgets('窄屏大字四项等宽，位置、标题和高亮一致 $mode', (t) async {
       await t.binding.setSurfaceSize(const Size(320, 680));
       addTearDown(() => t.binding.setSurfaceSize(null));
@@ -45,16 +106,8 @@ void main() {
         check(t, index);
         final bounds = t.getRect(bar);
         final width = bounds.width / 4;
-        final highlight = find
-            .descendant(
-              of: find.byType(WorkoutNavigation),
-              matching: find.byType(PositionedDirectional),
-            )
-            .first;
-        expect(
-          t.getCenter(highlight).dx,
-          closeTo(t.getCenter(find.text(label)).dx, .5),
-        );
+        final context = t.element(bar);
+        final colors = context.floorColors;
         for (final (i, name) in labels.indexed) {
           final dest = find.widgetWithText(NavigationDestination, name);
           expect(t.getSize(dest).width, closeTo(width, .5));
@@ -66,6 +119,22 @@ void main() {
           );
           final item = t.widget<NavigationDestination>(dest);
           final icon = index == i ? item.selectedIcon ?? item.icon : item.icon;
+          final color = index == i ? colors.tertiary : colors.onSurfaceVariant;
+          expect(t.widget<Text>(find.text(name)).style!.color, color);
+          if (i == 0 && index == 0) {
+            final mark = t.widget<Image>(find.byWidget(icon));
+            expect(mark.image, brandLogo);
+            expect(mark.color, context.accentGold);
+          } else {
+            final glyph = t.widget<Icon>(find.byWidget(icon));
+            expect(glyph.color, color);
+            expect(
+              glyph.icon,
+              i == 3 && index == 3
+                  ? Icons.home_rounded
+                  : WorkoutTab.values[i].icon,
+            );
+          }
           final rect = t.getRect(find.text(name));
           expect(
             t.getCenter(find.byWidget(icon)).dx,

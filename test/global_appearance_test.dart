@@ -155,11 +155,9 @@ void main() {
     );
     await t.pumpAndSettle();
     await tap(t, find.text('Floor'));
-    await tap(t, find.text('添加动作'));
-    expect(find.text('训练记录'), findsOneWidget);
+    expect(find.text('添加动作'), findsNothing);
+    expect(find.text('训练记录'), findsNothing);
     checkProfile(false);
-    await t.pageBack();
-    await t.pumpAndSettle();
     await tap(t, find.text(name));
     checkProfile(false);
     expect(find.text('看指导'), findsOneWidget);

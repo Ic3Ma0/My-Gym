@@ -23,10 +23,15 @@ class _Log extends MemoryLog {
 void main() {
   late _Log log;
   setUp(() => log = _Log());
-  Future<void> open(WidgetTester t) async {
+  Future<void> open(
+    WidgetTester t, {
+    void Function(int?, bool)? onLeave,
+  }) async {
     await t.pumpWidget(
       MaterialApp(
         home: TrainingPage(
+          key: UniqueKey(),
+          onLeave: onLeave,
           log: log,
           figure: DemoFigure.male,
           initialExercise: name,
@@ -109,7 +114,14 @@ void main() {
     expect(log.rows.length, 2);
   });
   testWidgets('取消不改目标；目标调整只改变计划，换动作后能继续', (t) async {
-    await open(t);
+    int? destination;
+    await open(
+      t,
+      onLeave: (tab, finished) {
+        expect(finished, isFalse);
+        destination = tab;
+      },
+    );
     await tap(t, find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 自重 × 8 次')));
     final saved = log.rows.single;
     await goal(t, 3, 12, cancel: true);
@@ -129,7 +141,8 @@ void main() {
     await goal(t, 12, 1);
     await tap(t, find.text('下一个动作'));
     expect(find.byType(SnackBar), findsNothing);
-    await tap(t, find.widgetWithText(ActionChip, name));
+    expect(destination, 0);
+    await open(t);
     expect(
       find.bySemanticsLabel(RegExp('本场已完成 [0-9]+ 组，目标 1 组')),
       findsOneWidget,

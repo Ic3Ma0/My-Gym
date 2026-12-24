@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'brand_theme.dart';
@@ -27,6 +28,7 @@ class WorkoutNavigation extends StatelessWidget {
     BuildContext context,
     double barWidth,
   ) {
+    final colors = context.floorColors;
     final theme = Theme.of(context).navigationBarTheme.labelTextStyle;
     final style =
         theme?.resolve({WidgetState.selected}) ??
@@ -43,66 +45,73 @@ class WorkoutNavigation extends StatelessWidget {
     final size = 12 * ((width - 2) / measure.width).clamp(0.0, 1.0);
     measure.dispose();
     return WidgetStateProperty.resolveWith(
-      (states) => (theme?.resolve(states) ?? style).copyWith(fontSize: size),
+      (states) => (theme?.resolve(states) ?? style).copyWith(
+        fontSize: size,
+        color: states.contains(WidgetState.selected)
+            ? colors.tertiary
+            : colors.onSurfaceVariant,
+      ),
     );
   }
 
   @override
-  Widget build(BuildContext context) =>
-      SafeArea(top: false, child: _floor(context));
-  Widget _floor(BuildContext context) {
+  Widget build(BuildContext context) {
     final colors = context.floorColors;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 5, 12, 4),
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainer.withValues(alpha: .85),
-        border: Border.all(color: colors.onSurface.withValues(alpha: .09)),
-        borderRadius: BorderRadius.circular(34),
+    final background = colors.surfaceContainer;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        systemNavigationBarColor: background,
+        systemNavigationBarIconBrightness: colors.brightness == Brightness.light
+            ? Brightness.dark
+            : Brightness.light,
       ),
-      child: LayoutBuilder(
-        builder: (context, box) => Stack(
-          children: [
-            PositionedDirectional(
-              start: index * box.maxWidth / WorkoutTab.values.length,
-              top: 0,
-              bottom: 0,
-              width: box.maxWidth / WorkoutTab.values.length,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: context.accentGold.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(26),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: background,
+          border: Border(
+            top: BorderSide(
+              width: 0,
+              color: colors.onSurface.withValues(alpha: .12),
+            ),
+          ),
+        ),
+        // NavigationBar applies SafeArea inside its transparent Material.
+        child: LayoutBuilder(
+          builder: (context, box) => NavigationBar(
+            selectedIndex: index,
+            height: 74,
+            elevation: 0,
+            backgroundColor: Colors.transparent,
+            indicatorColor: Colors.transparent,
+            labelPadding: EdgeInsets.zero,
+            labelTextStyle: _labels(
+              context,
+              box.maxWidth - MediaQuery.paddingOf(context).horizontal,
+            ),
+            animationDuration: Duration.zero,
+            onDestinationSelected: onSelect,
+            destinations: [
+              for (final tab in WorkoutTab.values)
+                NavigationDestination(
+                  label: tab.label,
+                  icon: Icon(tab.icon, color: colors.onSurfaceVariant),
+                  selectedIcon: tab == WorkoutTab.floor
+                      ? Image(
+                          image: brandLogo,
+                          color: context.accentGold,
+                          width: 32,
+                          height: 30,
+                          excludeFromSemantics: true,
+                        )
+                      : Icon(
+                          tab == WorkoutTab.home
+                              ? Icons.home_rounded
+                              : tab.icon,
+                          color: colors.tertiary,
+                        ),
                 ),
-              ),
-            ),
-            NavigationBar(
-              selectedIndex: index,
-              height: 55,
-              elevation: 0,
-              labelPadding: EdgeInsets.zero,
-              labelTextStyle: _labels(context, box.maxWidth),
-              animationDuration: Duration.zero,
-              onDestinationSelected: onSelect,
-              destinations: [
-                for (final tab in WorkoutTab.values)
-                  NavigationDestination(
-                    label: tab.label,
-                    icon: tab == WorkoutTab.floor && index == tab.index
-                        ? Image(
-                            image: brandLogo,
-                            color: context.accentGold,
-                            width: 32,
-                            height: 30,
-                            excludeFromSemantics: true,
-                          )
-                        : Icon(tab.icon),
-                    selectedIcon: tab == WorkoutTab.home
-                        ? const Icon(Icons.home_rounded)
-                        : null,
-                  ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

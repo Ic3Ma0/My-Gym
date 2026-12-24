@@ -11,6 +11,43 @@ import 'package:material_ui/material_ui.dart';
 import 'memory_training_stores.dart';
 
 void main() {
+  void checkDate(WidgetTester t) {
+    final date = find.text('12月23日');
+    final week = find.text('周三');
+    final header = find.byType(FloorHeader);
+    final colors = Theme.of(t.element(header)).colorScheme;
+    final monthStyle = t.widget<Text>(date).style!;
+    final weekStyle = t.widget<Text>(week).style!;
+    expect(monthStyle.fontFamily, brandFont);
+    expect(monthStyle.fontSize, 16);
+    expect(monthStyle.fontWeight, FontWeight.w600);
+    expect(monthStyle.color, colors.onSurface);
+    expect(weekStyle.fontSize, 15);
+    expect(weekStyle.fontWeight, FontWeight.w500);
+    expect(weekStyle.color, colors.onSurfaceVariant);
+    final dot = find.descendant(
+      of: find.ancestor(of: date, matching: find.byType(Row)).first,
+      matching: find.byType(DecoratedBox),
+    );
+    final decoration = t.widget<DecoratedBox>(dot).decoration as BoxDecoration;
+    expect(decoration.shape, BoxShape.circle);
+    expect(decoration.color, colors.tertiary);
+    expect(t.getSize(dot), const Size.square(4));
+    final bounds = t.getRect(header);
+    final left = t.getRect(date);
+    final right = t.getRect(week);
+    expect(left.left, greaterThanOrEqualTo(bounds.left - .01));
+    expect(right.right, lessThanOrEqualTo(bounds.right + .01));
+    expect(right.right, closeTo(bounds.right, .01));
+    expect(left.right, lessThan(t.getRect(dot).left));
+    expect(t.getRect(dot).right, lessThan(right.left));
+    expect(left.center.dy, closeTo(right.center.dy, .01));
+    expect(t.getCenter(dot).dy, closeTo(left.center.dy, .01));
+    expect(find.bySemanticsLabel('12 月 23 日，周三'), findsOneWidget);
+    expect(find.bySemanticsLabel('12月23日'), findsNothing);
+    expect(find.bySemanticsLabel('周三'), findsNothing);
+  }
+
   testWidgets('日期与标题同行，选中肌群独立填色，结果条数随选择变化', (t) async {
     await t.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -20,7 +57,7 @@ void main() {
         home: NavigationHome(
           figure: DemoFigure.male,
           onSaveFigure: (_) async {},
-          currentTime: () => DateTime(2026, 12, 22, 10),
+          currentTime: () => DateTime(2026, 12, 23, 10),
           log: MemoryLog(),
           gymStore: gym,
         ),
@@ -34,9 +71,17 @@ void main() {
     await t.pumpAndSettle();
     await tap('Floor');
     final title = find.text('今日训练');
-    final date = find.text('12月22日 · 周二');
+    final date = find.text('12月23日');
+    final week = find.text('周三');
+    checkDate(t);
     // Android must render solid glyphs independently of the rounded outline.
-    for (final label in [title, date, find.text('胸部'), find.text('添加动作')]) {
+    for (final label in [
+      title,
+      date,
+      week,
+      find.text('胸部'),
+      find.text('常用动作'),
+    ]) {
       final style = t.widget<Text>(label).style!;
       expect(style.foreground?.style ?? PaintingStyle.fill, PaintingStyle.fill);
       expect(style.color?.a, 1);
@@ -58,12 +103,25 @@ void main() {
         .map((p) => p.focus)
         .toSet();
     expect(highlighted(), isEmpty);
+    void noAdd() {
+      expect(find.textContaining('添加动作'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(FloorActions),
+          matching: find.byIcon(Icons.add_rounded),
+        ),
+        findsNothing,
+      );
+    }
+
+    noAdd();
     expect(find.text('清空'), findsNothing);
     await tap('胸部');
     expect(highlighted(), {TrainingFocus.chest});
     int count() => int.parse(
       t.widget<Text>(find.textContaining('筛选结果 ·')).data!.split(' ').last,
     );
+    noAdd();
     final single = count();
     expect(single, greaterThan(0));
     await tap('背部');
@@ -72,9 +130,64 @@ void main() {
     await tap('背部');
     expect(count(), single);
     await tap('清空');
+    noAdd();
     expect(find.text('常用动作'), findsOneWidget);
     expect(gym.options.floorSelection, isEmpty);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('$brightness 小屏大字日期换行靠右，只在筛选时显示可点击的清空', (t) async {
+      await t.binding.setSurfaceSize(const Size(320, 568));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await t.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(brightness: brightness),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: NavigationHome(
+            figure: DemoFigure.male,
+            currentTime: () => DateTime(2026, 12, 23, 10),
+            onSaveFigure: (_) async {},
+            gymStore: MemoryGym(),
+            log: MemoryLog(),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      Future<void> tap(String label) async {
+        await t.tap(find.text(label).hitTestable());
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(find.textContaining('添加动作'), findsNothing);
+      }
+
+      await tap('Floor');
+      checkDate(t);
+      final header = find.byType(FloorHeader);
+      final logo = find.descendant(of: header, matching: find.image(brandLogo));
+      expect(t.getRect(logo).left, closeTo(t.getRect(header).left, .01));
+      expect(
+        t.getRect(find.text('12月23日')).top,
+        greaterThanOrEqualTo(t.getRect(find.text('今日训练')).bottom),
+      );
+      final actions = find.byType(FloorActions);
+      expect(t.getSize(actions).height, t.getSize(find.text('常用动作')).height);
+      await tap('胸部');
+      final clear = find.widgetWithText(TextButton, '清空');
+      expect(t.getSize(clear).width, greaterThanOrEqualTo(48));
+      expect(t.getSize(clear).height, greaterThanOrEqualTo(48));
+      expect(
+        t.getRect(clear).overlaps(t.getRect(find.textContaining('筛选结果 ·'))),
+        isFalse,
+      );
+      await tap('清空');
+      expect(find.text('常用动作'), findsOneWidget);
+      expect(find.text('清空'), findsNothing);
+    });
+  }
 
   testWidgets('有训练草稿时横滑肌群不跳转，右端固定，减少动画下可选腹部', (t) async {
     await t.binding.setSurfaceSize(const Size(360, 760));

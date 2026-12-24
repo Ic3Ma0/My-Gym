@@ -125,8 +125,8 @@ void main() {
     }
 
     await tap(find.text('Floor'));
-    await tap(find.text('添加动作'));
-    await tap(find.widgetWithText(ActionChip, '平板杠铃卧推'));
+    expect(find.text('添加动作'), findsNothing);
+    await tap(find.text('平板杠铃卧推'));
     await tap(find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 80 kg × 8 次')));
     await tap(find.bySemanticsLabel(RegExp('记下第 [0-9]+ 组 · 80 kg × 8 次')));
     await tap(find.byTooltip('增加重量'));
