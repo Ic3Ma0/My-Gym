@@ -1,3 +1,7 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/brand_theme.dart';
 import 'package:forty_five_lb/figure_picker.dart';
@@ -67,7 +71,87 @@ void main() {
     });
   }
 
+  testWidgets('同一窗口切换主题时，底栏和个人中心均显式恢复浅色导航对比度', (t) async {
+    final platform = t.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.light;
+    await t.pumpWidget(
+      TrainingApp(
+        initialMode: ThemeMode.system,
+        gymStore: MemoryGym(),
+        log: MemoryLog(),
+        figureStore: MemoryFigureStore(),
+      ),
+    );
+    await t.pumpAndSettle();
+    Future<void> roundTrip() async {
+      for (final light in [true, false, true, false]) {
+        platform.platformBrightnessTestValue = light
+            ? Brightness.light
+            : Brightness.dark;
+        await t.pumpAndSettle();
+        final style = SystemChrome.latestStyle!;
+        expect(style.systemNavigationBarContrastEnforced, light);
+        expect(
+          style.systemNavigationBarIconBrightness,
+          light ? Brightness.dark : Brightness.light,
+        );
+      }
+    }
+
+    await roundTrip();
+    await t.tap(find.byTooltip('个人中心'));
+    await t.pumpAndSettle();
+    expect(bar, findsNothing);
+    await roundTrip();
+  });
+
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets('底栏与手势区渲染同色，系统导航图标保持对比 $mode', (t) async {
+      const key = ValueKey('navigation-frame');
+      const size = Size(393, 852);
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = size;
+      t.view.padding = const FakeViewPadding(top: 59, bottom: 34);
+      t.view.viewPadding = t.view.padding;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        RepaintBoundary(
+          key: key,
+          child: TrainingApp(
+            initialMode: mode,
+            gymStore: MemoryGym(),
+            log: MemoryLog(),
+            figureStore: MemoryFigureStore(DemoFigure.male),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final dark = mode == ThemeMode.dark;
+      final expected = dark ? const Color(0xff0d0d0f) : Colors.white;
+      final overlay = SystemChrome.latestStyle!;
+      expect(overlay.systemNavigationBarColor, expected);
+      expect(overlay.systemNavigationBarContrastEnforced, !dark);
+      expect(
+        overlay.systemNavigationBarIconBrightness,
+        dark ? Brightness.light : Brightness.dark,
+      );
+      final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(key));
+      final rgba = (await t.runAsync(() async {
+        final image = await boundary.toImage();
+        final bytes = await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        image.dispose();
+        return bytes!;
+      }))!;
+      // Sample beside the destinations and below them in the gesture inset.
+      for (final y in [788, 835]) {
+        final offset = (size.width.toInt() * y + 4) * 4;
+        expect(rgba.getUint32(offset), dark ? 0x0d0d0fff : 0xffffffff);
+      }
+    });
+
     testWidgets('Home 通栏贴底，安全区只避让一次，个人中心返回后位置稳定 $mode', (t) async {
       final dark = mode == ThemeMode.dark;
       final inset = dark ? 34.0 : 0.0;
@@ -93,11 +177,17 @@ void main() {
       final bounds = t.getRect(background);
       void checkHome() {
         check(t, 3);
+        final gear = find.byIcon(Icons.settings_rounded);
+        expect(t.getSize(find.byTooltip('个人中心')), const Size.square(48));
+        expect(
+          t.getSemantics(gear),
+          isSemantics(label: '设置', isButton: true, hasTapAction: true),
+        );
         expect(t.getRect(background), bounds);
-        expect(bounds, Rect.fromLTRB(0, 844 - inset - 74, 390, 844));
+        expect(bounds, Rect.fromLTRB(0, 844 - inset - 60, 390, 844));
         final box =
             t.widget<DecoratedBox>(background).decoration as BoxDecoration;
-        expect(box.color, dark ? const Color(0xff1d1e21) : Colors.white);
+        expect(box.color, dark ? const Color(0xff0d0d0f) : Colors.white);
         expect(box.borderRadius, isNull);
         final border = box.border! as Border;
         expect(border, Border(top: border.top));
@@ -109,7 +199,7 @@ void main() {
           final dest = find.widgetWithText(NavigationDestination, name);
           expect(
             t.getRect(dest),
-            Rect.fromLTWH(side + width * i, bounds.top, width, 74),
+            Rect.fromLTWH(side + width * i, bounds.top, width, 60),
           );
           expect(find.text(name).hitTestable(), findsOneWidget);
         }
@@ -119,7 +209,7 @@ void main() {
       }
 
       checkHome();
-      await t.tap(find.byTooltip('个人中心'));
+      await t.tapAt(t.getTopLeft(find.byTooltip('个人中心')) + const Offset(2, 2));
       await t.pumpAndSettle();
       expect(find.text('个人中心'), findsOneWidget);
       await t.pageBack();
@@ -151,7 +241,7 @@ void main() {
         final colors = context.floorColors;
         for (final (i, name) in labels.indexed) {
           final dest = find.widgetWithText(NavigationDestination, name);
-          expect(t.getSize(dest).width, closeTo(width, .5));
+          expect(t.getSize(dest), Size(width, 60));
           final semantics = t.getSemantics(dest);
           expect(semantics.label, contains(name));
           expect(
@@ -163,11 +253,28 @@ void main() {
           final color = index == i ? colors.tertiary : colors.onSurfaceVariant;
           expect(t.widget<Text>(find.text(name)).style!.color, color);
           if (i == 0 && index == 0) {
-            final mark = t.widget<Image>(find.byWidget(icon));
+            final logo = find.descendant(
+              of: dest,
+              matching: find.byType(Image),
+            );
+            final mark = t.widget<Image>(logo);
+            expect(
+              t.getTopLeft(find.text(name)).dy - t.getCenter(logo).dy,
+              closeTo(13, .1),
+            );
             expect(mark.image, brandLogo);
             expect(mark.color, context.accentGold);
           } else {
-            final glyph = t.widget<Icon>(find.byWidget(icon));
+            final glyphFinder = find.descendant(
+              of: dest,
+              matching: find.byType(Icon),
+            );
+            final glyph = t.widget<Icon>(glyphFinder);
+            expect(
+              t.getTopLeft(find.text(name)).dy -
+                  t.getBottomLeft(glyphFinder).dy,
+              closeTo(2.5, .1),
+            );
             expect(glyph.color, color);
             expect(
               glyph.icon,

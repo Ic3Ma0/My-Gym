@@ -5,19 +5,41 @@ import 'package:material_ui/material_ui.dart';
 import '../design_system.dart';
 import '../session_report.dart';
 import '../training_log.dart';
+import '../training_log_recovery.dart';
 import '../workout.dart';
+import 'history_day.dart';
 import 'report.dart';
 import 'style.dart';
 
+typedef SaveHistory = Future<List<TrainingSet>> Function(
+  List<TrainingSet> original,
+  List<TrainingSet> next,
+);
+
 class WeekVolume extends StatelessWidget {
-  const WeekVolume({super.key, required this.history, required this.start});
+  const WeekVolume({
+    super.key,
+    required this.history,
+    required this.start,
+    required this.source,
+    this.save,
+  });
+  final List<TrainingSet> source;
+  final SaveHistory? save;
   final ReportHistory history;
   final DateTime start;
 
   List<TrainingSet> sets(DateTime day) => history.days[day] ?? const [];
-  String format(double kg) => history.options
-      .weight(kg)
-      .replaceAllMapped(RegExp(r'\d(?=(\d{3})+(?:\.|$))'), (m) => '${m[0]},');
+  String format(double kg) {
+    final value = history.options.pounds
+        ? history.options.weight(kg)
+        : kg.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+    return value.replaceAllMapped(
+      RegExp(r'\d(?=(\d{3})+(?:\.|$))'),
+      (m) => '${m[0]},',
+    );
+  }
+
   String amount(double kg) => '${format(kg)} ${history.options.unit}';
 
   @override
@@ -81,17 +103,22 @@ class WeekVolume extends StatelessWidget {
         ],
       ),
     );
+    final compact = MediaQuery.sizeOf(context).width <= 360;
     final action = Text(
       '按天看 ›',
-      style: TextStyle(color: gold(context), fontWeight: FontWeight.w600),
+      style: TextStyle(
+        color: gold(context),
+        fontSize: compact ? 13 : 14,
+        fontWeight: FontWeight.w600,
+      ),
     );
     return reportCard(
       context,
-      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
-      onTap: () => open(context, past, value, base),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 11 : 15, vertical: 8),
+      onTap: () => open(context),
       LayoutBuilder(
         builder: (context, box) {
-          if (MediaQuery.textScalerOf(context).scale(290) > box.maxWidth) {
+          if (MediaQuery.textScalerOf(context).scale(260) > box.maxWidth) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -109,7 +136,7 @@ class WeekVolume extends StatelessWidget {
             children: [
               Expanded(flex: 5, child: metrics),
               Expanded(flex: 4, child: chart),
-              const SizedBox(width: 20),
+              SizedBox(width: compact ? 8 : 20),
               action,
             ],
           );
@@ -118,13 +145,16 @@ class WeekVolume extends StatelessWidget {
     );
   }
 
-  Future<void> open(
-    BuildContext context,
-    List<DateTime> days,
-    double value,
-    double base,
-  ) {
-    DateTime? selected;
+  Future<void> open(BuildContext context, {DateTime? initial}) {
+    final days = [
+      for (var i = 0; i < 7; i++)
+        if (!shiftDay(start, i).isAfter(history.today)) shiftDay(start, i),
+    ];
+    DateTime? selected = initial;
+    var current = history;
+    var snapshot = source;
+    var busy = false;
+    String? error;
     return showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
@@ -134,10 +164,46 @@ class WeekVolume extends StatelessWidget {
       builder: (context) => StatefulBuilder(
         builder: (context, update) {
           final day = selected;
-          void close() => Navigator.pop(context);
-          void back() => day == null ? close() : update(() => selected = null);
+          void close() {
+            if (!busy) Navigator.pop(context);
+          }
+
+          Future<void> commit(List<TrainingSet> next) async {
+            if (busy || save == null) return;
+            update(() {
+              busy = true;
+              error = null;
+            });
+            try {
+              snapshot = await save!(snapshot, next);
+              current = ReportHistory(
+                snapshot,
+                history.now,
+                history.options,
+                history.figure,
+              );
+            } on RestoredCorrection {
+              error = '保存失败，已保留原记录';
+            } catch (_) {
+              error = '保存失败，请重新打开核对记录';
+            }
+            if (context.mounted) update(() => busy = false);
+          }
+
+          void back() {
+            if (busy) return;
+            if (day == null || initial != null) {
+              close();
+              return;
+            }
+            update(() {
+              selected = null;
+              error = null;
+            });
+          }
+
           return PopScope(
-            canPop: day == null,
+            canPop: !busy && (day == null || initial != null),
             onPopInvokedWithResult: (popped, _) {
               if (!popped) back();
             },
@@ -173,21 +239,43 @@ class WeekVolume extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (error != null)
+                    Text(
+                      error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
                   Flexible(
                     child: SingleChildScrollView(
                       key: PageStorageKey(day ?? 'volume'),
-                      padding: const EdgeInsets.fromLTRB(15, 10, 15, 22),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: MediaQuery.sizeOf(context).width <= 360
+                            ? 9
+                            : 14,
+                        vertical: 10,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: day == null
                             ? daily(
                                 context,
                                 days,
-                                value,
-                                base,
+                                current,
                                 (d) => update(() => selected = d),
                               )
-                            : details(context, day),
+                            : [
+                                AbsorbPointer(
+                                  absorbing: busy,
+                                  child: HistoryDay(
+                                    day: day,
+                                    history: current,
+                                    source: snapshot,
+                                    amount: format,
+                                    commit: commit,
+                                  ),
+                                ),
+                              ],
                       ),
                     ),
                   ),
@@ -213,10 +301,12 @@ class WeekVolume extends StatelessWidget {
   List<Widget> daily(
     BuildContext context,
     List<DateTime> days,
-    double value,
-    double base,
+    ReportHistory report,
     ValueChanged<DateTime> select,
   ) {
+    List<TrainingSet> rows(DateTime day) => report.days[day] ?? const [];
+    final value = loadVolume(days.expand(rows));
+    final base = loadVolume(days.expand((d) => rows(shiftDay(d, -7))));
     String range(int offset) =>
         '${shortDate(shiftDay(days.first, offset))} – ${shortDate(shiftDay(days.last, offset))}';
     final caption = TextStyle(
@@ -247,7 +337,7 @@ class WeekVolume extends StatelessWidget {
                 onTap: () => select(day),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: dayRow(context, day, caption),
+                  child: dayRow(context, day, caption, rows(day)),
                 ),
               ),
             ],
@@ -259,14 +349,20 @@ class WeekVolume extends StatelessWidget {
     ];
   }
 
-  Widget dayRow(BuildContext context, DateTime day, TextStyle caption) {
-    final rows = sets(day);
+  Widget dayRow(
+    BuildContext context,
+    DateTime day,
+    TextStyle caption,
+    List<TrainingSet> rows,
+  ) {
     final summary = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('${shortDate(day)}　${rows.length} 组'),
+        Text('${shortDate(day)} ${weekday(day)}'),
         Text(
-          rows.isEmpty ? '休息' : displayExercises(rows).join('、'),
+          rows.isEmpty
+              ? '休息日'
+              : '${Workout.group(rows).length} 场 · ${rows.length} 组',
           style: caption,
         ),
       ],
@@ -298,46 +394,5 @@ class WeekVolume extends StatelessWidget {
         );
       },
     );
-  }
-
-  List<Widget> details(BuildContext context, DateTime day) {
-    final rows = sets(day);
-    if (rows.isEmpty) return [const Text('当天没有训练记录')];
-    final groups = {
-      for (final name in displayExercises(rows)) name: <TrainingSet>[],
-    };
-    for (final row in rows) {
-      groups[row.exercise]!.add(row);
-    }
-    final options = history.options;
-    final time = history
-        .elapsedParts(day, 1)
-        .map((p) => '${p.$1} ${p.$2}'.trim())
-        .join(' ');
-    return [
-      Text('${rows.length} 组 · ${amount(loadVolume(rows))} · $time'),
-      for (final entry in groups.entries) ...[
-        const SizedBox(height: 10),
-        reportCard(
-          context,
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              pair(entry.key, amount(loadVolume(entry.value)), style: heading),
-              for (final (i, set) in entry.value.indexed) ...[
-                if (i > 0) const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: pair(
-                    '第 ${i + 1} 组',
-                    '${options.weight(set.kg)} ${options.unit} × ${set.reps} 次',
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    ];
   }
 }

@@ -154,6 +154,10 @@ void main() {
   testWidgets('训练日详情按场次展示备注，没有备注的场次不占位', (t) async {
     await mount(t, records: [rows[1].noted('最后一组稍慢'), rows[2], rows[3]]);
     await tap(t, find.bySemanticsLabel(RegExp('2025 年 1 月 3 日')));
+    expect(find.textContaining('第 2 场'), findsNothing);
+    await tap(t, find.text('关闭'));
+    await tap(t, find.text('查看月历'));
+    await tap(t, find.textContaining('3 组 ·'));
     expect(find.textContaining('训练备注'), findsOneWidget);
     final note = find.text('训练备注：最后一组稍慢');
     expect(
@@ -222,7 +226,7 @@ void main() {
     expect(t.widget<BodyMap>(find.byType(BodyMap)).counts[Muscle.back], 1);
     await tap(t, find.text('21'));
     expect(find.text('高位下拉'), findsOneWidget);
-    await tap(t, find.byType(CloseButton));
+    await tap(t, find.text('关闭'));
     await swipe(t, 140);
     expect(find.bySemanticsLabel('0 组 · 0 个训练日'), findsOneWidget);
     await swipe(t, 140);
@@ -232,10 +236,10 @@ void main() {
     await tap(t, find.text('12/9   –   12/15'));
     expect(find.text('12/30   –   1/5'), findsOneWidget);
     await tap(t, find.bySemanticsLabel(RegExp('2025 年 1 月 3 日')));
-    await tap(t, find.text('高位下拉'));
-    expect(find.textContaining('第 2 场'), findsNWidgets(2));
+    expect(find.text('高位下拉'), findsNWidgets(2));
+    expect(find.textContaining('第 2 场'), findsNothing);
     for (final kg in [30, 35, 40]) {
-      expect(find.text('$kg kg × 8 次'), findsOneWidget);
+      expect(find.text('$kg kg', findRichText: true), findsOneWidget);
     }
     expect(find.textContaining('999'), findsNothing);
   });
@@ -309,9 +313,8 @@ void main() {
     expect(find.bySemanticsLabel('1 组 · 1 个训练日'), findsOneWidget);
     await swipe(t, 140);
     await tap(t, find.text('29'));
-    await tap(t, find.text('高位下拉'));
-    expect(find.text('10 kg × 8 次'), findsOneWidget);
-    expect(find.text('20 kg × 8 次'), findsNothing);
+    expect(find.text('10 kg', findRichText: true), findsOneWidget);
+    expect(find.text('20 kg', findRichText: true), findsNothing);
   });
 
   testWidgets('八周无记录时可切换全部，趋势芯片跟随范围', (t) async {

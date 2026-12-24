@@ -67,8 +67,11 @@ class MonthDots extends StatelessWidget {
         ),
       ],
     );
+    final compact = MediaQuery.sizeOf(context).width <= 360;
     final dots = ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: cells.length > 35 ? 116 : 140),
+      constraints: BoxConstraints(
+        maxWidth: compact || cells.length > 35 ? 116 : 140,
+      ),
       child: GridView.count(
         shrinkWrap: true,
         primary: false,
@@ -99,11 +102,15 @@ class MonthDots extends StatelessWidget {
       child: reportCard(
         context,
         onTap: onTap,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 12 : 20,
+          vertical: 12,
+        ),
         LayoutBuilder(
           builder: (context, box) {
             if (box.maxWidth <
-                148 + MediaQuery.textScalerOf(context).scale(134)) {
+                (compact ? 124 : 148) +
+                    MediaQuery.textScalerOf(context).scale(134)) {
               return Column(
                 children: [summary, const SizedBox(height: 12), dots],
               );

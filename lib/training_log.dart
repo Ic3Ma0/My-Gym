@@ -2,9 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show mergeSort, mapEquals;
+import 'package:flutter/foundation.dart' show mergeSort, mapEquals, protected;
 
 import 'local_directory.dart';
+import 'training_log_recovery.dart';
 import 'today_training_plan.dart' show TodayTrainingPlan;
 import 'rest_notification.dart';
 import 'exercise_catalog.dart';
@@ -111,6 +112,21 @@ class TrainingLog {
 
   Future<List<TrainingSet>> read() async {
     final file = await _file();
+    final writer = _writer;
+    if (writer != null) {
+      await writer.open(file);
+    } else {
+      while (await LogWrite.interrupted(file)) {
+        // A failed edit may trigger both a refresh and a new page read.
+        // Let the active writer finish recovery before reading the log.
+        final owner = _writers[_writerPath];
+        if (owner == null) {
+          await _exclusive(() => _writer!.open(file));
+          break;
+        }
+        await owner.released.future;
+      }
+    }
     final raw = await file.exists()
         ? jsonDecode(await file.readAsString()) as List
         : [];
@@ -164,24 +180,34 @@ class TrainingLog {
   // A correction must keep ownership from read through both atomic writes.
   // Its own save calls may re-enter, but another screen must reload and retry.
   static final _writerKey = Object();
-  static final _writers = <String, Object>{};
+  static final _writers = <String, LogWrite>{};
+  String get _writerPath => directory?.absolute.path ?? '';
+  LogWrite? get _writer {
+    final owner = _writers[_writerPath];
+    return Zone.current[_writerKey] == owner ? owner : null;
+  }
 
   Future<T> withBackupLock<T>(Future<T> Function() operation) =>
       _exclusive(operation);
 
   Future<T> _exclusive<T>(Future<T> Function() write) async {
-    final path = directory?.absolute.path ?? '';
+    final path = _writerPath;
     final owner = _writers[path];
     if (owner != null) {
       if (Zone.current[_writerKey] == owner) return write();
       throw StateError('正在保存，请重试');
     }
-    final token = Object();
+    final token = LogWrite();
     _writers[path] = token;
     try {
       return await runZoned(write, zoneValues: {_writerKey: token});
     } finally {
-      _writers.remove(path);
+      try {
+        await token.close();
+      } finally {
+        _writers.remove(path);
+        token.released.complete();
+      }
     }
   }
 
@@ -196,8 +222,86 @@ class TrainingLog {
     List<TrainingSet> original,
     List<TrainingSet> next,
   ) async {
-    final latest = await read();
     final known = original.map((s) => s.eventId).whereType<String>().toSet();
+    var incoming = await _checkedIncoming(original, known);
+    final removed = known.difference(
+      next.map((s) => s.eventId).whereType<String>().toSet(),
+    );
+    if (removed.isNotEmpty) {
+      await stageEventRemoval(original, removed);
+      // The native inbox does not take the Dart writer lock. Revalidate the
+      // staged snapshot and include events that arrived during staging.
+      incoming = await _checkedIncoming(original, known);
+    }
+    final merged = [...next];
+    final seen = {...known, for (final row in next) ?row.eventId};
+    final pending = <TrainingSet>{};
+    final surviving = next.map(workoutKey).toSet();
+    // Each removed visit can pass its metadata to the first (newest)
+    // surviving event, even if that event appears during the final write.
+    final metadata = <String, List<TrainingSet>>{};
+    for (final old in original) {
+      if (old.note.isEmpty && old.finished == null) continue;
+      final id = workoutKey(old);
+      if (!surviving.contains(id)) (metadata[id] ??= []).add(old);
+    }
+
+    final writer = _writer!..correcting = true;
+    var written = false;
+    try {
+      while (true) {
+        final carriers = <TrainingSet>[];
+        for (final event in incoming) {
+          if (!seen.add(event.eventId!)) continue;
+          var row = event;
+          for (final old
+              in metadata.remove(workoutKey(event)) ?? const <TrainingSet>[]) {
+            if (old.note.isNotEmpty && row.note.isEmpty) {
+              row = row.noted(old.note);
+            }
+            if (old.finished case final end?) row = row.finish(end);
+          }
+          if (identical(row, event)) {
+            pending.add(event);
+          } else {
+            carriers.add(event);
+          }
+          final index = merged.indexWhere((s) => s.time.isBefore(row.time));
+          merged.insert(index < 0 ? merged.length : index, row);
+        }
+        // Leave unrelated native events in the inbox. Only a new metadata
+        // carrier needs another write, at most once per removed visit.
+        if (!written || carriers.isNotEmpty) {
+          await save(merged.where((row) => !pending.contains(row)).toList());
+          written = true;
+        }
+        // A native writer may have appended events during any await above.
+        // Keep the caller's unchanged row identities for subsequent edits.
+        incoming = (await read())
+            .where((row) => row.eventId != null && !seen.contains(row.eventId))
+            .toList();
+        if (incoming.isEmpty) {
+          await writer.commit();
+          return merged;
+        }
+      }
+    } catch (error) {
+      if (writer.active &&
+          await writer.recover() &&
+          error is FileSystemException) {
+        throw RestoredCorrection(error);
+      }
+      rethrow;
+    } finally {
+      writer.correcting = false;
+    }
+  }
+
+  Future<List<TrainingSet>> _checkedIncoming(
+    List<TrainingSet> original,
+    Set<String> known,
+  ) async {
+    final latest = await read();
     final incoming = latest
         .where((s) => s.eventId != null && !known.contains(s.eventId))
         .toList();
@@ -226,26 +330,21 @@ class TrainingLog {
         )) {
       throw StateError('记录已更新，请重新打开');
     }
-    final removed = known.difference(
-      next.map((s) => s.eventId).whereType<String>().toSet(),
-    );
-    if (removed.isNotEmpty) {
-      // Stage inbox-only rows in the durable log first. If the final rename
-      // fails, the original row still wins over its inbox suppression marker.
-      await save(original);
-      final inbox = Directory('${(await _file()).parent.path}/lock-sets');
-      for (final id in removed) {
-        await _removed(inbox, id).create(recursive: true);
-      }
+    return incoming;
+  }
+
+  @protected
+  Future<void> stageEventRemoval(
+    List<TrainingSet> original,
+    Set<String> removed,
+  ) async {
+    // Stage inbox-only rows in the durable log first. If the final rename
+    // fails, the original row still wins over its inbox suppression marker.
+    await save(original);
+    final inbox = Directory('${(await _file()).parent.path}/lock-sets');
+    for (final id in removed) {
+      await _removed(inbox, id).create(recursive: true);
     }
-    final merged = [...next];
-    for (final row in incoming) {
-      final index = merged.indexWhere((s) => s.time.isBefore(row.time));
-      merged.insert(index < 0 ? merged.length : index, row);
-    }
-    // Leave unseen native events in the inbox until the next normal save.
-    await save(next);
-    return merged;
   }
 
   Future<void> save(List<TrainingSet> sets) => _exclusive(() => _save(sets));
@@ -276,11 +375,12 @@ class TrainingLog {
 
   Future<void> _save(List<TrainingSet> sets) async {
     final file = await _file();
+    final writer = _writer!;
+    await writer.open(file);
+    final payload = jsonEncode(sets.map((s) => s.toJson()).toList());
+    if (writer.correcting) await writer.prepare(payload);
     final pending = File('${file.path}.tmp');
-    await pending.writeAsString(
-      jsonEncode(sets.map((s) => s.toJson()).toList()),
-      flush: true,
-    );
+    await pending.writeAsString(payload, flush: true);
     await pending.rename(file.path);
     if (RestNotification.enabled && directory == null && sets.isNotEmpty) {
       final latest = sets.first.workout;
@@ -292,6 +392,16 @@ class TrainingLog {
         });
       }
     }
+    // Until commit these files are the only independent copy of events
+    // arriving during the correction. read() deduplicates them by ID.
+    if (writer.correcting) {
+      writer.afterCommit = () => _clearEvents(file, sets);
+    } else {
+      await _clearEvents(file, sets);
+    }
+  }
+
+  Future<void> _clearEvents(File file, List<TrainingSet> sets) async {
     // Notification actions are independent files until their exact event is in the log.
     for (final id in sets.map((s) => s.eventId).whereType<String>().toSet()) {
       if (!RegExp(r'^[a-zA-Z0-9-]+$').hasMatch(id)) continue;

@@ -77,22 +77,23 @@ void main() {
     ]);
     expect(find.text('12,760'), findsOneWidget);
     expect(find.text('较上周同期 -26.5%'), findsOneWidget);
-    expect(find.text('约10'), findsOneWidget);
-    expect(find.text('小时'), findsOneWidget);
-    expect(find.text('分钟'), findsOneWidget);
+    expect(find.text('约10'), findsNothing);
+    expect(find.text('小时'), findsNothing);
+    expect(find.text('分钟'), findsNothing);
     await tap(t, '按天看 ›');
     expect(find.text('12/30 – 1/2'), findsOneWidget);
     expect(find.text('12,760 kg'), findsOneWidget);
     expect(find.text('上周同期 12/23 – 12/26　17,360 kg'), findsOneWidget);
-    expect(find.text('休息'), findsOneWidget);
+    expect(find.text('休息日'), findsOneWidget);
     expect(find.text('11,000 kg'), findsOneWidget);
-    expect(find.text('杠铃深蹲'), findsOneWidget);
-    await tap(t, '12/31　0 组');
+    expect(find.text('1 场 · 11 组'), findsOneWidget);
+    await tap(t, '12/31 周二');
     expect(find.text('当天没有训练记录'), findsOneWidget);
     await tap(t, '‹ 返回');
-    await tap(t, '12/30　11 组');
-    expect(find.text('第 11 组'), findsOneWidget);
-    expect(find.text('100 kg × 10 次'), findsNWidgets(11));
+    await tap(t, '12/30 周一');
+    expect(find.text('11'), findsOneWidget);
+    expect(find.text('100 kg', findRichText: true), findsNWidgets(11));
+    expect(find.text('10 次', findRichText: true), findsNWidgets(11));
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(find.text('按天看容量'), findsOneWidget);
@@ -104,8 +105,8 @@ void main() {
     await tap(t, '按天看 ›');
     expect(find.text('12/23 – 12/29'), findsOneWidget);
     expect(find.text('上周同期 12/16 – 12/22　1,000 kg'), findsOneWidget);
-    expect(find.text('12/29　1 组'), findsOneWidget);
-    await tap(t, '12/29　1 组');
+    expect(find.text('12/29 周日'), findsOneWidget);
+    await tap(t, '12/29 周日');
     await tap(t, '关闭');
     expect(find.text('按天看容量'), findsNothing);
     await t.drag(find.text('18,000'), const Offset(-230, 0));
@@ -121,8 +122,9 @@ void main() {
     expect(find.textContaining('%'), findsNothing);
     await tap(t, '按天看 ›');
     expect(find.text('66.1 lb'), findsNWidgets(2));
-    await tap(t, '1/2　1 组');
-    expect(find.text('22 lb × 3 次'), findsOneWidget);
+    await tap(t, '1/2 周四');
+    expect(find.text('22.05 lb', findRichText: true), findsOneWidget);
+    expect(find.text('3 次', findRichText: true), findsOneWidget);
     await tap(t, '关闭');
     for (var i = 0; i < 2; i++) {
       await t.tap(find.byTooltip('上一周'));
@@ -132,6 +134,6 @@ void main() {
       if (i == 0) expect(find.bySemanticsLabel('1 组 · 1 个训练日'), findsOneWidget);
     }
     await tap(t, '按天看 ›');
-    expect(find.text('休息'), findsNWidgets(7));
+    expect(find.text('休息日'), findsNWidgets(7));
   });
 }

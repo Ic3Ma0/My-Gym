@@ -54,16 +54,41 @@ class WorkoutNavigation extends StatelessWidget {
     );
   }
 
+  // The transparent Material indicator still reserves 32 px of height.
+  Widget _icon(WorkoutTab tab, Color color, {bool selected = false}) =>
+      Transform.translate(
+        offset: const Offset(0, 3),
+        child: selected && tab == WorkoutTab.floor
+            ? Image(
+                image: brandLogo,
+                color: color,
+                width: 32,
+                height: 30,
+                excludeFromSemantics: true,
+              )
+            : Icon(
+                selected && tab == WorkoutTab.home
+                    ? Icons.home_rounded
+                    : tab.icon,
+                color: color,
+              ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final colors = context.floorColors;
-    final background = colors.surfaceContainer;
+    final dark = colors.brightness == Brightness.dark;
+    final background = dark
+        ? Theme.of(context).navigationBarTheme.backgroundColor ??
+              colors.surfaceContainer
+        : colors.surfaceContainer;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         systemNavigationBarColor: background,
-        systemNavigationBarIconBrightness: colors.brightness == Brightness.light
-            ? Brightness.dark
-            : Brightness.light,
+        systemNavigationBarContrastEnforced: !dark,
+        systemNavigationBarIconBrightness: dark
+            ? Brightness.light
+            : Brightness.dark,
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -79,11 +104,11 @@ class WorkoutNavigation extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) => NavigationBar(
             selectedIndex: index,
-            height: 74,
+            height: 60,
             elevation: 0,
             backgroundColor: Colors.transparent,
             indicatorColor: Colors.transparent,
-            labelPadding: EdgeInsets.zero,
+            labelPadding: const EdgeInsets.only(bottom: 3),
             labelTextStyle: _labels(
               context,
               box.maxWidth - MediaQuery.paddingOf(context).horizontal,
@@ -94,21 +119,14 @@ class WorkoutNavigation extends StatelessWidget {
               for (final tab in WorkoutTab.values)
                 NavigationDestination(
                   label: tab.label,
-                  icon: Icon(tab.icon, color: colors.onSurfaceVariant),
-                  selectedIcon: tab == WorkoutTab.floor
-                      ? Image(
-                          image: brandLogo,
-                          color: context.accentGold,
-                          width: 32,
-                          height: 30,
-                          excludeFromSemantics: true,
-                        )
-                      : Icon(
-                          tab == WorkoutTab.home
-                              ? Icons.home_rounded
-                              : tab.icon,
-                          color: colors.tertiary,
-                        ),
+                  icon: _icon(tab, colors.onSurfaceVariant),
+                  selectedIcon: _icon(
+                    tab,
+                    tab == WorkoutTab.floor
+                        ? context.accentGold
+                        : colors.tertiary,
+                    selected: true,
+                  ),
                 ),
             ],
           ),
