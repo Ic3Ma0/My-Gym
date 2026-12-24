@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show mergeSort, mapEquals;
 
 import 'local_directory.dart';
+import 'today_training_plan.dart' show TodayTrainingPlan;
 import 'rest_notification.dart';
 import 'exercise_catalog.dart';
 import 'workout.dart' show Workout, workoutKey;
@@ -102,6 +103,7 @@ class TrainingSet {
 class TrainingLog {
   const TrainingLog({this.directory});
   final Directory? directory;
+  TodayTrainingPlan get todayPlan => TodayTrainingPlan(directory: directory);
   Future<File> _file() async {
     final dir = directory ?? await localDirectory();
     return File('${dir.path}/training-sets-v1.json');

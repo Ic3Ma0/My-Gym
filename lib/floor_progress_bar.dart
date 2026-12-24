@@ -248,10 +248,22 @@ class _FloorEditorState extends State<FloorEditor> {
   }
 
   bool loadingPlan = true, planError = false, savingPlan = false;
+  late Future<void> planRead;
+  // A route can be rebuilt while storage is unavailable. Keep the snapshot
+  // with its log, never across training days.
+  static final _repairs = Expando<({DateTime day, TodayArrangement layout})>();
+  TodayArrangement? get restorePlan {
+    final repair = _repairs[widget.log];
+    return repair != null && repair.day == trainingDay(now)
+        ? repair.layout
+        : null;
+  }
+
   bool get planning => loadingPlan || savingPlan;
+  bool get editsLocked => closing || savingPlan || restorePlan != null;
 
   void reorder(int from, int to) {
-    if (from == to || planning || closing) return;
+    if (from == to || planning || planError || closing) return;
     final next = cards;
     next.insert(to, next.removeAt(from));
     saveLayout(plan, next, reordering: true);
@@ -296,11 +308,40 @@ class _FloorEditorState extends State<FloorEditor> {
   @override
   void initState() {
     super.initState();
-    loadPlan();
+    planRead = loadPlan();
+  }
+
+  // If a log write and its compensating plan write both fail, do not
+  // reload the half-committed layout or let a new edit overwrite it.
+  Future<bool> restoreLayout(TodayArrangement before) async {
+    final log = widget.log;
+    _repairs[log] = (day: today.day, layout: before);
+    final saved = await saveLayout(
+      before.names,
+      before.order,
+      hidden: before.removed,
+    );
+    if (saved) _repairs[log] = null;
+    if (!mounted) return saved;
+    setState(() {
+      planError = !saved;
+      if (!saved) {
+        plan = before.names;
+        order = before.order;
+        removed = before.removed;
+        error = '未能保存，原安排待恢复，请重试安排';
+      }
+    });
+    if (!saved) widget.onPlanned?.call(today.day, before);
+    return saved;
   }
 
   Future<void> loadPlan() async {
     try {
+      if (restorePlan case final before?) {
+        await restoreLayout(before);
+        return;
+      }
       final layout = await widget.store.layout(now);
       if (mounted) {
         setState(() {
@@ -321,7 +362,8 @@ class _FloorEditorState extends State<FloorEditor> {
     if (planning || closing || writes > 0) return;
     if (planError) {
       setState(() => loadingPlan = true);
-      await loadPlan();
+      planRead = loadPlan();
+      await planRead;
       return;
     }
     final selected = await Navigator.push<Set<String>>(
@@ -363,7 +405,7 @@ class _FloorEditorState extends State<FloorEditor> {
   );
 
   Future<void> supplement(String name) async {
-    if (writes > 0 || closing || savingPlan) return;
+    if (writes > 0 || editsLocked) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -462,7 +504,7 @@ class _FloorEditorState extends State<FloorEditor> {
     int? reps,
   }) {
     final row = line.row;
-    if (line.leaving || !rows.contains(row) || closing || savingPlan) return;
+    if (line.leaving || !rows.contains(row) || editsLocked) return;
     if (!copy &&
         !remove &&
         (kg ?? row.kg) == row.kg &&
@@ -543,7 +585,7 @@ class _FloorEditorState extends State<FloorEditor> {
   Timer? exitTimer;
 
   Future<void> removeGroup(String name) async {
-    if (closing || writes > 0 || savingPlan) return;
+    if (closing || writes > 0 || planning || planError) return;
     final sets =
         today.actual[name]?.reversed
             .where((r) => workoutKey(r) == sessionId)
@@ -558,9 +600,7 @@ class _FloorEditorState extends State<FloorEditor> {
     final before = TodayArrangement(plan, order, removed);
     final scheduled = current == name || plan.contains(name);
     if (scheduled) {
-      if (planning ||
-          planError ||
-          !await saveLayout(
+      if (!await saveLayout(
             {...plan}..remove(name),
             order,
             hidden: {...removed, name},
@@ -591,12 +631,7 @@ class _FloorEditorState extends State<FloorEditor> {
       setState(() => exiting = null);
       if (!scheduled) return;
       final failure = error;
-      if (await saveLayout(
-            before.names,
-            before.order,
-            hidden: before.removed,
-          ) &&
-          mounted) {
+      if (await restoreLayout(before) && mounted) {
         setState(() => error = failure);
       }
     }
@@ -611,7 +646,7 @@ class _FloorEditorState extends State<FloorEditor> {
     if (closing || savingPlan) return;
     FocusScope.of(context).unfocus();
     await Future<void>.microtask(() {});
-    if (!mounted || closing) return;
+    if (!mounted || closing || savingPlan) return;
     setState(() => closing = true);
     final version = revision;
     await pending;
@@ -620,8 +655,29 @@ class _FloorEditorState extends State<FloorEditor> {
       setState(() => closing = false);
       return;
     }
+    if (restorePlan case final before?) {
+      final restored = await restoreLayout(before);
+      if (!mounted) return;
+      if (!restored) {
+        // Yesterday's arrangement must not be written over a new day.
+        if (trainingDay(widget.currentTime()) != today.day) {
+          Navigator.pop(context);
+        } else {
+          setState(() => closing = false);
+        }
+        return;
+      }
+    }
     if (!finish || active == null) {
       Navigator.pop(context, select);
+      return;
+    }
+    // Final ranks depend on the stored order, even when Finish is the
+    // first interaction after opening the panel.
+    await planRead;
+    if (!mounted) return;
+    if (planError) {
+      setState(() => closing = false);
       return;
     }
     try {
@@ -687,7 +743,12 @@ class _FloorEditorState extends State<FloorEditor> {
 
     final inset = MediaQuery.viewInsetsOf(context).bottom;
     return PopScope(
-      canPop: !savingPlan && !closing && writes == 0 && inset == 0,
+      canPop:
+          restorePlan == null &&
+          !savingPlan &&
+          !closing &&
+          writes == 0 &&
+          inset == 0,
       child: Padding(
         padding: EdgeInsets.only(bottom: inset),
         child: Material(
@@ -761,9 +822,9 @@ class _FloorEditorState extends State<FloorEditor> {
                     ),
                     child: _TodayTotals(today: totals, options: widget.options),
                   ),
-                  if (error != null)
+                  if (error != null || planError)
                     Text(
-                      error!,
+                      error ?? '今日安排读取失败，请重试安排后再移除或结束训练',
                       style: TextStyle(color: c.error, fontSize: 12),
                     ),
                   Expanded(
@@ -878,11 +939,9 @@ class _FloorEditorState extends State<FloorEditor> {
         remove:
             !closing &&
                 writes == 0 &&
-                !savingPlan &&
-                (done > 0 ||
-                    ((current || plan.contains(name)) &&
-                        !planning &&
-                        !planError))
+                !planning &&
+                !planError &&
+                (done > 0 || current || plan.contains(name))
             ? () => removeGroup(name)
             : null,
         supplement: () => supplement(name),
@@ -920,8 +979,10 @@ class _FloorEditorState extends State<FloorEditor> {
                 child: Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: FloorSwipeRow(
-                    copy: () => change(line, copy: true),
-                    remove: () => change(line, remove: true),
+                    copy: editsLocked ? null : () => change(line, copy: true),
+                    remove: editsLocked
+                        ? null
+                        : () => change(line, remove: true),
                     leaving: line.leaving,
                     entering: line.entering,
                     child: setLine(

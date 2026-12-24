@@ -85,8 +85,7 @@ class TrainingPageState extends State<TrainingPage>
         ]);
   DateTime? planDay;
   int restRequest = 0;
-  TodayTrainingPlan get planStore =>
-      widget.plan ?? TodayTrainingPlan(directory: widget.log.directory);
+  TodayTrainingPlan get planStore => widget.plan ?? widget.log.todayPlan;
 
   int planVersion = 0;
   bool planFailed = false;

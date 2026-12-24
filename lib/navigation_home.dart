@@ -473,7 +473,7 @@ class NavigationHomeState extends State<NavigationHome>
         log: widget.log,
         options: options,
         figure: widget.figure,
-        store: TodayTrainingPlan(directory: widget.log.directory),
+        store: widget.log.todayPlan,
         onSaved: (updated) {
           if (mounted) {
             setState(() {

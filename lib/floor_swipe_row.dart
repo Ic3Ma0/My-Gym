@@ -145,8 +145,9 @@ class _FloorSwipeRowState extends State<FloorSwipeRow>
       move(dx);
       if (dx < 0) {
         widget.remove?.call();
-        // A retained earlier visit or a failed write leaves the header in place.
-        if (widget.copy == null) animate(260, 0, _glide);
+        // Rebound if the edit was rejected or a previous visit remains.
+        // An accepted deletion switches to the exit motion in didUpdateWidget.
+        animate(260, 0, _glide);
         return;
       }
       widget.copy!();
@@ -185,7 +186,12 @@ class _FloorSwipeRowState extends State<FloorSwipeRow>
     if (widget.leaving && !oldWidget.leaving) {
       ready = true;
       animate(190, -width, const Cubic(.35, 0, .48, 1));
-    } else if (!widget.leaving && oldWidget.leaving) {
+    } else if (!widget.leaving &&
+        (oldWidget.leaving ||
+            (widget.remove == null &&
+                oldWidget.remove != null &&
+                offset != 0))) {
+      // Disabling a recognizer mid-swipe may dispose it without a release.
       ready = false;
       animate(260, 0, _glide);
     }
