@@ -219,7 +219,6 @@ class _FloorEditorState extends State<FloorEditor> {
   );
   TodayTraining get today => TodayTraining(rows, now);
   Set<String> plan = {}, removed = {};
-  ({String name, TodayArrangement before})? undo;
   // A fresh set explicitly resumes an exercise hidden earlier today.
   String? get current {
     final name = widget.current;
@@ -286,7 +285,6 @@ class _FloorEditorState extends State<FloorEditor> {
       if (mounted) setState(() => savingPlan = false);
     }
     removed = hidden ?? removed;
-    undo = null;
     plan = names;
     error = null;
     widget.onPlanned?.call(today.day, TodayArrangement(names, next, removed));
@@ -543,12 +541,6 @@ class _FloorEditorState extends State<FloorEditor> {
             .where((r) => workoutKey(r) == sessionId)
             .toList() ??
         <TrainingSet>[];
-    if (sets.isNotEmpty &&
-        (!await confirmRemoval(context, sets) ||
-            !mounted ||
-            !sets.every(rows.contains))) {
-      return;
-    }
     final before = TodayArrangement(plan, order, removed);
     final scheduled = current == name || plan.contains(name);
     if (scheduled) {
@@ -563,10 +555,7 @@ class _FloorEditorState extends State<FloorEditor> {
         return;
       }
     }
-    if (sets.isEmpty) {
-      setState(() => undo = (name: name, before: before));
-      return;
-    }
+    if (sets.isEmpty) return;
     final version = revision;
     final next = removeTodayExercise(rows, sets, now, sessionId: sessionId);
     commit(next, removed: sets);
@@ -583,10 +572,6 @@ class _FloorEditorState extends State<FloorEditor> {
         setState(() => error = failure);
       }
     }
-  }
-
-  Future<void> restore(TodayArrangement before) async {
-    await saveLayout(before.names, before.order, hidden: before.removed);
   }
 
   Workout? get active {
@@ -779,24 +764,6 @@ class _FloorEditorState extends State<FloorEditor> {
                       ],
                     ),
                   ),
-                  if (undo case final action? when inset == 0)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '已移除「${action.name}」',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: planning || writes > 0 || closing
-                              ? null
-                              : () => restore(action.before),
-                          child: const Text('撤销'),
-                        ),
-                      ],
-                    ),
                   if (inset == 0) ...[
                     const Divider(height: 12),
                     SizedBox(

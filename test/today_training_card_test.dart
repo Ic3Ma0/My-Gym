@@ -89,17 +89,23 @@ void main() {
     expect(find.text('移除'), findsOneWidget);
   }
 
-  testWidgets('左滑只露出按钮，当前唯一零组可撤销、重开不复现、可重新添加', (t) async {
+  void expectSilentRemoval() {
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.textContaining('已移除'), findsNothing);
+    expect(find.text('撤销'), findsNothing);
+    expect(find.text('移除'), findsNothing);
+  }
+
+  testWidgets('左滑只露出按钮，当前唯一零组点击直接移除、重开不复现、可重新添加', (t) async {
     await start(t);
     await tap(t, '今日训练');
     await reveal(t, a);
     expect(plan.hidden, isEmpty);
     await tap(t, '移除');
     expect(find.byType(FloorSetCard), findsNothing);
-    await tap(t, '撤销');
-    expect(find.byType(FloorSetCard), findsOneWidget);
-    await reveal(t, a);
-    await tap(t, '移除');
+    expectSilentRemoval();
+    expect(plan.hidden, {a});
     await t.tap(find.byTooltip('关闭'));
     await t.pumpAndSettle();
     await tap(t, '今日训练');
@@ -139,6 +145,7 @@ void main() {
     await reveal(t, b);
     await tap(t, '移除');
     expect(find.byType(FloorSetCard), findsNWidgets(2));
+    expect(find.textContaining('安排未能保存'), findsOneWidget);
     plan.fail = false;
     await reveal(t, a);
     await tap(t, '移除');
@@ -150,28 +157,37 @@ void main() {
     expect(plan.names, {b});
   });
 
-  testWidgets('左滑本场有组动作，取消无写入、失败回滚、确认移除', (t) async {
+  testWidgets('本场有组左滑不写入、写入失败回滚，点击立即移除且重开不复现', (t) async {
     plan.names = {a, b};
     await start(t);
     await tap(t, '记下 20 kg × 8 次');
     await tap(t, '今日训练');
+    final original = log.rows.single;
     await reveal(t, a);
-    await tap(t, '移除');
-    await tap(t, '取消');
-    expect(log.rows, hasLength(1));
-    log.fail = true;
-    await reveal(t, a);
-    await tap(t, '移除');
-    await tap(t, '确认移除');
-    expect(log.rows, hasLength(1));
+    expect(log.rows.single, same(original));
     expect(plan.names, {a, b});
+    log.fail = true;
+    await tap(t, '移除');
+    expect(find.textContaining('未能保存'), findsOneWidget);
+    expect(log.rows.single, same(original));
+    expect(plan.names, {a, b});
+    expect(plan.hidden, isEmpty);
+    expect(find.byTooltip('训练$a'), findsOneWidget);
     log.fail = false;
     await reveal(t, a);
     await tap(t, '移除');
-    await tap(t, '确认移除');
+    expectSilentRemoval();
     expect(log.rows, isEmpty);
     expect(find.byTooltip('训练$a'), findsNothing);
+    expect(find.text('0 个动作', findRichText: true), findsOneWidget);
     expect(plan.names, {b});
+    expect(plan.hidden, {a});
+    await t.tap(find.byTooltip('关闭'));
+    await t.pumpAndSettle();
+    await tap(t, '今日训练');
+    expect(find.byTooltip('训练$a'), findsNothing);
+    expect(find.byTooltip('训练$b'), findsOneWidget);
+    expectSilentRemoval();
   });
 
   for (final dark in [false, true]) {

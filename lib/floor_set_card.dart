@@ -87,7 +87,6 @@ class FloorSetCard extends StatelessWidget {
                             message: '训练$name',
                             child: InkWell(
                               onTap: select,
-                              onLongPress: empty ? null : remove,
                               borderRadius: BorderRadius.circular(10),
                               child: SizedBox.square(
                                 dimension: 48,
@@ -121,10 +120,8 @@ class FloorSetCard extends StatelessWidget {
                               label: '$name，今日已练 $done 组，待练 $pending 组',
                               excludeSemantics: true,
                               onTap: empty ? select : toggle,
-                              onLongPress: empty ? null : remove,
                               child: InkWell(
                                 onTap: empty ? select : toggle,
-                                onLongPress: empty ? null : remove,
                                 borderRadius: BorderRadius.circular(12),
                                 child: ConstrainedBox(
                                   constraints: BoxConstraints(

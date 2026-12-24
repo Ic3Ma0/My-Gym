@@ -31,42 +31,6 @@ List<TrainingSet> removeTodayExercise(
   return rows;
 }
 
-Future<bool> confirmRemoval(
-  BuildContext context,
-  List<TrainingSet> sets,
-) async {
-  final day = trainingDay(sets.first.time);
-
-  return await showDialog<bool>(
-        context: context,
-        builder: floorRoute(
-          (ctx) => AlertDialog(
-            scrollable: true,
-            title: const Text('从今天移除？'),
-            content: Text(
-              '将删除${day.year}年${day.month}月${day.day}日'
-              '本场「${sets.first.exercise}」的 ${sets.length} 组记录。'
-              '\n其他场次、原计划和动作库不受影响。',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('取消'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(
-                  '确认移除',
-                  style: TextStyle(color: Theme.of(ctx).colorScheme.error),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ) ==
-      true;
-}
-
 Future<void> editFloorSet(
   BuildContext context,
   TrainingOverview data,

@@ -159,14 +159,14 @@ void main() {
 
   Finder inCard(String name) =>
       find.descendant(of: find.byType(FloorEditor), matching: find.text(name));
-  Future<void> remove(WidgetTester t, Finder f) async {
+  Future<void> swipe(WidgetTester t, Finder f) async {
     await t.ensureVisible(f);
     await t.pumpAndSettle();
-    await t.longPress(f);
+    await t.drag(f, const Offset(-120, 0));
     await t.pumpAndSettle();
   }
 
-  testWidgets('长按、取消、仅移除本场，保留同日此前场次并同步统计', (t) async {
+  testWidgets('左滑后点击仅移除本场，保留同日此前场次并同步统计', (t) async {
     final log = MemoryLog()..rows = sample(DateTime.now());
     await launch(t, log);
     expect(find.text('5 个动作', findRichText: true), findsOneWidget);
@@ -177,22 +177,23 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('从今天移除'), findsNothing);
-    await remove(t, inCard(curl));
-
-    expect(find.textContaining('本场「杠铃弯举」的 1 组'), findsOneWidget);
-    await tap(t, find.text('取消'));
+    await t.longPress(inCard(curl));
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
     expect(log.rows, hasLength(11));
-    await remove(t, inCard(curl));
-
-    await tap(t, find.text('确认移除'));
+    await swipe(t, inCard(curl));
+    expect(log.rows, hasLength(11));
+    await tap(t, find.text('移除'));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('撤销'), findsNothing);
     expect(log.rows, hasLength(10));
     expect(log.rows.where((r) => r.exercise == curl).single.workout, 'early');
     expect(inCard(curl), findsOneWidget);
-    await remove(t, inCard(row));
-    expect(find.text('确认移除'), findsNothing);
+    await swipe(t, inCard(row));
+    expect(find.text('移除'), findsNothing);
     expect(inCard(row), findsOneWidget);
-    await remove(t, inCard('坐姿器械推胸'));
-    await tap(t, find.text('确认移除'));
+    await swipe(t, inCard('坐姿器械推胸'));
+    await tap(t, find.text('移除'));
     expect(inCard('坐姿器械推胸'), findsNothing);
     expect(find.text('4 个动作', findRichText: true), findsOneWidget);
     expect(find.text('9 组', findRichText: true), findsOneWidget);
@@ -215,9 +216,9 @@ void main() {
   testWidgets('写入失败保留原记录', (t) async {
     final log = FailingLog()..rows = sample(DateTime.now());
     await launch(t, log);
-    await remove(t, inCard(curl));
+    await swipe(t, inCard(curl));
 
-    await tap(t, find.text('确认移除'));
+    await tap(t, find.text('移除'));
     expect(find.textContaining('未能保存'), findsOneWidget);
     expect(log.rows, hasLength(11));
   });
