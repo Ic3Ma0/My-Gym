@@ -79,6 +79,7 @@ class MuscleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
     final groups = stats.sorted;
+    final rowHeight = MediaQuery.sizeOf(context).height > 850 ? 33.0 : 31.0;
     final secondary = c.onSurface.withValues(alpha: .36);
     return reportCard(
       context,
@@ -162,7 +163,9 @@ class MuscleCard extends StatelessWidget {
                         child: InkWell(
                           onTap: () => details(context, g),
                           child: SizedBox(
-                            height: 34,
+                            height: MediaQuery.textScalerOf(context)
+                                .scale(18)
+                                .clamp(rowHeight, double.infinity),
                             child: Row(
                               children: [
                                 Expanded(

@@ -107,6 +107,8 @@ void main() {
       expect(find.text('25 kg × 6 次'), findsOneWidget);
       await tap(find.byType(CloseButton));
       await tap(find.byTooltip('上一周'));
+      expect(find.text('2024 年 12 月'), findsOneWidget);
+      expect(find.text('1 天'), findsOneWidget);
       expect(find.bySemanticsLabel('1 组 · 1 个训练日'), findsOneWidget);
       await t.dragFrom(const Offset(200, 150), const Offset(-135, 0));
       await t.pumpAndSettle();
@@ -114,7 +116,12 @@ void main() {
       await mount(sets.take(4).toList());
       expect(find.byIcon(Icons.emoji_events_rounded), findsNothing);
       expect(find.bySemanticsLabel('4 组 · 1 个训练日'), findsOneWidget);
-      await tap(find.text('累计训练'));
+      expect(find.text('2025 年 1 月'), findsOneWidget);
+      expect(find.text('1 天'), findsOneWidget);
+      await tap(find.text('查看月历'));
+      await tap(find.byTooltip('上个月'));
+      expect(find.text('2024 年 12 月'), findsOneWidget);
+      await tap(find.byTooltip('下个月'));
       expect(find.text('训练 1 天 · 4 组'), findsOneWidget);
       expect(find.text('4 组 · 约3 分钟'), findsOneWidget);
       await tap(find.textContaining('查看这周'));

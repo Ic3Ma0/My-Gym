@@ -1027,12 +1027,17 @@ class NavigationHomeState extends State<NavigationHome>
                     return ListView(
                       key: PageStorageKey(title),
                       controller: tab == WorkoutTab.floor ? floorScroll : null,
-                      padding: EdgeInsets.fromLTRB(
-                        20,
-                        tab == WorkoutTab.floor ? 15 : 20,
-                        20,
-                        24,
-                      ),
+                      padding: tab == WorkoutTab.week
+                          ? const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            )
+                          : EdgeInsets.fromLTRB(
+                              20,
+                              tab == WorkoutTab.floor ? 15 : 20,
+                              20,
+                              24,
+                            ),
                       children: [
                         header,
                         SizedBox(height: tab == WorkoutTab.floor ? 0 : 12),
