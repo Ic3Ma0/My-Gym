@@ -196,8 +196,80 @@ class TrainingLog {
     List<TrainingSet> original,
     List<TrainingSet> next,
   ) async {
-    final latest = await read();
     final known = original.map((s) => s.eventId).whereType<String>().toSet();
+    var incoming = await _checkedIncoming(original, known);
+    final removed = known.difference(
+      next.map((s) => s.eventId).whereType<String>().toSet(),
+    );
+    if (removed.isNotEmpty) {
+      await stageEventRemoval(original, removed);
+      // The native inbox does not take the Dart writer lock. Revalidate the
+      // staged snapshot and include events that arrived during staging.
+      incoming = await _checkedIncoming(original, known);
+    }
+    final merged = [...next];
+    final seen = {...known, for (final row in next) ?row.eventId};
+    final pending = <TrainingSet>{};
+    final surviving = next.map(workoutKey).toSet();
+    // Each removed visit can pass its metadata to the first (newest)
+    // surviving event, even if that event appears during the final write.
+    final metadata = <String, List<TrainingSet>>{};
+    for (final old in original) {
+      if (old.note.isEmpty && old.finished == null) continue;
+      final id = workoutKey(old);
+      if (!surviving.contains(id)) (metadata[id] ??= []).add(old);
+    }
+
+    final adopted = <TrainingSet>[];
+    var committed = false;
+    try {
+      while (true) {
+        final carriers = <TrainingSet>[];
+        for (final event in incoming) {
+          if (!seen.add(event.eventId!)) continue;
+          var row = event;
+          for (final old
+              in metadata.remove(workoutKey(event)) ?? const <TrainingSet>[]) {
+            if (old.note.isNotEmpty && row.note.isEmpty) {
+              row = row.noted(old.note);
+            }
+            if (old.finished case final end?) row = row.finish(end);
+          }
+          if (identical(row, event)) {
+            pending.add(event);
+          } else {
+            carriers.add(event);
+          }
+          final index = merged.indexWhere((s) => s.time.isBefore(row.time));
+          merged.insert(index < 0 ? merged.length : index, row);
+        }
+        // Leave unrelated native events in the inbox. Only a new metadata
+        // carrier needs another write, at most once per removed visit.
+        if (!committed || carriers.isNotEmpty) {
+          await save(merged.where((row) => !pending.contains(row)).toList());
+          committed = true;
+          adopted.addAll(carriers);
+        }
+        // A native writer may have appended events during any await above.
+        // Keep the caller's unchanged row identities for subsequent edits.
+        incoming = (await read())
+            .where((row) => row.eventId != null && !seen.contains(row.eventId))
+            .toList();
+        if (incoming.isEmpty) return merged;
+      }
+    } catch (_) {
+      // A follow-up write can fail after the deletion committed. Restore
+      // the snapshot and any events already taken out of the inbox.
+      if (committed) await save([...original, ...adopted]);
+      rethrow;
+    }
+  }
+
+  Future<List<TrainingSet>> _checkedIncoming(
+    List<TrainingSet> original,
+    Set<String> known,
+  ) async {
+    final latest = await read();
     final incoming = latest
         .where((s) => s.eventId != null && !known.contains(s.eventId))
         .toList();
@@ -226,41 +298,7 @@ class TrainingLog {
         )) {
       throw StateError('记录已更新，请重新打开');
     }
-    final removed = known.difference(
-      next.map((s) => s.eventId).whereType<String>().toSet(),
-    );
-    if (removed.isNotEmpty) {
-      await stageEventRemoval(original, removed);
-    }
-    final merged = [...next];
-    for (final row in incoming) {
-      final index = merged.indexWhere((s) => s.time.isBefore(row.time));
-      merged.insert(index < 0 ? merged.length : index, row);
-    }
-    // A new event can be the only survivor of a visit whose visible sets
-    // were removed. Persist that survivor if it inherits metadata, leaving
-    // unrelated events in the inbox.
-    final pending = incoming.toSet();
-    if (pending.isNotEmpty) {
-      final surviving = next.map(workoutKey).toSet();
-      for (final old in original) {
-        if (old.note.isEmpty && old.finished == null) continue;
-        final id = workoutKey(old);
-        if (surviving.contains(id)) continue;
-        final index = merged.indexWhere((s) => workoutKey(s) == id);
-        if (index < 0) continue;
-        var row = merged[index];
-        if (old.note.isNotEmpty && row.note.isEmpty) row = row.noted(old.note);
-        if (old.finished case final end?) row = row.finish(end);
-        merged[index] = row;
-      }
-    }
-    await save(
-      incoming.isEmpty
-          ? next
-          : merged.where((row) => !pending.contains(row)).toList(),
-    );
-    return merged;
+    return incoming;
   }
 
   @protected
