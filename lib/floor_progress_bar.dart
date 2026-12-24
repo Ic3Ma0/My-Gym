@@ -251,8 +251,8 @@ class _FloorEditorState extends State<FloorEditor> {
   late Future<void> planRead;
   // A route can be rebuilt while storage is unavailable. Keep the snapshot
   // with its log, never across training days.
-  static final _repairs = Expando<({DateTime day, TodayArrangement layout})>();
-  TodayArrangement? get restorePlan {
+  static final _repairs = Expando<({DateTime day, PlanRemoval layout})>();
+  PlanRemoval? get restorePlan {
     final repair = _repairs[widget.log];
     return repair != null && repair.day == trainingDay(now)
         ? repair.layout
@@ -274,6 +274,8 @@ class _FloorEditorState extends State<FloorEditor> {
     List<String> next, {
     bool reordering = false,
     Set<String>? hidden,
+    PlanRemoval? removal,
+    bool rollback = false,
   }) async {
     if (trainingDay(widget.currentTime()) != today.day) {
       setState(() => error = '日期已变化，请重新打开');
@@ -285,12 +287,30 @@ class _FloorEditorState extends State<FloorEditor> {
       savingPlan = true;
     });
     try {
-      await widget.store.save(
-        today.day,
-        names,
-        order: next,
-        removed: hidden ?? removed,
-      );
+      if (removal != null) {
+        await removal.write(widget.store, today.day, rollback: rollback);
+      } else {
+        await widget.store.save(
+          today.day,
+          names,
+          order: next,
+          removed: hidden ?? removed,
+        );
+      }
+    } on PlanConflict {
+      try {
+        final latest = await widget.store.layout(today.day);
+        plan = latest.names;
+        order = latest.order;
+        removed = latest.removed;
+        widget.onPlanned?.call(today.day, latest);
+        error = rollback ? null : '安排已更新，请核对后重试';
+        return rollback;
+      } catch (_) {
+        order = previous;
+        planError = true;
+        return false;
+      }
     } catch (_) {
       order = previous;
       error = reordering ? '顺序未能保存，请重试' : '安排未能保存，请重试';
@@ -313,13 +333,16 @@ class _FloorEditorState extends State<FloorEditor> {
 
   // If a log write and its compensating plan write both fail, do not
   // reload the half-committed layout or let a new edit overwrite it.
-  Future<bool> restoreLayout(TodayArrangement before) async {
+  Future<bool> restoreLayout(PlanRemoval removal) async {
+    final before = removal.before;
     final log = widget.log;
-    _repairs[log] = (day: today.day, layout: before);
+    _repairs[log] = (day: today.day, layout: removal);
     final saved = await saveLayout(
       before.names,
       before.order,
       hidden: before.removed,
+      removal: removal,
+      rollback: true,
     );
     if (saved) _repairs[log] = null;
     if (!mounted) return saved;
@@ -599,39 +622,74 @@ class _FloorEditorState extends State<FloorEditor> {
     );
     final before = TodayArrangement(plan, order, removed);
     final scheduled = current == name || plan.contains(name);
-    if (scheduled) {
-      if (!await saveLayout(
-            {...plan}..remove(name),
-            order,
-            hidden: {...removed, name},
-          ) ||
-          !mounted) {
+    final after = TodayArrangement({...plan}..remove(name), order, {
+      ...removed,
+      name,
+    });
+    final removal = scheduled && sets.isNotEmpty
+        ? PlanRemoval(before, after, sets)
+        : null;
+    final version = revision;
+    Future<void> apply() async {
+      if (scheduled &&
+          (!await saveLayout(
+                after.names,
+                after.order,
+                hidden: after.removed,
+                removal: removal,
+              ) ||
+              !mounted)) {
         return;
       }
+      if (slot.index >= 0 &&
+          slot.lines.length == sets.length &&
+          !MediaQuery.disableAnimationsOf(context)) {
+        setState(() => exiting = slot);
+        // A fast scroll can dispose the list item before its onEnd callback.
+        exitTimer?.cancel();
+        exitTimer = Timer(
+          FloorExtent.exitDuration,
+          () => setState(() => exiting = null),
+        );
+      }
+      if (sets.isEmpty) return;
+
+      final next = removeTodayExercise(rows, sets, now, sessionId: sessionId);
+      commit(next, removed: sets);
+      groups = groupRows();
+      await pending;
     }
-    if (slot.index >= 0 &&
-        slot.lines.length == sets.length &&
-        !MediaQuery.disableAnimationsOf(context)) {
-      setState(() => exiting = slot);
-      // A fast scroll can dispose the list item before its onEnd callback.
-      exitTimer?.cancel();
-      exitTimer = Timer(
-        FloorExtent.exitDuration,
-        () => setState(() => exiting = null),
-      );
+
+    if (removal == null) {
+      await apply();
+    } else {
+      try {
+        await widget.log.withBackupLock(() async {
+          try {
+            await apply();
+          } finally {
+            await removal.release();
+          }
+        });
+      } on StateError {
+        if (mounted) setState(() => error = '正在保存，请重试');
+        return;
+      }
+      if (removal.onDisk && revision == version) {
+        try {
+          await widget.store.layout(today.day);
+          TodayTrainingPlan.changes.value++;
+        } catch (_) {
+          if (mounted) setState(() => planError = true);
+        }
+      }
     }
-    if (sets.isEmpty) return;
-    final version = revision;
-    final next = removeTodayExercise(rows, sets, now, sessionId: sessionId);
-    commit(next, removed: sets);
-    groups = groupRows();
-    await pending;
     if (mounted && revision != version) {
       exitTimer?.cancel();
       setState(() => exiting = null);
-      if (!scheduled) return;
+      if (removal == null) return;
       final failure = error;
-      if (await restoreLayout(before) && mounted) {
+      if (await restoreLayout(removal) && mounted) {
         setState(() => error = failure);
       }
     }

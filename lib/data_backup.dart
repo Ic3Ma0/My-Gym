@@ -297,6 +297,8 @@ class BackupStore {
       photos[e.key] = base64Encode(bytes);
       machines[e.key]!['photo'] = _photoName(bytes);
     }
+    // Resolve any interrupted removal before exporting the public plan schema.
+    await log.todayPlan.layout(DateTime.now());
     final rows = await log.read();
     // Do not silently discard fields written by a newer app.
     final stored = jsonDecode(await read(_history, '[]')) as List;
