@@ -10,12 +10,12 @@ class FloorTheme extends StatelessWidget {
 
   static ThemeData _theme(Brightness brightness) {
     final light = brightness == Brightness.light;
-    final surface = light ? const Color(0xfff5f6f8) : const Color(0xff111214);
+    final surface = light ? const Color(0xfff5f6f8) : Colors.black;
     final text = light ? const Color(0xff18191b) : const Color(0xfff5f5f6);
     final subtle = light ? const Color(0xff565960) : const Color(0xffc3c4c8);
-    final card = light ? Colors.white : const Color(0xff1d1e21);
-    final raised = light ? const Color(0xffe8e9ec) : const Color(0xff303135);
-    final line = light ? const Color(0xffd6d8dd) : const Color(0xff424347);
+    final card = light ? Colors.white : const Color(0xff1c1c1e);
+    final raised = light ? const Color(0xffe8e9ec) : const Color(0xff2c2c2e);
+    final line = light ? const Color(0xffd6d8dd) : const Color(0xff343436);
     final scheme =
         ColorScheme.fromSeed(
           seedColor: text,
@@ -35,10 +35,11 @@ class FloorTheme extends StatelessWidget {
           onSurface: text,
           onSurfaceVariant: subtle,
           surfaceTint: Colors.transparent,
+          surfaceContainerLowest: light ? null : surface,
           surfaceContainerLow: card,
           surfaceContainer: card,
           surfaceContainerHigh: raised,
-          surfaceContainerHighest: line,
+          surfaceContainerHighest: light ? line : const Color(0xff3a3a3c),
           outlineVariant: line,
           outline: subtle,
         );
@@ -50,12 +51,14 @@ class FloorTheme extends StatelessWidget {
             .copyWith(
               statusBarColor: Colors.transparent,
               systemNavigationBarColor: surface,
+              systemNavigationBarContrastEnforced: light ? null : false,
               systemNavigationBarIconBrightness: light
                   ? Brightness.dark
                   : Brightness.light,
             );
     return ThemeData(
       colorScheme: scheme,
+      applyElevationOverlayColor: false,
       scaffoldBackgroundColor: surface,
       cardTheme: CardThemeData(color: card, elevation: 0),
       appBarTheme: AppBarThemeData(
@@ -82,7 +85,7 @@ class FloorTheme extends StatelessWidget {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: card,
+        fillColor: light ? card : raised,
         border: const OutlineInputBorder(),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -91,7 +94,7 @@ class FloorTheme extends StatelessWidget {
         dragHandleColor: subtle,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.transparent,
+        backgroundColor: light ? Colors.transparent : const Color(0xff0d0d0f),
         indicatorColor: Colors.transparent,
         iconTheme: WidgetStatePropertyAll(IconThemeData(color: text, size: 21)),
         labelTextStyle: WidgetStatePropertyAll(
