@@ -223,4 +223,86 @@ void main() {
       );
     });
   }
+
+  test('写不出恢复副本则不提交删除', () async {
+    final original = await log.read();
+    await Directory('${dir.path}/training-sets-v1.json.correction.before')
+        .create();
+    await expectLater(
+      log.saveCorrection(original, [original.first]),
+      throwsA(isA<FileSystemException>()),
+    );
+    final rows = await log.read();
+    expect(rows.map((s) => s.kg), [40, 55, 50]);
+    expect(rows.where((s) => s.note == '早'), hasLength(1));
+  });
+
+  for (final unavailable in [false, true]) {
+    test('持续阻断补写，副本暂时不可读=$unavailable，恢复、重复读取和重试', () async {
+      final original = await log.read();
+      final base = '${dir.path}/training-sets-v1.json';
+      final journal = File('$base.correction');
+      final copy = File('$base.correction.before');
+      final tmp = Directory('$base.tmp');
+      final writer = _InterleavedLog(dir, (sets) {
+        if (sets.length != 1) return;
+        expect(journal.existsSync(), isTrue);
+        expect(copy.readAsStringSync(), contains('native'));
+        tmp.createSync();
+        if (unavailable) copy.renameSync('$base.offline');
+        event('late', 10, kg: 65);
+        event('other', 19, kg: 85, workout: 'pm');
+      });
+      await expectLater(
+        writer.saveCorrection(original, [original.first]),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(journal.existsSync(), unavailable);
+      if (unavailable) {
+        await expectLater(log.read(), throwsA(isA<FileSystemException>()));
+        await expectLater(log.save([]), throwsA(isA<FileSystemException>()));
+        await File('$base.offline').rename(copy.path);
+      }
+      final readers = await Future.wait([
+        TrainingLog(directory: dir).read(),
+        TrainingLog(directory: dir).read(),
+      ]);
+      for (final restored in [...readers, await log.read()]) {
+        expect(restored.map((r) => r.kg), [85, 40, 65, 55, 50]);
+        expect(restored.where((r) => r.note == '早'), hasLength(1));
+        expect(restored[1].toJson(), evening.toJson());
+        expect(journal.existsSync(), isFalse);
+      }
+      await tmp.delete();
+      final saved = await log.saveCorrection(original, [original.first]);
+      expect(saved.map((r) => r.kg), [85, 40, 65]);
+      expect(saved.last.note, '早');
+      // A stale backup without a live transaction is not a rollback request.
+      await copy.writeAsString(
+        jsonEncode(original.map((r) => r.toJson()).toList()),
+      );
+      event('native', 9);
+      final fresh = await TrainingLog(directory: dir).read();
+      expect(fresh.map((r) => r.toJson()), saved.map((r) => r.toJson()));
+    });
+  }
+
+  test('主文件已被其他写入修改，不能用旧副本覆盖', () async {
+    final original = await log.read();
+    final file = File('${dir.path}/training-sets-v1.json');
+    final changed = jsonEncode([evening.noted('并发更新').toJson()]);
+    final writer = _InterleavedLog(dir, (sets) {
+      if (sets.length == 1) file.writeAsStringSync(changed, flush: true);
+    });
+    await expectLater(
+      writer.saveCorrection(original, [original.first]),
+      throwsStateError,
+    );
+    await expectLater(log.read(), throwsStateError);
+    expect(await file.readAsString(), changed);
+    expect(
+      File('${file.path}.correction.before').readAsStringSync(),
+      contains('native'),
+    );
+  });
 }

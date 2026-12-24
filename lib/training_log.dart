@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show mergeSort, mapEquals, protected;
 
 import 'local_directory.dart';
+import 'training_log_recovery.dart';
 import 'today_training_plan.dart' show TodayTrainingPlan;
 import 'rest_notification.dart';
 import 'exercise_catalog.dart';
@@ -111,6 +112,21 @@ class TrainingLog {
 
   Future<List<TrainingSet>> read() async {
     final file = await _file();
+    final writer = _writer;
+    if (writer != null) {
+      await writer.open(file);
+    } else {
+      while (await LogWrite.interrupted(file)) {
+        // A failed edit may trigger both a refresh and a new page read.
+        // Let the active writer finish recovery before reading the log.
+        final owner = _writers[_writerPath];
+        if (owner == null) {
+          await _exclusive(() => _writer!.open(file));
+          break;
+        }
+        await owner.released.future;
+      }
+    }
     final raw = await file.exists()
         ? jsonDecode(await file.readAsString()) as List
         : [];
@@ -164,24 +180,34 @@ class TrainingLog {
   // A correction must keep ownership from read through both atomic writes.
   // Its own save calls may re-enter, but another screen must reload and retry.
   static final _writerKey = Object();
-  static final _writers = <String, Object>{};
+  static final _writers = <String, LogWrite>{};
+  String get _writerPath => directory?.absolute.path ?? '';
+  LogWrite? get _writer {
+    final owner = _writers[_writerPath];
+    return Zone.current[_writerKey] == owner ? owner : null;
+  }
 
   Future<T> withBackupLock<T>(Future<T> Function() operation) =>
       _exclusive(operation);
 
   Future<T> _exclusive<T>(Future<T> Function() write) async {
-    final path = directory?.absolute.path ?? '';
+    final path = _writerPath;
     final owner = _writers[path];
     if (owner != null) {
       if (Zone.current[_writerKey] == owner) return write();
       throw StateError('正在保存，请重试');
     }
-    final token = Object();
+    final token = LogWrite();
     _writers[path] = token;
     try {
       return await runZoned(write, zoneValues: {_writerKey: token});
     } finally {
-      _writers.remove(path);
+      try {
+        await token.close();
+      } finally {
+        _writers.remove(path);
+        token.released.complete();
+      }
     }
   }
 
@@ -220,8 +246,8 @@ class TrainingLog {
       if (!surviving.contains(id)) (metadata[id] ??= []).add(old);
     }
 
-    final adopted = <TrainingSet>[];
-    var committed = false;
+    final writer = _writer!..correcting = true;
+    var written = false;
     try {
       while (true) {
         final carriers = <TrainingSet>[];
@@ -245,23 +271,29 @@ class TrainingLog {
         }
         // Leave unrelated native events in the inbox. Only a new metadata
         // carrier needs another write, at most once per removed visit.
-        if (!committed || carriers.isNotEmpty) {
+        if (!written || carriers.isNotEmpty) {
           await save(merged.where((row) => !pending.contains(row)).toList());
-          committed = true;
-          adopted.addAll(carriers);
+          written = true;
         }
         // A native writer may have appended events during any await above.
         // Keep the caller's unchanged row identities for subsequent edits.
         incoming = (await read())
             .where((row) => row.eventId != null && !seen.contains(row.eventId))
             .toList();
-        if (incoming.isEmpty) return merged;
+        if (incoming.isEmpty) {
+          await writer.commit();
+          return merged;
+        }
       }
-    } catch (_) {
-      // A follow-up write can fail after the deletion committed. Restore
-      // the snapshot and any events already taken out of the inbox.
-      if (committed) await save([...original, ...adopted]);
+    } catch (error) {
+      if (writer.active &&
+          await writer.recover() &&
+          error is FileSystemException) {
+        throw RestoredCorrection(error);
+      }
       rethrow;
+    } finally {
+      writer.correcting = false;
     }
   }
 
@@ -343,11 +375,12 @@ class TrainingLog {
 
   Future<void> _save(List<TrainingSet> sets) async {
     final file = await _file();
+    final writer = _writer!;
+    await writer.open(file);
+    final payload = jsonEncode(sets.map((s) => s.toJson()).toList());
+    if (writer.correcting) await writer.prepare(payload);
     final pending = File('${file.path}.tmp');
-    await pending.writeAsString(
-      jsonEncode(sets.map((s) => s.toJson()).toList()),
-      flush: true,
-    );
+    await pending.writeAsString(payload, flush: true);
     await pending.rename(file.path);
     if (RestNotification.enabled && directory == null && sets.isNotEmpty) {
       final latest = sets.first.workout;
@@ -359,6 +392,16 @@ class TrainingLog {
         });
       }
     }
+    // Until commit these files are the only independent copy of events
+    // arriving during the correction. read() deduplicates them by ID.
+    if (writer.correcting) {
+      writer.afterCommit = () => _clearEvents(file, sets);
+    } else {
+      await _clearEvents(file, sets);
+    }
+  }
+
+  Future<void> _clearEvents(File file, List<TrainingSet> sets) async {
     // Notification actions are independent files until their exact event is in the log.
     for (final id in sets.map((s) => s.eventId).whereType<String>().toSet()) {
       if (!RegExp(r'^[a-zA-Z0-9-]+$').hasMatch(id)) continue;

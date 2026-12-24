@@ -209,13 +209,13 @@ void main() {
     await mount(t, log);
     await tap(t, find.text('22'));
     await swipe(t, find.text(bench).first, const Offset(-140, 0));
-    expect(find.textContaining('保存失败'), findsOneWidget);
+    expect(find.text('保存失败，请重新打开核对记录'), findsOneWidget);
     expect(log.rows, hasLength(6));
     expect(rich('40 kg'), findsNWidgets(2));
     log.fail = false;
     log.rows = [...log.rows, TrainingSet(bench, 10, 5, DateTime(2025))];
     await tap(t, find.byTooltip('增加重量').first);
-    expect(find.textContaining('保存失败'), findsOneWidget);
+    expect(find.text('保存失败，请重新打开核对记录'), findsOneWidget);
     expect(log.rows, hasLength(7));
     expect(find.byType(HistoryDay), findsOneWidget);
     expect(log.rows[3].kg, 40);
