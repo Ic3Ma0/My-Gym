@@ -5,6 +5,7 @@ import 'package:forty_five_lb/design_system.dart';
 import 'package:forty_five_lb/training_page.dart';
 import 'package:forty_five_lb/floor_progress_bar.dart';
 import 'package:forty_five_lb/floor_set_card.dart';
+import 'package:forty_five_lb/floor_swipe_row.dart';
 import 'package:forty_five_lb/workout.dart';
 import 'package:forty_five_lb/today_training_plan.dart';
 import 'package:forty_five_lb/training_log.dart';
@@ -83,10 +84,10 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  Future<void> reveal(WidgetTester t, String name) async {
+  Future<void> swipe(WidgetTester t, String name) async {
     await t.drag(find.byTooltip('训练$name'), const Offset(-180, 3));
     await t.pumpAndSettle();
-    expect(find.text('移除'), findsOneWidget);
+    expect(find.text('移除'), findsNothing);
   }
 
   void expectSilentRemoval() {
@@ -97,12 +98,90 @@ void main() {
     expect(find.text('移除'), findsNothing);
   }
 
-  testWidgets('左滑只露出按钮，当前唯一零组点击直接移除、重开不复现、可重新添加', (t) async {
+  testWidgets('标题与单组共用阈值，短滑、取消和右滑回弹，到位松手才退场', (t) async {
+    await t.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    plan.names = {a, b};
     await start(t);
     await tap(t, '今日训练');
-    await reveal(t, a);
+    final header = find.byType(FloorSwipeHeader).first;
+    final center = t.getCenter(header);
+    final limit = t.getSize(header).width * .21;
+    Finder background(Color color) => find.descendant(
+      of: header,
+      matching: find.byWidgetPredicate(
+        (w) => w is ColoredBox && w.color == color,
+      ),
+    );
+    for (final dx in [1 - limit, -limit - 1, 120.0]) {
+      final finger = await t.startGesture(center);
+      await finger.moveBy(Offset(dx, 0));
+      await t.pump();
+      if (dx < 0) {
+        expect(
+          background(
+            dx.abs() >= limit
+                ? const Color(0xffc73332)
+                : const Color(0x1ce94639),
+          ),
+          findsOneWidget,
+        );
+      }
+      if (dx < -limit) {
+        await finger.cancel();
+      } else {
+        await finger.up();
+      }
+      await t.pumpAndSettle();
+      expect(plan.names, {a, b});
+      expect(plan.hidden, isEmpty);
+      expect(t.getCenter(header), center);
+      expectSilentRemoval();
+    }
+    final finger = await t.startGesture(center);
+    await finger.moveBy(Offset(-limit - 1, 0));
+    await t.pump();
     expect(plan.hidden, isEmpty);
-    await tap(t, '移除');
+    final y = t.getTopLeft(find.byTooltip('训练$b')).dy;
+    await finger.up();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 170));
+    expect(t.getTopLeft(find.byTooltip('训练$b')).dy, lessThan(y));
+    expect(find.byTooltip('训练$a'), findsOneWidget);
+    await t.pumpAndSettle();
+    expect(find.byTooltip('训练$a'), findsNothing);
+    expect(plan.hidden, {a});
+  });
+
+  testWidgets('展开时单组左滑仅减一组，右滑标题不复制，加组后划标题才整卡移除', (t) async {
+    plan.names = {a, b};
+    await start(t);
+    await tap(t, '记下 20 kg × 8 次');
+    await tap(t, '今日训练');
+    await t.tap(find.byTooltip('再来一组'));
+    await t.pumpAndSettle();
+    expect(log.rows, hasLength(2));
+    await t.drag(find.byType(FloorSwipeRow).first, const Offset(-125, 0));
+    await t.pumpAndSettle();
+    expect(log.rows, hasLength(1));
+    expect(plan.names, {a, b});
+    await t.drag(find.byType(FloorSwipeHeader).first, const Offset(120, 0));
+    await t.pumpAndSettle();
+    expect(log.rows, hasLength(1));
+    await t.tap(find.byTooltip('再来一组'));
+    await t.pumpAndSettle();
+    expect(log.rows, hasLength(2));
+    await swipe(t, a);
+    expect(log.rows, isEmpty);
+    expect(plan.names, {b});
+    expectSilentRemoval();
+  });
+
+  testWidgets('当前唯一零组左滑松手直接移除、重开不复现、可重新添加', (t) async {
+    await start(t);
+    await tap(t, '今日训练');
+    expect(plan.hidden, isEmpty);
+    await swipe(t, a);
     expect(find.byType(FloorSetCard), findsNothing);
     expectSilentRemoval();
     expect(plan.hidden, {a});
@@ -124,8 +203,7 @@ void main() {
     addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await start(t);
     await tap(t, '今日训练');
-    await reveal(t, a);
-    await tap(t, '移除');
+    await swipe(t, a);
     await t.tap(find.byTooltip('关闭'));
     await t.pumpAndSettle();
     await tap(t, '记下 20 kg × 8 次');
@@ -142,13 +220,11 @@ void main() {
     await start(t);
     await tap(t, '今日训练');
     plan.fail = true;
-    await reveal(t, b);
-    await tap(t, '移除');
+    await swipe(t, b);
     expect(find.byType(FloorSetCard), findsNWidgets(2));
     expect(find.textContaining('安排未能保存'), findsOneWidget);
     plan.fail = false;
-    await reveal(t, a);
-    await tap(t, '移除');
+    await swipe(t, a);
     await t.tap(find.byTooltip('关闭'));
     await t.pumpAndSettle();
     expect(find.text(b), findsOneWidget);
@@ -157,25 +233,29 @@ void main() {
     expect(plan.names, {b});
   });
 
-  testWidgets('本场有组左滑不写入、写入失败回滚，点击立即移除且重开不复现', (t) async {
+  testWidgets('本场有组左滑松手写入、失败回滚，成功后重开不复现', (t) async {
     plan.names = {a, b};
     await start(t);
     await tap(t, '记下 20 kg × 8 次');
     await tap(t, '今日训练');
     final original = log.rows.single;
-    await reveal(t, a);
+    final gesture = await t.startGesture(
+      t.getCenter(find.byType(FloorSwipeHeader).first),
+    );
+    await gesture.moveBy(const Offset(-100, 0));
+    await t.pump();
     expect(log.rows.single, same(original));
     expect(plan.names, {a, b});
     log.fail = true;
-    await tap(t, '移除');
+    await gesture.up();
+    await t.pumpAndSettle();
     expect(find.textContaining('未能保存'), findsOneWidget);
     expect(log.rows.single, same(original));
     expect(plan.names, {a, b});
     expect(plan.hidden, isEmpty);
     expect(find.byTooltip('训练$a'), findsOneWidget);
     log.fail = false;
-    await reveal(t, a);
-    await tap(t, '移除');
+    await swipe(t, a);
     expectSilentRemoval();
     expect(log.rows, isEmpty);
     expect(find.byTooltip('训练$a'), findsNothing);

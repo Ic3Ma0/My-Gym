@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'design_system.dart';
@@ -408,6 +410,7 @@ class _FloorEditorState extends State<FloorEditor> {
 
   @override
   void dispose() {
+    exitTimer?.cancel();
     scroll.dispose();
     super.dispose();
   }
@@ -534,6 +537,11 @@ class _FloorEditorState extends State<FloorEditor> {
     WidgetsBinding.instance.addPostFrameCallback(frame);
   }
 
+  // Keep the outgoing card in its slot through the same collapse as a set.
+  // It is visual only; totals and the saved order use the live rows.
+  ({String name, int index, List<_Line> lines, bool current})? exiting;
+  Timer? exitTimer;
+
   Future<void> removeGroup(String name) async {
     if (closing || writes > 0 || savingPlan) return;
     final sets =
@@ -541,6 +549,12 @@ class _FloorEditorState extends State<FloorEditor> {
             .where((r) => workoutKey(r) == sessionId)
             .toList() ??
         <TrainingSet>[];
+    final slot = (
+      name: name,
+      index: cards.indexOf(name),
+      current: current == name,
+      lines: groups[name] ?? <_Line>[],
+    );
     final before = TodayArrangement(plan, order, removed);
     final scheduled = current == name || plan.contains(name);
     if (scheduled) {
@@ -555,13 +569,27 @@ class _FloorEditorState extends State<FloorEditor> {
         return;
       }
     }
+    if (slot.index >= 0 &&
+        slot.lines.length == sets.length &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      setState(() => exiting = slot);
+      // A fast scroll can dispose the list item before its onEnd callback.
+      exitTimer?.cancel();
+      exitTimer = Timer(
+        FloorExtent.exitDuration,
+        () => setState(() => exiting = null),
+      );
+    }
     if (sets.isEmpty) return;
     final version = revision;
     final next = removeTodayExercise(rows, sets, now, sessionId: sessionId);
     commit(next, removed: sets);
     groups = groupRows();
     await pending;
-    if (mounted && scheduled && revision != version) {
+    if (mounted && revision != version) {
+      exitTimer?.cancel();
+      setState(() => exiting = null);
+      if (!scheduled) return;
       final failure = error;
       if (await saveLayout(
             before.names,
@@ -647,6 +675,10 @@ class _FloorEditorState extends State<FloorEditor> {
   Widget panel(BuildContext context, double w) {
     final totals = today, c = context.floorColors;
     final names = cards;
+    final slot = exiting;
+    if (slot != null && !names.contains(slot.name)) {
+      names.insert(slot.index.clamp(0, names.length), slot.name);
+    }
     final insight = identical(rows, widget.rows) ? widget.insight : null;
     const title = Text(
       '今日训练',
@@ -749,10 +781,13 @@ class _FloorEditorState extends State<FloorEditor> {
                         for (final (i, name) in names.indexed)
                           group(
                             name,
-                            groups[name] ?? const [],
+                            slot?.name == name
+                                ? slot!.lines
+                                : groups[name] ?? const [],
                             w,
                             sortIndex:
-                                names.length > 1 &&
+                                slot == null &&
+                                    names.length > 1 &&
                                     !planning &&
                                     !planError &&
                                     writes == 0 &&
@@ -799,9 +834,11 @@ class _FloorEditorState extends State<FloorEditor> {
   Widget group(String name, List<_Line> lines, double w, {int? sortIndex}) {
     final live = lines.where((l) => !l.leaving).toList();
     final waiting = lines.isEmpty;
+    final dismissing = exiting?.name == name;
     final leaving =
+        dismissing ||
         !waiting && live.isEmpty && !lines.every((line) => line.collapse);
-    final current = this.current == name;
+    final current = dismissing ? exiting!.current : this.current == name;
     final done = rows
         .where(
           (r) =>
@@ -821,8 +858,9 @@ class _FloorEditorState extends State<FloorEditor> {
     return FloorExtent(
       key: ValueKey(name),
       leaving: leaving,
-      onRemoved: () => setState(() => groups.remove(name)),
+      onRemoved: dismissing ? null : () => setState(() => groups.remove(name)),
       child: FloorSetCard(
+        leaving: dismissing,
         sortIndex: sortIndex,
         name: name,
         asset: exerciseThumbnail(name, widget.figure),

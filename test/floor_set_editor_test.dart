@@ -166,7 +166,7 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('左滑后点击仅移除本场，保留同日此前场次并同步统计', (t) async {
+  testWidgets('左滑松手仅移除本场，保留同日此前场次并同步统计', (t) async {
     final log = MemoryLog()..rows = sample(DateTime.now());
     await launch(t, log);
     expect(find.text('5 个动作', findRichText: true), findsOneWidget);
@@ -182,8 +182,6 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(log.rows, hasLength(11));
     await swipe(t, inCard(curl));
-    expect(log.rows, hasLength(11));
-    await tap(t, find.text('移除'));
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('撤销'), findsNothing);
     expect(log.rows, hasLength(10));
@@ -193,7 +191,6 @@ void main() {
     expect(find.text('移除'), findsNothing);
     expect(inCard(row), findsOneWidget);
     await swipe(t, inCard('坐姿器械推胸'));
-    await tap(t, find.text('移除'));
     expect(inCard('坐姿器械推胸'), findsNothing);
     expect(find.text('4 个动作', findRichText: true), findsOneWidget);
     expect(find.text('9 组', findRichText: true), findsOneWidget);
@@ -218,7 +215,6 @@ void main() {
     await launch(t, log);
     await swipe(t, inCard(curl));
 
-    await tap(t, find.text('移除'));
     expect(find.textContaining('未能保存'), findsOneWidget);
     expect(log.rows, hasLength(11));
   });

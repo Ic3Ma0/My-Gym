@@ -78,7 +78,8 @@ class FloorExtent extends StatelessWidget {
   });
   final bool entering, leaving;
   final Widget child;
-  final VoidCallback onRemoved;
+  final VoidCallback? onRemoved;
+  static const exitDuration = Duration(milliseconds: 340);
   @override
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
@@ -86,7 +87,9 @@ class FloorExtent extends StatelessWidget {
       tween: Tween(begin: entering ? 0.0 : 1.0, end: leaving ? 0.0 : 1.0),
       duration: reduced
           ? Duration.zero
-          : Duration(milliseconds: leaving ? 340 : 310),
+          : leaving
+          ? exitDuration
+          : const Duration(milliseconds: 310),
       curve: leaving ? _collapse : _glide,
       onEnd: leaving ? onRemoved : null,
       builder: (_, v, child) => IgnorePointer(
@@ -114,7 +117,7 @@ class FloorSwipeRow extends StatefulWidget {
     required this.entering,
   });
   final Widget child;
-  final VoidCallback copy, remove;
+  final VoidCallback? copy, remove;
   final bool leaving, entering;
   @override
   State<FloorSwipeRow> createState() => _FloorSwipeRowState();
@@ -127,6 +130,7 @@ class _FloorSwipeRowState extends State<FloorSwipeRow>
   bool ready = false;
   double get limit => math.min(72, width * .21);
   void move(double dx) {
+    if (widget.copy == null && dx > 0) dx = 0;
     motion.stop();
     FocusManager.instance.primaryFocus?.unfocus();
     final distance = dx.abs(), extra = math.max(0.0, distance - limit);
@@ -137,13 +141,15 @@ class _FloorSwipeRowState extends State<FloorSwipeRow>
   }
 
   void release(double? dx) {
-    if (dx != null && dx.abs() >= limit) {
+    if (dx != null && (dx <= -limit || (dx >= limit && widget.copy != null))) {
       move(dx);
       if (dx < 0) {
-        widget.remove();
+        widget.remove?.call();
+        // A retained earlier visit or a failed write leaves the header in place.
+        if (widget.copy == null) animate(260, 0, _glide);
         return;
       }
-      widget.copy();
+      widget.copy!();
       animate(265, 0, _glide);
     } else {
       ready = false;
@@ -179,6 +185,9 @@ class _FloorSwipeRowState extends State<FloorSwipeRow>
     if (widget.leaving && !oldWidget.leaving) {
       ready = true;
       animate(190, -width, const Cubic(.35, 0, .48, 1));
+    } else if (!widget.leaving && oldWidget.leaving) {
+      ready = false;
+      animate(260, 0, _glide);
     }
   }
 
@@ -196,16 +205,19 @@ class _FloorSwipeRowState extends State<FloorSwipeRow>
       final reduced = MediaQuery.disableAnimationsOf(context);
       return RawGestureDetector(
         gestures: {
-          _AxisLock: GestureRecognizerFactoryWithHandlers<_AxisLock>(
-            _AxisLock.new,
-            (g) {
-              g.move = move;
-              g.release = release;
-            },
-          ),
+          if (widget.remove != null)
+            _AxisLock: GestureRecognizerFactoryWithHandlers<_AxisLock>(
+              _AxisLock.new,
+              (g) {
+                g.move = move;
+                g.release = release;
+              },
+            ),
         },
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(
+            widget is FloorSwipeHeader ? 18 : 12,
+          ),
           child: Stack(
             children: [
               if (offset != 0)
@@ -268,85 +280,12 @@ class _FloorSwipeRowState extends State<FloorSwipeRow>
   );
 }
 
-// Unlike a set swipe, dragging the header only reveals an action.
-class FloorSwipeHeader extends StatefulWidget {
+// Only the header participates, so expanded rows retain both swipe actions.
+class FloorSwipeHeader extends FloorSwipeRow {
   const FloorSwipeHeader({
     super.key,
-    required this.child,
-    required this.remove,
-  });
-  final Widget child;
-  final VoidCallback? remove;
-  @override
-  State<FloorSwipeHeader> createState() => _FloorSwipeHeaderState();
-}
-
-class _FloorSwipeHeaderState extends State<FloorSwipeHeader> {
-  static const width = 56.0;
-  bool open = false;
-  double? drag;
-
-  void show(bool value) => setState(() {
-    open = value;
-    drag = null;
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final offset = widget.remove == null ? 0.0 : drag ?? (open ? width : 0.0);
-    return TapRegion(
-      onTapOutside: open ? (_) => show(false) : null,
-      child: RawGestureDetector(
-        gestures: {
-          if (widget.remove != null)
-            _AxisLock: GestureRecognizerFactoryWithHandlers<_AxisLock>(
-              _AxisLock.new,
-              (g) {
-                g.move = (dx) => setState(() {
-                  drag = ((open ? width : 0.0) - dx).clamp(0.0, width);
-                });
-                g.release = (dx) =>
-                    show(dx == null ? open : drag! >= width / 2);
-              },
-            ),
-        },
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: offset),
-            duration: drag != null || MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 160),
-            curve: _glide,
-            child: widget.child,
-            builder: (context, distance, child) => Stack(
-              children: [
-                Transform.translate(offset: Offset(-distance, 0), child: child),
-                if (distance > 0)
-                  Positioned(
-                    top: 0,
-                    bottom: 0,
-                    right: distance - width,
-                    width: width,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xffc73332),
-                        foregroundColor: Colors.white,
-                        padding: EdgeInsets.zero,
-                        shape: const RoundedRectangleBorder(),
-                      ),
-                      onPressed: () {
-                        show(false);
-                        widget.remove?.call();
-                      },
-                      child: const FittedBox(child: Text('移除')),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+    required super.child,
+    required super.remove,
+    required super.leaving,
+  }) : super(copy: null, entering: false);
 }

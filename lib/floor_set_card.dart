@@ -32,13 +32,14 @@ class FloorSetCard extends StatelessWidget {
     required this.supplement,
     required this.child,
     this.sortIndex,
+    this.leaving = false,
   });
 
   final String name;
   final int? sortIndex;
   final String? asset;
   final int done, pending;
-  final bool current, expanded;
+  final bool current, expanded, leaving;
   final VoidCallback toggle, select, supplement;
   final VoidCallback? remove, add;
   final Widget child;
@@ -65,7 +66,9 @@ class FloorSetCard extends StatelessWidget {
         children: [
           FloorSwipeHeader(
             remove: remove,
-            child: Padding(
+            leaving: leaving,
+            child: Container(
+              color: current ? c.surfaceContainerHigh : c.surfaceContainer,
               padding: EdgeInsets.only(left: compact ? 4 : 9, right: 3),
               child: Row(
                 children: [
