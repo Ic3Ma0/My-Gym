@@ -77,13 +77,18 @@ class WorkoutNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.floorColors;
-    final background = colors.surfaceContainer;
+    final dark = colors.brightness == Brightness.dark;
+    final background = dark
+        ? Theme.of(context).navigationBarTheme.backgroundColor ??
+              colors.surfaceContainer
+        : colors.surfaceContainer;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         systemNavigationBarColor: background,
-        systemNavigationBarIconBrightness: colors.brightness == Brightness.light
-            ? Brightness.dark
-            : Brightness.light,
+        systemNavigationBarContrastEnforced: dark ? false : null,
+        systemNavigationBarIconBrightness: dark
+            ? Brightness.light
+            : Brightness.dark,
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
