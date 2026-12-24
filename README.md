@@ -1,29 +1,62 @@
+<p align="center">
+  <img src="docs/readme/app-icon.png" width="108" alt="My Gym 浅金色哑铃图标">
+</p>
+
 <h1 align="center">My Gym</h1>
-<p align="center"><strong>杠铃归架，一键记组。</strong><br>记下这组，自动开始休息倒计时。</p>
+
+<p align="center"><strong>杠铃归架，一键记组。</strong></p>
+<p align="center">记下重量和次数，自动开始组间倒计时。<br>练完看成绩单，周末回看各肌群练了几组。</p>
+
 <p align="center">
-<img alt="Floor 浅色与深色界面对照。左图是平板杠铃卧推，目标 3 组，重量 20 kg、次数 8。右图第一段亮起，显示第 1 组完成，倒计时 01:30。" src="docs/readme/floor-pair.png" width="628"/>
+  <a href="https://github.com/Ic3Ma0/My-Gym/releases/latest"><img src="docs/readme/platforms.svg" alt="v1.0.11 · Android 安装包 · iOS 源码" width="274"></a>
 </p>
-<p align="center"><strong><a href="https://github.com/Ic3Ma0/My-Gym/releases/download/v1.0.11/My-Gym-12.apk">下载 Android 安装包（APK）</a></strong>　·　<a href="https://github.com/Ic3Ma0/My-Gym/releases/latest">查看更新说明</a></p>
-<p align="center">截图为 My Gym 预览版，界面可能与安装版略有不同。</p>
-<h2>今天练胸</h2>
-<p>选肌群，按手边的器械挑动作。上次推了多重，卡片上就有。</p>
+
 <p align="center">
-<img alt="今日训练选中胸部，筛出 9 个动作，平板杠铃卧推下方显示上次 20 kg × 8" src="docs/readme/floor-chest.png" width="420"/>
+  <strong><a href="https://github.com/Ic3Ma0/My-Gym/releases/download/v1.0.11/My-Gym-12.apk" title="下载最新版 Android 安装包">下载 APK</a></strong> ·
+  <a href="#快速上手">快速上手</a> ·
+  <a href="#训练回顾与加重建议">训练回顾</a> ·
+  <a href="https://github.com/Ic3Ma0/My-Gym/issues">反馈</a>
 </p>
-<h2>原定三组，再来一组</h2>
-<p>点「加练一组」，练完再记。哪组记错了，展开「今日训练」直接改。</p>
+
+![平板杠铃卧推 20 kg × 8 次，记下第一组后开始 90 秒休息。Week 周报显示近 7 天练了 2 天，共 10 组。](docs/readme/training-flow.png)
+
+## 快速上手
+
+Android 用户在[最新发布页](https://github.com/Ic3Ma0/My-Gym/releases/latest)中选择 `My-Gym-12.apk`。升级前，先到「个人中心 → 数据管理 → 导出完整备份」保存 JSON 文件，再**直接覆盖安装，请勿先卸载**。
+
+### 今天练胸
+
+从 **Home** 开始训练，选「胸部」。在 **Floor** 按手边的器械挑动作，卡片上就能看到上次卧推的重量和次数。
+
 <p align="center">
-<img alt="今日训练的四组记录，每行都能单独增减重量和次数，或删除该组" src="docs/readme/floor-sets.png" width="420"/>
+  <img src="docs/readme/floor-chest.png" width="420" alt="今日训练筛出 9 个胸部动作，平板杠铃卧推上次为 20 kg × 8 次">
 </p>
-<p align="center"><strong>同样是 20 kg，上次 31 次，这次 32 次。</strong><br>练完看成绩单，多做一次也看得见。</p>
-<h2>训练回顾与加重建议</h2>
-<p>这周练了几天，胸练了几组？打开 <strong>Week</strong> 看肌群分布，点日期回看每一组。</p>
+
+### 原定三组，再来一组
+
+调好重量和次数，练完点「第 1 组」。下一组沿用刚才的数字。三组做完还有余力，点「加练一组」。记错了，展开「今日训练」里的动作就能逐组修改。
+
 <p align="center">
-<img src="docs/readme/review-week.png" width="316" alt="Week 周报，训练 2 天、完成 10 组，胸部 9 组，肩和三头各 4.5 组"/>
-<img src="docs/readme/review-target.png" width="316" alt="Home 显示平板杠铃卧推 80 kg 已完成 24 次目标，可以尝试加重。Progress 显示工作重量提升 14%"/>
+  <img src="docs/readme/floor-sets.png" width="420" alt="四组卧推，每组 20 kg × 8 次，可单独调整或删除">
 </p>
-<p><strong>下次卧推，要加重吗？</strong> 图中 80 kg 卧推完成了 24 次目标，Home 提示「可尝试加重」。Progress 显示，卧推重量提升了 14%。</p>
-<hr>
+
+**同样是 20 kg，上次 31 次，这次 32 次。** 练完看成绩单，多做一次也看得见。
+
+## 训练回顾与加重建议
+
+打开 **Week** 看近 7 天的训练天数和肌群分布，点日期回看每一组。图中胸部练了 9 组，肩和三头各计 4.5 组，因为协同肌群每组计半组。
+
+<p align="center">
+  <img src="docs/readme/review-week.png" width="316" alt="Week 周报显示近 7 天训练 2 天，共 10 组，约 66 分钟">
+  <img src="docs/readme/review-target.png" width="316" alt="Home 显示平板杠铃卧推 80 kg 已完成 24 次目标，Progress 显示工作重量提升 14%">
+</p>
+
+**下次卧推，要加重吗？** 图中卧推用 80 kg 累计做满了 24 次，**Home** 提示「可尝试加重」。**Progress** 显示卧推工作重量提升了 14%。
+
+截图取自 My Gym 预览版，使用示例数据，界面可能与安装版略有不同。
+
+---
+
 <details>
 <summary>数据与隐私</summary>
 <p>训练记录保存在这台设备上。卸载应用前请先导出备份，以免丢失记录。</p>
