@@ -426,4 +426,90 @@ void main() {
     expect(find.text('撤销'), findsNothing);
     expect(log.rows, isEmpty);
   });
+  testWidgets('跨页查看 Progress 后回原日期撤销并重算容量及进展', (t) async {
+    final original = [
+      TrainingSet(
+        bench,
+        60,
+        8,
+        morning.add(const Duration(minutes: 10)),
+        workout: 'am',
+        finished: morning.add(const Duration(minutes: 20)),
+        note: '早',
+      ),
+      TrainingSet(bench, 50, 8, morning, workout: 'am'),
+      TrainingSet(bench, 40, 8, DateTime(2026, 12, 15), workout: 'previous'),
+    ];
+    final log = MemoryLog()..rows = [...original];
+    await mount(t, log);
+    await tap(t, find.text('22'));
+    expect(rich('880 kg'), findsOneWidget);
+    await tap(t, find.text(bench));
+    await swipe(t, rich('60 kg'), const Offset(-150, 0));
+    expect(rich('400 kg'), findsOneWidget);
+    expect(find.text('撤销'), findsOneWidget);
+    final start = t.binding.clock.now();
+    await tap(t, find.text('关闭'));
+    await tap(t, find.text('Progress'));
+    expect(find.text('+25%'), findsOneWidget);
+    expect(find.text('撤销'), findsNothing);
+    await tap(t, find.text('Week'));
+    expect(find.text('撤销'), findsNothing);
+    await tap(t, find.text('22'));
+    expect(
+      t.binding.clock.now().difference(start),
+      lessThan(const Duration(seconds: 4)),
+    );
+    expect(find.text('撤销'), findsOneWidget);
+    await tap(t, find.text('撤销'));
+    expect(rich('880 kg'), findsOneWidget);
+    expect(log.rows.map((s) => s.toJson()), original.map((s) => s.toJson()));
+    await tap(t, find.text('关闭'));
+    await tap(t, find.text('Progress'));
+    expect(find.text('+50%'), findsOneWidget);
+  });
+
+  testWidgets('跨页回到休息日只展示当日撤销，切页不延长独立期限', (t) async {
+    Future<void> click(String label) async {
+      await t.tap(find.text(label));
+      await t.pumpAndSettle(const Duration(milliseconds: 16));
+    }
+
+    final log = MemoryLog()..rows = seed().sublist(1, 3);
+    await mount(t, log);
+    await click('22');
+    await swipe(t, find.text(bench).first, const Offset(-150, 0));
+    await t.pump(const Duration(seconds: 2));
+    await swipe(t, find.text(bench), const Offset(-150, 0));
+    expect(find.text('休息日'), findsOneWidget);
+    final start = t.binding.clock.now();
+    await click('关闭');
+    await click('Progress');
+    expect(find.text('撤销'), findsNothing);
+    await click('Week');
+    await click('21');
+    expect(find.text('撤销'), findsNothing);
+    await click('关闭');
+    await click('22');
+    await t.pump(
+      const Duration(seconds: 4) - t.binding.clock.now().difference(start),
+    );
+    expect(find.text('撤销'), findsOneWidget);
+    await click('撤销');
+    expect(log.rows.single.workout, 'pm');
+    expect(find.text('撤销'), findsNothing);
+    await swipe(t, find.text(bench), const Offset(-150, 0));
+    final last = t.binding.clock.now();
+    await click('关闭');
+    await click('Home');
+    expect(find.text('撤销'), findsNothing);
+    await click('Week');
+    await click('22');
+    expect(find.text('撤销'), findsOneWidget);
+    await t.pump(
+      const Duration(seconds: 5) - t.binding.clock.now().difference(last),
+    );
+    expect(find.text('撤销'), findsNothing);
+    expect(log.rows, isEmpty);
+  });
 }

@@ -34,6 +34,7 @@ import 'training_effects.dart';
 import 'training_log.dart';
 import 'training_overview.dart';
 import 'training_page.dart';
+import 'week/history_undo.dart';
 import 'week_view.dart';
 import 'workout.dart';
 import 'workout_navigation.dart';
@@ -70,11 +71,13 @@ class NavigationHomeState extends State<NavigationHome>
   DemoFigure? editedFigure;
   WorkoutTab tab = WorkoutTab.home;
   bool weekFromHome = false;
+  final weekUndo = HistoryUndo();
   final floorScroll = ScrollController(keepScrollOffset: false);
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     refreshTimer?.cancel();
+    weekUndo.dispose();
     floorScroll.dispose();
     super.dispose();
   }
@@ -1143,6 +1146,7 @@ class NavigationHomeState extends State<NavigationHome>
                         else if (tab == WorkoutTab.week)
                           WeekView(
                             save: saveWeek,
+                            undo: weekUndo,
                             showHomeDuration: weekFromHome,
                             viewportHeight: viewportHeight,
                             rows: rows,

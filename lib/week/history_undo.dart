@@ -149,8 +149,8 @@ class HistoryDeletion {
   }
 }
 
-/// The Week page owns the timers so closing and reopening a date within
-/// five seconds still works. Each deletion retains its own deadline.
+/// Navigation owns the timers across tab switches. Only a matching Week
+/// date can present an entry, and each deletion retains its own deadline.
 class HistoryUndo extends ChangeNotifier {
   HistoryUndo({Duration Function()? elapsed})
     : _elapsed = elapsed ?? _monotonic();
