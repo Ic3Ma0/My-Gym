@@ -2,7 +2,9 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'brand_theme.dart';
 import 'design_system.dart';
+import 'floor_header_type.dart';
 import 'floor_focus_icon.dart';
 import 'muscle_map.dart';
 import 'gym_equipment.dart';
@@ -111,37 +113,10 @@ class _ProgressViewState extends State<ProgressView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              '训练进展',
-              style: TextStyle(
-                fontSize: compact ? 21 : 25,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            MergeSemantics(
-              child: InkWell(
-                onTap: () => setState(() => only = !only),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      '只看进步',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    Switch.adaptive(
-                      value: only,
-                      activeTrackColor: colors.tertiary,
-                      onChanged: (v) => setState(() => only = v),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+        Padding(
+          // Progress has 12/10 list insets, Floor has 20/15.
+          padding: const EdgeInsets.fromLTRB(8, 5, 8, 0),
+          child: _header(colors),
         ),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
@@ -149,14 +124,53 @@ class _ProgressViewState extends State<ProgressView> {
           children: [
             PopupMenuButton<ProgressRange>(
               tooltip: '选择统计范围',
-              initialValue: range,
+              position: PopupMenuPosition.under,
+              // Reserve the check column plus five em for the longest label.
+              constraints: BoxConstraints.tightFor(
+                width: 58 + 5 * MediaQuery.textScalerOf(context).scale(15),
+              ),
+              offset: const Offset(0, 4),
+              color: colors.surfaceContainerLow,
+              surfaceTintColor: Colors.transparent,
+              elevation: 4,
+              clipBehavior: Clip.antiAlias,
+              menuPadding: const EdgeInsets.symmetric(vertical: 4),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: colors.outlineVariant),
+              ),
               onSelected: (value) => setState(() => range = value),
               itemBuilder: (_) => [
                 for (final value in ProgressRange.values)
-                  CheckedPopupMenuItem(
+                  PopupMenuItem(
                     value: value,
-                    checked: range == value,
-                    child: Text(value.label),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Semantics(
+                      checked: range == value,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
+                        children: [
+                          SizedBox.square(
+                            dimension: 18,
+                            child: range == value
+                                ? Icon(
+                                    Icons.check_rounded,
+                                    size: 18,
+                                    color: colors.tertiary,
+                                  )
+                                : null,
+                          ),
+                          Flexible(
+                            child: FloorHeaderText(
+                              value.label,
+                              15,
+                              color: colors.onSurface,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
               ],
               child: Container(
@@ -172,9 +186,12 @@ class _ProgressViewState extends State<ProgressView> {
                   spacing: 5,
                   children: [
                     const Icon(Icons.calendar_today_outlined, size: 16),
-                    Text(
-                      range.label,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    Flexible(
+                      child: FloorHeaderText(
+                        range.label,
+                        14,
+                        color: colors.onSurface,
+                      ),
                     ),
                     const Icon(Icons.expand_more, size: 18),
                   ],
@@ -182,9 +199,10 @@ class _ProgressViewState extends State<ProgressView> {
               ),
             ),
             if (start != null)
-              Text(
+              FloorHeaderText(
                 '${start.year} · ${_date(start)} – ${start.year == now.year ? "" : "${now.year}/"}${_date(now)}',
-                style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
+                13,
+                color: colors.onSurfaceVariant,
               ),
           ],
         ),
@@ -270,12 +288,10 @@ class _ProgressViewState extends State<ProgressView> {
                           ),
                         ),
                       ),
-                      Text(
+                      FloorHeaderText(
                         '${members.length} 个动作',
-                        style: TextStyle(
-                          color: colors.onSurfaceVariant,
-                          fontSize: 13,
-                        ),
+                        13,
+                        color: colors.onSurfaceVariant,
                       ),
                       Icon(
                         folded.contains(part)
@@ -293,6 +309,70 @@ class _ProgressViewState extends State<ProgressView> {
                 _preview(trend, rows, compact, colors),
           ],
       ],
+    );
+  }
+
+  Widget _header(ColorScheme colors) {
+    final title = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: const Color(0xff101010),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Image(image: brandLogo, excludeFromSemantics: true),
+          ),
+          Flexible(
+            child: FloorHeaderText(
+              '训练进展',
+              28,
+              color: colors.onSurface,
+              heading: true,
+            ),
+          ),
+        ],
+      ),
+    );
+    final toggle = MergeSemantics(
+      child: InkWell(
+        onTap: () => setState(() => only = !only),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Flexible(child: FloorHeaderText('只看进步', 14)),
+            Switch.adaptive(
+              value: only,
+              activeTrackColor: colors.tertiary,
+              onChanged: (v) => setState(() => only = v),
+            ),
+          ],
+        ),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final scaler = MediaQuery.textScalerOf(context);
+        // Both labels have four full-width characters. Allow for logo, switch and spacing.
+        if (box.maxWidth < 112 + 4 * (scaler.scale(28) + scaler.scale(14))) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              title,
+              Align(alignment: Alignment.centerRight, child: toggle),
+            ],
+          );
+        }
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [title, toggle],
+        );
+      },
     );
   }
 

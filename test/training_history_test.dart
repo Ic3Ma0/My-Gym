@@ -281,10 +281,7 @@ void main() {
 
   Future<void> selectRange(WidgetTester t, String label) async {
     await tap(t, find.byTooltip('选择统计范围'));
-    final item = find.widgetWithText(
-      CheckedPopupMenuItem<ProgressRange>,
-      label,
-    );
+    final item = find.widgetWithText(PopupMenuItem<ProgressRange>, label);
     await t.ensureVisible(item);
     await t.pumpAndSettle();
     expect(item.hitTestable(), findsOneWidget);
@@ -295,6 +292,10 @@ void main() {
 
   testWidgets('进展筛选更新次数、趋势和场次详情，兼容大字', (t) async {
     await mount(t, progress: true, scale: 1.6);
+    final dates = find.text('2024 · 11/9 – 2025/1/3');
+    expect(dates, findsOneWidget);
+    expect(t.widget<Text>(dates).style!.fontFamily, brandFont);
+    expect(t.getRect(dates).right, lessThanOrEqualTo(300));
     for (final (range, count, change) in [
       ('近 8 周', 4, '+233%'),
       ('近 1 个月', 3, '+167%'),
