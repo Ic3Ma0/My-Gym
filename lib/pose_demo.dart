@@ -127,6 +127,7 @@ class _PoseDemoState extends State<PoseDemo> {
     final icon = Icon(playing ? Icons.pause : Icons.play_arrow);
     final label = playing ? '暂停演示' : '播放演示';
     if (widget.compact) {
+      final colors = Theme.of(context).colorScheme;
       return SizedBox(
         height: widget.fullscreen ? double.infinity : 148,
         child: Stack(
@@ -140,10 +141,19 @@ class _PoseDemoState extends State<PoseDemo> {
                 onTap: widget.expand,
                 child: motion,
               ),
-            MotionControls(
-              playing: playing,
-              toggle: toggle,
-              expand: widget.expand,
+            // A fitted or zoomed GIF can end halfway across either icon.
+            IconButtonTheme(
+              data: IconButtonThemeData(
+                style: IconButton.styleFrom(
+                  backgroundColor: colors.surfaceContainerHigh,
+                  foregroundColor: colors.onSurface,
+                ),
+              ),
+              child: MotionControls(
+                playing: playing,
+                toggle: toggle,
+                expand: widget.expand,
+              ),
             ),
           ],
         ),
