@@ -63,7 +63,7 @@ void main() {
     );
   }
 
-  testWidgets('近七天两次训练，统计在日历上方，目标和人物并排', (t) async {
+  testWidgets('近七天两次训练，统计在日历上方，目标在人体下方', (t) async {
     await t.pumpWidget(page([rows[1], lift(45, DateTime(2027, 1, 1), 'c')]));
     await t.pumpAndSettle();
     final summary = find
@@ -72,19 +72,17 @@ void main() {
     final labels = t.widgetList<Text>(
       find.descendant(of: summary, matching: find.byType(Text)),
     );
-    expect(labels.map((t) => t.data), [
+    expect(labels.map((t) => t.data ?? t.textSpan!.toPlainText()), [
       '近 7 天',
-      '2',
-      ' 次训练',
+      '2 次训练',
       '时长',
       '—',
       '容量',
-      '680',
-      ' kg',
+      '680 kg',
     ]);
     expect(
-      t.getCenter(find.byType(HomeTarget)).dy,
-      closeTo(t.getCenter(find.byType(HomeMuscles)).dy, 1),
+      t.getTopLeft(find.byType(HomeTarget)).dy,
+      greaterThan(t.getBottomLeft(find.byType(HomeMuscles)).dy),
     );
     expect(find.textContaining('天有记录'), findsNothing);
     expect(find.textContaining('二头'), findsNothing);
@@ -115,9 +113,9 @@ void main() {
       ]),
     );
     await t.pumpAndSettle();
-    expect(find.text('432,075'), findsOneWidget);
+    expect(find.text('432,075 kg'), findsOneWidget);
     expect(find.text('35 / 36 次'), findsOneWidget);
-    expect(find.text('2h'), findsOneWidget);
+    expect(find.text('2 h'), findsOneWidget);
     expect(find.textContaining('%'), findsNothing);
     await t.ensureVisible(find.text('下次目标'));
     await t.tap(find.text('下次目标'));
@@ -147,7 +145,10 @@ void main() {
     expect(find.byType(HomeTarget), findsOneWidget);
     expect(
       t.getBottomLeft(find.byType(HomeDashboard)).dy,
-      t.getBottomLeft(find.widgetWithText(FilledButton, '开始训练')).dy,
+      closeTo(
+        t.getBottomLeft(find.widgetWithText(FilledButton, '开始训练')).dy,
+        .01,
+      ),
     );
     await t.tap(find.text('31'));
     await t.pumpAndSettle();

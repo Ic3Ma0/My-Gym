@@ -844,7 +844,10 @@ class NavigationHomeState extends State<NavigationHome>
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: viewport.maxHeight),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+            padding: EdgeInsets.symmetric(
+              horizontal: viewport.maxWidth * .05,
+              vertical: viewport.maxHeight < 600 ? 10 : 17,
+            ),
             child: content,
           ),
         ),
@@ -1059,13 +1062,15 @@ class NavigationHomeState extends State<NavigationHome>
                           )
                         : Row(
                             children: [
-                              if (tab == WorkoutTab.home)
-                                const Image(
+                              if (tab == WorkoutTab.home) ...[
+                                Image(
                                   image: brandLogo,
-                                  width: 42,
-                                  height: 42,
+                                  width: (MediaQuery.sizeOf(context).width * .1)
+                                      .clamp(32, 44),
                                   excludeFromSemantics: true,
                                 ),
+                                const SizedBox(width: 4),
+                              ],
                               Expanded(
                                 child: tab == WorkoutTab.home
                                     ? FittedBox(
@@ -1078,6 +1083,7 @@ class NavigationHomeState extends State<NavigationHome>
                               if (tab == WorkoutTab.home) ...[
                                 const SizedBox(width: 10),
                                 HomeDate(now),
+                                const SizedBox(width: 6),
                                 ProfileButton(openProfile),
                               ],
                             ],
@@ -1209,7 +1215,10 @@ class HomeDate extends StatelessWidget {
       excludeSemantics: true,
       label: '${date.month} 月 ${date.day} 日，$weekday',
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 100, maxHeight: 42),
+        constraints: BoxConstraints(
+          maxWidth: (MediaQuery.sizeOf(context).width * .29).clamp(92, 112),
+          maxHeight: 42,
+        ),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
@@ -1217,26 +1226,17 @@ class HomeDate extends StatelessWidget {
             spacing: 6,
             children: [
               Text(
-                '${date.month}月${date.day}',
+                '${date.month}月${date.day}日',
                 style: TextStyle(
-                  fontSize: 15,
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              SizedBox.square(
-                dimension: 4,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Theme.of(context).colorScheme.tertiary,
-                  ),
+                  fontSize: 16,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               Text(
                 weekday,
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: 16,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'brand_theme.dart';
 import 'training_log.dart';
 import 'workout.dart';
 
@@ -72,45 +73,48 @@ class HomeTarget extends StatelessWidget {
                   ),
                 ),
               ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.adjust_rounded,
-                  color: Theme.of(context).colorScheme.tertiary,
-                  size: 19,
-                ),
-                SizedBox(width: 7),
-                Flexible(
-                  child: Text(
-                    '下次目标',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontSize: 14,
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.2,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.adjust_rounded,
+                    color: Theme.of(context).colorScheme.tertiary,
+                    size: 19,
+                  ),
+                  SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      '下次目标',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 14,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 7),
-            if (target == null)
-              Text(
-                active != null
-                    ? '训练结束后更新'
-                    : workouts.isEmpty
-                    ? '还没有训练记录'
-                    : '完成负重训练后更新',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 13,
-                ),
-              )
-            else
-              ...target.details(context, options, active, compact: true),
-          ],
+                ],
+              ),
+              const SizedBox(height: 7),
+              if (target == null)
+                Text(
+                  active != null
+                      ? '训练结束后更新'
+                      : workouts.isEmpty
+                      ? '还没有训练记录'
+                      : '完成负重训练后更新',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
+                )
+              else
+                ...target.details(context, options, active, compact: true),
+            ],
+          ),
         ),
       );
     }
@@ -184,35 +188,36 @@ class _Target {
       color: Theme.of(context).colorScheme.onSurfaceVariant,
       fontSize: 13,
     );
-    Widget headline(String load) => LayoutBuilder(
-      builder: (_, box) => FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Row(
+    Widget headline(String load, Widget progress) => OverflowBar(
+      alignment: MainAxisAlignment.spaceBetween,
+      spacing: 8,
+      children: [
+        Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: box.maxWidth * .82),
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: emphasis.copyWith(fontSize: 16),
+            Flexible(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * .43,
+                ),
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: emphasis.copyWith(fontSize: 20),
+                ),
               ),
             ),
             const SizedBox(width: 7),
-            Text(load, style: emphasis.copyWith(fontSize: 16)),
+            Text(load, style: emphasis.copyWith(fontSize: 17)),
           ],
         ),
-      ),
+        progress,
+      ],
     );
     if (advice.status == '回调') {
       if (compact) {
-        return [
-          headline(weight(advice.kg)),
-          const SizedBox(height: 6),
-          Text('建议回调', style: hint),
-        ];
+        return [headline(weight(advice.kg), Text('建议回调', style: hint))];
       }
       return [
         Text('$name  $current → ${weight(advice.kg)}', style: emphasis),
@@ -258,18 +263,37 @@ class _Target {
               : ready
               ? weight(threshold)
               : current,
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: '$done',
+                  style: emphasis.copyWith(
+                    fontFamily: trainingNumberFont,
+                    fontSize: 20,
+                  ),
+                ),
+                TextSpan(
+                  text: ' / $total 次',
+                  style: hint.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
         const SizedBox(height: 11),
         LinearProgressIndicator(
           value: done / total,
-          minHeight: 3.5,
+          minHeight: 5,
           borderRadius: BorderRadius.circular(3),
           color: Theme.of(context).colorScheme.tertiary,
           backgroundColor: Theme.of(context).colorScheme.outlineVariant,
           semanticsLabel: '$name 加重进度',
         ),
-        const SizedBox(height: 6),
-        Text('$done / $total 次', style: hint),
+        if (reached || ready) const SizedBox(height: 6),
         if (reached)
           Text('本场已达 · 结束后更新', style: hint)
         else if (ready)

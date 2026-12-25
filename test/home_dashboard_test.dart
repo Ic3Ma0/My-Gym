@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderBaseline;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/figure_picker.dart';
@@ -68,6 +69,80 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    for (final (width, height, top, bottom) in [
+      (451.0, 905.0, 32.0, 24.0),
+      (393.0, 852.0, 59.0, 34.0),
+      (320.0, 640.0, 24.0, 16.0),
+      (320.0, 568.0, 20.0, 16.0),
+    ]) {
+      testWidgets('Home 安全区和目标布局 $width × $height $mode', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width, height);
+        t.view.padding = FakeViewPadding(top: top, bottom: bottom);
+        t.view.viewPadding = t.view.padding;
+        addTearDown(t.view.reset);
+        final now = DateTime.now();
+        final start = now.subtract(const Duration(hours: 2));
+        final empty = height == 568;
+        await launch(t, MemoryGym(), [
+          if (!empty)
+            for (final i in [1, 2, 3])
+              TrainingSet(
+                '蝴蝶机夹胸',
+                5,
+                8,
+                start.add(Duration(minutes: i)),
+                workout: start.toIso8601String(),
+                finished: start.add(
+                  const Duration(hours: 1, minutes: 5, seconds: 37),
+                ),
+              ),
+        ], mode: mode);
+        final gear = t.getRect(find.byTooltip('个人中心'));
+        expect(gear.size, const Size.square(46));
+        expect(gear.top, greaterThanOrEqualTo(top));
+        for (final item in [find.byType(HomeDate), find.text('My Gym')]) {
+          expect(t.getCenter(item).dy, closeTo(gear.center.dy, .01));
+        }
+        final values = t
+            .renderObjectList<RenderBaseline>(find.byType(Baseline))
+            .map((b) => b.localToGlobal(Offset(0, b.baseline)).dy)
+            .toList();
+        expect(values, hasLength(3));
+        expect(values, everyElement(closeTo(values.first, .01)));
+        final map = t.getRect(find.byType(BodyMap));
+        expect(map.center.dx, closeTo(width / 2, .01));
+        expect(map.bottom, lessThan(t.getTopLeft(find.text('下次目标')).dy));
+        final button = t.getRect(find.widgetWithText(FilledButton, '开始训练'));
+        expect(button.bottom, lessThanOrEqualTo(height - bottom - 60));
+        expect(find.text('开始训练').hitTestable(), findsOneWidget);
+        if (empty) {
+          expect(find.text('还没有训练记录'), findsOneWidget);
+          expect(find.byType(LinearProgressIndicator), findsNothing);
+        } else {
+          expect(find.text('1 h 5 m'), findsOneWidget);
+          expect(find.text('5 kg'), findsOneWidget);
+          expect(find.text('24 / 36 次'), findsOneWidget);
+          final progress = find.byType(LinearProgressIndicator);
+          expect(t.widget<LinearProgressIndicator>(progress).value, 2 / 3);
+          final track = t.getRect(progress);
+          expect(track.width, greaterThan(width * .8));
+          expect(
+            track.top,
+            greaterThan(t.getBottomLeft(find.text('24 / 36 次')).dy),
+          );
+          expect(track.bottom, lessThan(button.top));
+          await tap(t, '下次目标');
+          expect(find.text('24/36 次'), findsOneWidget);
+          await t.tap(find.byType(CloseButton));
+          await t.pumpAndSettle();
+          expect(find.text('开始训练').hitTestable(), findsOneWidget);
+        }
+      });
+    }
+  }
+
   for (final active in [false, true]) {
     testWidgets('常规屏${active ? "继续" : "开始"}训练紧邻底栏，单个正面人物居中等比放大且日历独立留白', (
       t,
@@ -91,7 +166,7 @@ void main() {
       final bar = t.getRect(find.byType(NavigationBar));
       expect(bar.top - button.bottom, inInclusiveRange(12, 28));
       final map = t.getRect(find.byType(BodyMap));
-      expect(map.height, inInclusiveRange(365, 405));
+      expect(map.height, inInclusiveRange(active ? 325 : 365, 405));
       final figures = find.descendant(
         of: find.byType(BodyMap),
         matching: find.byType(AspectRatio),
@@ -113,8 +188,9 @@ void main() {
       expect(map.top, greaterThan(today.bottom));
       expect(button.top, greaterThan(map.bottom));
       final target = t.getRect(find.text('下次目标'));
-      expect(target.right, lessThan(map.left));
-      expect(target.center.dy, inInclusiveRange(map.top, map.bottom));
+      expect(map.center.dx, closeTo(195, .01));
+      expect(target.top, greaterThan(map.bottom));
+      expect(target.bottom, lessThan(button.top));
       expect(find.text('今天').hitTestable(), findsOneWidget);
     });
   }
@@ -237,7 +313,10 @@ void main() {
       expect(label.fontFamily, 'Manrope');
       expect(label.fontWeight, FontWeight.w700);
     }
-    final count = t.widget<Text>(find.text('0').first).style!;
+    final count = (t.widget<Text>(find.text('0 次训练')).textSpan! as TextSpan)
+        .children!
+        .first
+        .style!;
     expect(count.fontFamily, 'Barlow');
     expect(count.fontWeight, FontWeight.w800);
     expect(find.text('还没有训练记录'), findsOneWidget);
@@ -389,15 +468,10 @@ void main() {
           home: Scaffold(body: Center(child: HomeDate(day))),
         ),
       );
-      final date = find.text('${day.month}月${day.day}');
+      final date = find.text('${day.month}月${day.day}日');
       final week = find.text(weekday);
-      final dot = find.descendant(
-        of: find.byType(HomeDate),
-        matching: find.byType(DecoratedBox),
-      );
       expect(t.getCenter(date).dy, closeTo(t.getCenter(week).dy, .01));
-      expect(t.getTopRight(date).dx, lessThan(t.getTopLeft(dot).dx));
-      expect(t.getTopRight(dot).dx, lessThan(t.getTopLeft(week).dx));
+      expect(t.getTopRight(date).dx, lessThan(t.getTopLeft(week).dx));
       expect(
         t.widget<Text>(date).style!.fontSize,
         t.widget<Text>(week).style!.fontSize,
@@ -450,8 +524,8 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('训练部位：.*二头')), findsOneWidget);
     final gear = find.byTooltip('个人中心');
     expect(find.byIcon(Icons.person_outline_rounded), findsNothing);
-    expect(find.byIcon(Icons.settings_rounded), findsOneWidget);
-    expect(t.getSize(gear).shortestSide, greaterThanOrEqualTo(48));
+    expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+    expect(t.getSize(gear), const Size.square(46));
     expect(t.getCenter(gear).dy, closeTo(t.getCenter(date).dy, .01));
     expect(t.getTopLeft(gear).dx, greaterThanOrEqualTo(t.getTopRight(date).dx));
     await t.tap(find.byTooltip('个人中心'));

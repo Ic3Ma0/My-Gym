@@ -57,122 +57,147 @@ class HomeDashboard extends StatelessWidget {
     );
     return LayoutBuilder(
       builder: (context, box) {
-        final compact = box.minHeight < 530;
-        final available = box.minHeight == 0 ? 570.0 : box.minHeight;
-        final height =
-            (available - (compact ? 240 : 295) - (last == null ? 0 : 32)).clamp(
-              174.0,
-              box.maxWidth * 1.07,
-            );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          spacing: compact ? 8 : 14,
-          children: [
-            header,
-            Semantics(
-              label:
-                  '$summary，${metrics.timeLabel} ${metrics.timeText}，容量 ${metrics.volumeText(options)} ${options.unit}',
-              button: true,
-              onTap: onWeek,
-              excludeSemantics: true,
-              child: InkWell(
-                onTap: onWeek,
-                borderRadius: BorderRadius.circular(12),
-                child: IntrinsicHeight(
-                  child: Row(
-                    children: [
-                      metric(
-                        context,
-                        '近 7 天',
-                        '${home.sessions}',
-                        unit: '次训练',
-                        size: 27,
-                      ),
-                      rule,
-                      metric(context, metrics.timeLabel, metrics.timeText),
-                      rule,
-                      metric(
-                        context,
-                        '容量',
-                        metrics.volumeText(options),
-                        unit: options.unit,
-                      ),
-                    ],
-                  ),
-                ),
+        final compact = box.minHeight < 600;
+        final roomy = box.minHeight >= 760;
+        final gap = compact
+            ? 8.0
+            : roomy
+            ? 20.0
+            : 17.0;
+        final size = (box.maxWidth * .077).clamp(23.0, 32.0);
+        return IntrinsicHeight(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: gap,
+            children: [
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: roomy ? 4 : 0),
+                child: header,
               ),
-            ),
-            Row(
-              children: [
-                for (var i = 6; i >= 0; i--)
-                  Expanded(
-                    child: day(
-                      context,
-                      DateTime(
-                        data.today.year,
-                        data.today.month,
-                        data.today.day - i,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            Row(
-              children: [
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 43,
-                  child: HomeTarget(
-                    rows: rows,
-                    options: options,
-                    now: home.now,
-                    compact: true,
-                  ),
-                ),
-                Expanded(
-                  flex: 57,
-                  child: Center(
-                    child: HomeMuscles(
-                      rows: rows,
-                      data: data,
-                      figure: figure,
-                      height: height,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (last != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 10,
+              Semantics(
+                label:
+                    '$summary，${metrics.timeLabel} ${metrics.dashboardTime}，容量 ${metrics.volumeText(options)} ${options.unit}',
+                button: true,
+                onTap: onWeek,
+                excludeSemantics: true,
+                child: InkWell(
+                  onTap: onWeek,
+                  borderRadius: BorderRadius.circular(12),
+                  child: IntrinsicHeight(
+                    child: Row(
                       children: [
-                        Text(status!, style: GymDesign.caption),
-                        Text(
-                          '${last.exercise}  ·  ${options.weight(last.kg)} ${options.unit} × ${last.reps} 次',
-                          style: const TextStyle(fontSize: 13),
+                        metric(
+                          context,
+                          '近 7 天',
+                          '${home.sessions}',
+                          unit: '次训练',
+                          size: size,
+                          flex: 28,
+                          width: box.maxWidth,
+                        ),
+                        rule,
+                        metric(
+                          context,
+                          metrics.timeLabel,
+                          metrics.dashboardTime,
+                          size: size,
+                          width: box.maxWidth,
+                        ),
+                        rule,
+                        metric(
+                          context,
+                          '容量',
+                          metrics.volumeText(options),
+                          unit: options.unit,
+                          size: size,
+                          width: box.maxWidth,
                         ),
                       ],
                     ),
                   ),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 54)),
-                  onPressed: onTrain,
-                  icon: const Icon(Icons.play_arrow_rounded, size: 26),
-                  label: Text(
-                    last == null ? '开始训练' : '继续训练',
-                    style: GymDesign.title,
+                ),
+              ),
+              Row(
+                children: [
+                  for (var i = 6; i >= 0; i--)
+                    Expanded(
+                      child: day(
+                        context,
+                        DateTime(
+                          data.today.year,
+                          data.today.month,
+                          data.today.day - i,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              Expanded(
+                child: SizedBox(
+                  height: compact ? 100 : 180,
+                  child: LayoutBuilder(
+                    builder: (_, area) => Center(
+                      child: HomeMuscles(
+                        rows: rows,
+                        data: data,
+                        figure: figure,
+                        height: area.maxHeight.clamp(0, area.maxWidth * 1.15),
+                      ),
+                    ),
                   ),
                 ),
-              ],
-            ),
-          ],
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: HomeTarget(
+                  rows: rows,
+                  options: options,
+                  now: home.now,
+                  compact: true,
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (last != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 10,
+                        children: [
+                          Text(status!, style: GymDesign.caption),
+                          Text(
+                            '${last.exercise}  ·  ${options.weight(last.kg)} ${options.unit} × ${last.reps} 次',
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: Size(0, (box.maxWidth * .153).clamp(46, 62)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(17),
+                      ),
+                    ),
+                    onPressed: onTrain,
+                    icon: const Icon(Icons.play_arrow_rounded, size: 26),
+                    label: Text(
+                      last == null ? '开始训练' : '继续训练',
+                      style: GymDesign.title.copyWith(
+                        fontFamily: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.fontFamily,
+                        fontSize: (box.maxWidth * .049).clamp(16, 20),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         );
       },
     );
@@ -183,65 +208,87 @@ class HomeDashboard extends StatelessWidget {
     String label,
     String value, {
     String? unit,
-    double size = 23,
-  }) => Expanded(
-    child: Center(
+    required double size,
+    required double width,
+    int flex = 36,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    final inset = width * (flex == 28 ? .02 : .05);
+    final number = TextStyle(
+      fontFamily: trainingNumberFont,
+      fontWeight: FontWeight.w800,
+      fontSize: size,
+      height: 1.12,
+      color: colors.onSurface,
+    );
+    final suffix = TextStyle(
+      fontSize: size * .53,
+      fontWeight: FontWeight.w600,
+      color: colors.onSurfaceVariant,
+    );
+    final spans = <InlineSpan>[
+      for (final (index, part) in value.split(' ').indexed) ...[
+        if (index > 0) TextSpan(text: ' ', style: suffix),
+        if (part.endsWith('m') || part.endsWith('h')) ...[
+          TextSpan(text: part.substring(0, part.length - 1), style: number),
+          TextSpan(text: ' ${part[part.length - 1]}', style: suffix),
+        ] else
+          TextSpan(text: part, style: number),
+      ],
+      if (unit != null) TextSpan(text: ' $unit', style: suffix),
+    ];
+    final text = TextSpan(
+      style: DefaultTextStyle.of(context).style,
+      children: spans,
+    );
+    // Fit unusually long totals without moving the shared numeric baseline.
+    final measure = TextPainter(
+      text: text,
+      textDirection: Directionality.of(context),
+    )..layout();
+    final available = (width - 2) * flex / 100 - inset - 2;
+    final scale = (available / measure.width).clamp(.01, 1.0);
+    measure.dispose();
+    return Expanded(
+      flex: flex,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 7),
+        padding: EdgeInsets.only(left: inset),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-            const SizedBox(height: 3),
             SizedBox(
-              height: 31,
+              height: 21,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      value,
-                      style: TextStyle(
-                        fontFamily: trainingNumberFont,
-                        fontWeight: FontWeight.w800,
-                        fontSize: size,
-                        height: 1.1,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                    ),
-                    if (unit != null)
-                      Text(
-                        ' $unit',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          height: 1.1,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                      ),
-                  ],
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            SizedBox(
+              height: size * 1.2,
+              child: Baseline(
+                baseline: size * .95,
+                baselineType: TextBaseline.alphabetic,
+                child: Text.rich(
+                  text,
+                  textScaler: TextScaler.linear(scale),
+                  maxLines: 1,
                 ),
               ),
             ),
           ],
         ),
       ),
-    ),
-  );
+    );
+  }
 
   void openDay(BuildContext context, DateTime date) {
     final valid = rows.where((s) => !s.time.isAfter(home.now)).toList();
@@ -277,6 +324,10 @@ class HomeDashboard extends StatelessWidget {
   }
 
   Widget day(BuildContext context, DateTime date) {
+    final diameter = (MediaQuery.sizeOf(context).width * .077).clamp(
+      27.0,
+      35.0,
+    );
     final count = home.visitsByDay[date]?.length ?? 0;
     final today = date == data.today;
     final weekday = '周${"一二三四五六日"[date.weekday - 1]}';
@@ -300,16 +351,18 @@ class HomeDashboard extends StatelessWidget {
                   color: today
                       ? Theme.of(context).colorScheme.onSurface
                       : Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 13,
+                  fontSize: 14,
                 ),
               ),
             ),
             Container(
               margin: const EdgeInsets.symmetric(vertical: 3),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              width: diameter,
+              height: diameter,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: today ? Theme.of(context).colorScheme.primary : null,
-                borderRadius: BorderRadius.circular(14),
+                shape: BoxShape.circle,
               ),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
@@ -317,6 +370,7 @@ class HomeDashboard extends StatelessWidget {
                   '${date.day}',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
+                    fontSize: diameter * .51,
                     color: today
                         ? Theme.of(context).colorScheme.surface
                         : count > 0

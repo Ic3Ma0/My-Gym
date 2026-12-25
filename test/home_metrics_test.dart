@@ -30,6 +30,20 @@ void main() {
     expect(one.volumeText(const GymOptions(pounds: true)), '881.8');
     expect(metrics([set(now, kg: 0)]).volume, 0);
   });
+  test('首页只显示整小时和分钟，详情保留秒', () {
+    for (final (seconds, dashboard, detail) in [
+      (0, '—', '—'),
+      (41, '<1m', '41s'),
+      (63, '1m', '1m 3s'),
+      (3610, '1h', '1h 10s'),
+      (3661, '1h 1m', '1h 1m 1s'),
+    ]) {
+      final start = now.subtract(Duration(seconds: seconds));
+      final result = metrics([set(start, start: start, end: now)]);
+      expect(result.dashboardTime, dashboard);
+      expect(result.timeText, detail);
+    }
+  });
   test('同日多场按实际起止统计，不计间隔和未来组', () {
     final a = DateTime(2027, 1, 2, 7), b = DateTime(2027, 1, 2, 18);
     final result = metrics([

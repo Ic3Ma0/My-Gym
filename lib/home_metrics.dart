@@ -23,6 +23,15 @@ class HomeMetrics {
   String get timeLabel => timing.label;
   String get timeText => timing.text;
 
+  String get dashboardTime {
+    if (duration == Duration.zero) return '—';
+    if (duration.inMinutes == 0) return '<1m';
+    return [
+      if (duration.inHours > 0) '${duration.inHours}h',
+      if (duration.inMinutes % 60 > 0) '${duration.inMinutes % 60}m',
+    ].join(' ');
+  }
+
   String volumeText(GymOptions options) {
     final parts = options.weight(volume).split('.');
     parts[0] = parts[0].replaceAllMapped(
