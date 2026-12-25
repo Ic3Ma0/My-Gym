@@ -83,35 +83,39 @@ class WorkoutNavigation extends StatelessWidget {
         ),
         // NavigationBar applies SafeArea inside its transparent Material.
         child: LayoutBuilder(
-          builder: (context, box) => NavigationBar(
-            selectedIndex: index,
-            height: 60,
-            elevation: 0,
-            backgroundColor: Colors.transparent,
-            indicatorColor: Colors.transparent,
-            overlayColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.pressed)
-                  ? Colors.transparent
-                  : null,
-            ),
-            labelPadding: const EdgeInsets.only(bottom: 3),
-            labelTextStyle: _labels(
-              context,
-              box.maxWidth - MediaQuery.paddingOf(context).horizontal,
-            ),
-            animationDuration: Duration.zero,
-            onDestinationSelected: onSelect,
-            destinations: [
-              for (final tab in WorkoutTab.values)
-                NavigationDestination(
-                  label: tab.label,
-                  icon: _TabIcon(
-                    tab,
-                    index == tab.index,
-                    colors.onSurfaceVariant,
+          builder: (context, box) => Theme(
+            data: Theme.of(context)
+                .copyWith(splashFactory: NoSplash.splashFactory),
+            child: NavigationBar(
+              selectedIndex: index,
+              height: 60,
+              elevation: 0,
+              backgroundColor: Colors.transparent,
+              indicatorColor: Colors.transparent,
+              overlayColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.pressed)
+                    ? Colors.transparent
+                    : null,
+              ),
+              labelPadding: const EdgeInsets.only(bottom: 3),
+              labelTextStyle: _labels(
+                context,
+                box.maxWidth - MediaQuery.paddingOf(context).horizontal,
+              ),
+              animationDuration: Duration.zero,
+              onDestinationSelected: onSelect,
+              destinations: [
+                for (final tab in WorkoutTab.values)
+                  NavigationDestination(
+                    label: tab.label,
+                    icon: _TabIcon(
+                      tab,
+                      index == tab.index,
+                      colors.onSurfaceVariant,
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
