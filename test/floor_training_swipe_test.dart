@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:forty_five_lb/figure_picker.dart';
+import 'package:forty_five_lb/bench_motion.dart';
 import 'package:forty_five_lb/floor_rest_panel.dart';
 import 'package:forty_five_lb/floor_training_session.dart';
 import 'package:forty_five_lb/navigation_home.dart';
@@ -63,6 +65,55 @@ void main() {
     await t.dragFrom(Offset(x ?? (dx > 0 ? 65 : 290), 32), Offset(dx, 0));
     await t.pumpAndSettle();
   }
+
+  testWidgets('演示点击全屏、横滑返回，关闭与系统返回保留草稿和播放器', (t) async {
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('45lb/storage'),
+      (_) async => null,
+    );
+    final log = MemoryLog();
+    await launch(t, log);
+    await tap(t, find.text(bench));
+    await tap(t, find.byTooltip('增加重量'));
+    await tap(t, find.byTooltip('增加次数'));
+    final motion = find.byType(BenchMotion);
+    final player = t.state(motion);
+    final pause = find.byTooltip('暂停演示');
+    final expand = find.byTooltip('全屏演示');
+    expect(t.getRect(pause).overlaps(t.getRect(expand)), isFalse);
+    await t.drag(motion, const Offset(52, 0));
+    await t.pumpAndSettle();
+    expect(t.state(motion), same(player));
+    await tap(t, pause);
+    expect(find.byType(CloseButton), findsNothing);
+    for (final icon in [true, false]) {
+      await tap(t, icon ? find.byTooltip('全屏演示') : motion);
+      expect(find.byType(TrainingPage), findsNothing);
+      expect(find.text('Floor'), findsNothing);
+      expect(t.state(motion), same(player));
+      expect(find.byTooltip('播放演示'), findsOneWidget);
+      await t.drag(motion, const Offset(145, 40));
+      await t.pumpAndSettle();
+      expect(find.byType(CloseButton), findsOneWidget);
+      if (icon) {
+        await tap(t, find.byType(CloseButton));
+      } else {
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      }
+      expect(t.state(motion), same(player));
+      expect(find.byTooltip('播放演示'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('记下第 1 组 · 25 kg × 9 次')),
+        findsOneWidget,
+      );
+    }
+    await t.drag(motion, const Offset(145, 0));
+    await t.pumpAndSettle();
+    expect(find.byType(TrainingPage), findsNothing);
+    expect(find.byType(CloseButton), findsNothing);
+    expect(log.rows, isEmpty);
+  });
 
   testWidgets('卧推未记组返回保留草稿，休息连续往返沿用截止时间，结束清空', (t) async {
     final log = MemoryLog();

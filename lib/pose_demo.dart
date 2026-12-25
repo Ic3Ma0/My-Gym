@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'bench_motion/controls.dart';
 import 'figure_picker.dart';
 
 const poseDemos = {
@@ -92,8 +93,11 @@ class PoseDemo extends StatefulWidget {
     required this.demo,
     required this.figure,
     this.compact = false,
+    this.expand,
+    this.fullscreen = false,
   });
-  final bool compact;
+  final bool compact, fullscreen;
+  final VoidCallback? expand;
   final String demo;
   final DemoFigure figure;
 
@@ -124,14 +128,22 @@ class _PoseDemoState extends State<PoseDemo> {
     final label = playing ? '暂停演示' : '播放演示';
     if (widget.compact) {
       return SizedBox(
-        height: 148,
+        height: widget.fullscreen ? double.infinity : 148,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            motion,
-            Align(
-              alignment: Alignment.bottomRight,
-              child: IconButton(tooltip: label, icon: icon, onPressed: toggle),
+            if (widget.fullscreen)
+              InteractiveViewer(child: motion)
+            else
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.expand,
+                child: motion,
+              ),
+            MotionControls(
+              playing: playing,
+              toggle: toggle,
+              expand: widget.expand,
             ),
           ],
         ),
