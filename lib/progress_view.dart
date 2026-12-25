@@ -67,6 +67,13 @@ class _ProgressViewState extends State<ProgressView> {
   TrainingFocus? focus;
   bool only = false;
   final folded = <TrainingFocus?>{};
+  final _focusScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _focusScroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -184,6 +191,7 @@ class _ProgressViewState extends State<ProgressView> {
         const SizedBox(height: 8),
         LayoutBuilder(
           builder: (_, box) => SingleChildScrollView(
+            controller: _focusScroll,
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
@@ -221,6 +229,7 @@ class _ProgressViewState extends State<ProgressView> {
                     onPressed: () => setState(() {
                       only = false;
                       if (!hasData) {
+                        _focusScroll.jumpTo(0);
                         focus = null;
                         folded.clear();
                         if (rows.isEmpty) range = ProgressRange.all;

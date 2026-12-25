@@ -377,6 +377,50 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('进展横滑和详情返回保留位置，清除无匹配部位后全部完整可见且可点击', (t) async {
+    const bench = '平板杠铃卧推';
+    await mount(
+      t,
+      progress: true,
+      records: [visit(bench, 1, 60, 8), visit('高位下拉', 1, 50, 8)],
+    );
+    final all = find.bySemanticsLabel('全部');
+    final start = t.getRect(all);
+    final core = find.bySemanticsLabel('核心');
+    Future<void> click(Finder target) async {
+      expect(target.hitTestable(), findsOneWidget);
+      await t.tap(target.hitTestable());
+      await t.pumpAndSettle();
+    }
+
+    await t.drag(find.bySemanticsLabel('腿部'), const Offset(-230, 0));
+    await t.pumpAndSettle();
+    final scrolled = t.getRect(core);
+    expect(all.hitTestable(), findsNothing);
+    await click(find.text(bench));
+    await click(find.byTooltip('返回'));
+    expect(t.getRect(core), scrolled);
+    await click(core);
+    expect(t.getRect(core), scrolled);
+    expect(find.text('暂无训练记录'), findsOneWidget);
+    await click(find.text('查看全部动作'));
+    expect(find.text(bench), findsOneWidget);
+    expect(find.text('高位下拉'), findsOneWidget);
+    expect(t.getRect(all), start);
+    expect(
+      t.getSemantics(all),
+      isSemantics(isSelected: true, hasTapAction: true),
+    );
+    final tile = find.descendant(of: all, matching: find.byType(Container));
+    final decoration = t.widget<Container>(tile).decoration! as BoxDecoration;
+    expect(decoration.color, const Color(0xfffff5df));
+    expect(decoration.border?.top.color, const Color(0xffd5a32b));
+    await click(find.bySemanticsLabel('胸部'));
+    expect(find.text('高位下拉'), findsNothing);
+    await click(all);
+    expect(find.text('高位下拉'), findsOneWidget);
+  });
+
   testWidgets('进展无数据保留范围与部位入口，没有样例和说明占位', (t) async {
     await mount(t, progress: true, records: []);
     expect(find.textContaining('记下第一组后'), findsOneWidget);
