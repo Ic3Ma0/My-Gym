@@ -1099,10 +1099,17 @@ class NavigationHomeState extends State<NavigationHome>
                         excluded != null) {
                       return dashboard(data, rows, now, header);
                     }
+                    final progressReady =
+                        tab == WorkoutTab.progress &&
+                        data != null &&
+                        rows != null &&
+                        !snapshot.hasError;
                     Widget content({double? viewportHeight}) => ListView(
                       key: PageStorageKey(title),
                       controller: tab == WorkoutTab.floor ? floorScroll : null,
-                      padding: tab == WorkoutTab.week
+                      padding: progressReady
+                          ? const EdgeInsets.fromLTRB(12, 10, 12, 24)
+                          : tab == WorkoutTab.week
                           ? const EdgeInsets.symmetric(
                               horizontal: 14,
                               vertical: 10,
@@ -1114,14 +1121,16 @@ class NavigationHomeState extends State<NavigationHome>
                               24,
                             ),
                       children: [
-                        header,
-                        SizedBox(
-                          height: tab == WorkoutTab.floor
-                              ? 0
-                              : tab == WorkoutTab.week
-                              ? 6
-                              : 12,
-                        ),
+                        if (!progressReady) ...[
+                          header,
+                          SizedBox(
+                            height: tab == WorkoutTab.floor
+                                ? 0
+                                : tab == WorkoutTab.week
+                                ? 6
+                                : 12,
+                          ),
+                        ],
                         if (snapshot.hasError)
                           TextButton(
                             onPressed: reloadHistory,
