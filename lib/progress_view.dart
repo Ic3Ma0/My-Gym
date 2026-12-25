@@ -141,7 +141,15 @@ class _ProgressViewState extends State<ProgressView> {
               ),
               onSelected: (value) => setState(() => range = value),
               itemBuilder: (_) => [
-                for (final value in ProgressRange.values)
+                for (final value in ProgressRange.values) ...[
+                  if (value != ProgressRange.values.first)
+                    PopupMenuDivider(
+                      height: 1,
+                      thickness: .75,
+                      indent: 14,
+                      endIndent: 14,
+                      color: colors.outlineVariant,
+                    ),
                   PopupMenuItem(
                     value: value,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -172,6 +180,7 @@ class _ProgressViewState extends State<ProgressView> {
                       ),
                     ),
                   ),
+                ],
               ],
               child: Container(
                 constraints: const BoxConstraints(minHeight: 40),
@@ -198,12 +207,7 @@ class _ProgressViewState extends State<ProgressView> {
                 ),
               ),
             ),
-            if (start != null)
-              FloorHeaderText(
-                '${start.year} · ${_date(start)} – ${start.year == now.year ? "" : "${now.year}/"}${_date(now)}',
-                13,
-                color: colors.onSurfaceVariant,
-              ),
+            if (start != null) _rangeDates(colors, start, now),
           ],
         ),
         const SizedBox(height: 8),
@@ -309,6 +313,56 @@ class _ProgressViewState extends State<ProgressView> {
                 _preview(trend, rows, compact, colors),
           ],
       ],
+    );
+  }
+
+  Widget _rangeDates(ColorScheme colors, DateTime start, DateTime end) {
+    final until = start.year == end.year
+        ? _date(end)
+        : '${end.year}/${_date(end)}';
+    final dates = '${_date(start)} – $until';
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: '${start.year} · $dates',
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            Text(
+              '${start.year}',
+              style: TextStyle(
+                fontFamily: brandFont,
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: colors.onSurfaceVariant,
+                height: 1.25,
+              ),
+            ),
+            SizedBox.square(
+              dimension: 4,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: colors.tertiary,
+                ),
+              ),
+            ),
+            Text(
+              dates,
+              style: TextStyle(
+                fontFamily: brandFont,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: colors.onSurface,
+                height: 1.25,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -558,6 +612,17 @@ class _ProgressViewState extends State<ProgressView> {
                 ? '${v.toInt()} 次'
                 : '${metric == 2 ? "≈ " : ""}${options.weight(v)} ${options.unit}';
             final day = trend.days[selected];
+            final theme = Theme.of(context);
+            final colors = theme.colorScheme;
+            final heading = theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: colors.onSurface,
+            );
+            final divider = Divider(
+              color: colors.outlineVariant,
+              height: 12,
+              thickness: .75,
+            );
             return SafeArea(
               child: Column(
                 children: [
@@ -568,7 +633,9 @@ class _ProgressViewState extends State<ProgressView> {
                         Expanded(
                           child: Text(
                             trend.name,
-                            style: Theme.of(context).textTheme.titleLarge,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                         IconButton(
@@ -588,7 +655,9 @@ class _ProgressViewState extends State<ProgressView> {
                         children: [
                           Text(
                             '${trend.days.length} 次训练 · ${trend.days.first.year}/${_date(trend.days.first)} – ${trend.days.last.year}/${_date(trend.days.last)}',
+                            style: TextStyle(color: colors.onSurfaceVariant),
                           ),
+                          divider,
                           Wrap(
                             spacing: 6,
                             children: [
@@ -609,6 +678,7 @@ class _ProgressViewState extends State<ProgressView> {
                             values.length == 1
                                 ? '仅 1 场 · ${formatted(values.last)}'
                                 : '${formatted(values.first)} → ${formatted(values.last)}',
+                            style: heading,
                           ),
                           if (values.length > 1)
                             _visitChart(
@@ -622,6 +692,7 @@ class _ProgressViewState extends State<ProgressView> {
                             active
                                 ? '本场记录中 · 结束训练后更新下次建议'
                                 : '下次起始建议 · ${options.weight(advice.kg)} ${options.unit} · ${advice.status}',
+                            style: TextStyle(color: colors.onSurfaceVariant),
                           ),
                           Align(
                             alignment: Alignment.centerLeft,
@@ -631,13 +702,28 @@ class _ProgressViewState extends State<ProgressView> {
                               onPressed: () => Navigator.pop(context, true),
                             ),
                           ),
-                          Text('${_date(day)} · 第 ${selected + 1} 场 · 逐组记录'),
+                          divider,
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text('逐组记录', style: heading),
+                              Text(
+                                '${_date(day)} · 第 ${selected + 1} 场',
+                                style: TextStyle(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
                           for (final (i, s)
                               in trend.visits[selected].sets.indexed)
                             Text(
                               '第 ${i + 1} 组 · ${options.weight(s.kg)} ${options.unit} × ${s.reps} 次',
                             ),
-                          const Text('全部场次'),
+                          divider,
+                          Text('全部场次', style: heading),
                           for (var i = trend.days.length - 1; i >= 0; i--)
                             Semantics(
                               selected: i == selected,

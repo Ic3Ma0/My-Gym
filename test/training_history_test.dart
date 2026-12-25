@@ -292,10 +292,26 @@ void main() {
 
   testWidgets('进展筛选更新次数、趋势和场次详情，兼容大字', (t) async {
     await mount(t, progress: true, scale: 1.6);
-    final dates = find.text('2024 · 11/9 – 2025/1/3');
+    final dates = find.bySemanticsLabel('2024 · 11/9 – 2025/1/3');
     expect(dates, findsOneWidget);
-    expect(t.widget<Text>(dates).style!.fontFamily, brandFont);
     expect(t.getRect(dates).right, lessThanOrEqualTo(300));
+    final colors = Theme.of(t.element(dates)).colorScheme;
+    for (final (label, size, weight, color) in [
+      ('2024', 15, FontWeight.w500, colors.onSurfaceVariant),
+      ('11/9 – 2025/1/3', 16, FontWeight.w600, colors.onSurface),
+    ]) {
+      final text = find.descendant(of: dates, matching: find.text(label));
+      final style = t.widget<Text>(text).style!;
+      expect(style.fontFamily, brandFont);
+      expect(style.fontSize, size);
+      expect(style.fontWeight, weight);
+      expect(style.color, color);
+    }
+    final dot = find.descendant(of: dates, matching: find.byType(DecoratedBox));
+    final decoration = t.widget<DecoratedBox>(dot).decoration as BoxDecoration;
+    expect(decoration.shape, BoxShape.circle);
+    expect(decoration.color, colors.tertiary);
+    expect(t.getSize(dot), const Size.square(4));
     for (final (range, count, change) in [
       ('近 8 周', 4, '+233%'),
       ('近 1 个月', 3, '+167%'),
@@ -377,6 +393,34 @@ void main() {
     await t.tap(control.hitTestable());
     await t.pumpAndSettle();
   }
+
+  testWidgets('单场详情按区分隔，切换指标和返回保留逐组记录', (t) async {
+    await mount(
+      t,
+      progress: true,
+      scale: 1.6,
+      records: [for (var i = 0; i < 3; i++) visit('蝴蝶机夹胸', 1, 5, 8, i)],
+    );
+    await hit(t, find.text('蝴蝶机夹胸'));
+    final sheet = find.byType(BottomSheet);
+    final lines = find.descendant(of: sheet, matching: find.byType(Divider));
+    expect(lines, findsNWidgets(3));
+    for (final (i, above, below) in [
+      (0, '1 次训练', '重量'),
+      (1, '记录这个动作', '逐组记录'),
+      (2, '第 3 组', '全部场次'),
+    ]) {
+      final y = t.getCenter(lines.at(i)).dy;
+      expect(y, greaterThan(t.getBottomLeft(find.textContaining(above)).dy));
+      expect(y, lessThan(t.getTopLeft(find.textContaining(below)).dy));
+    }
+    await hit(t, find.text('次数'));
+    expect(find.text('仅 1 场 · 24 次'), findsOneWidget);
+    expect(find.text('第 3 组 · 5 kg × 8 次'), findsOneWidget);
+    await hit(t, find.byTooltip('返回'));
+    expect(sheet, findsNothing);
+    expect(find.text('近 8 周'), findsOneWidget);
+  });
 
   testWidgets('进展横滑和详情返回保留位置，清除无匹配部位后全部完整可见且可点击', (t) async {
     const bench = '平板杠铃卧推';

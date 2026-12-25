@@ -80,6 +80,24 @@ void main() {
           final entries = find.byType(PopupMenuItem<ProgressRange>);
           await tap(menu);
           expect(entries, findsNWidgets(6));
+          final lines = find.byType(PopupMenuDivider);
+          expect(lines, findsNWidgets(5));
+          for (var i = 0; i < 5; i++) {
+            final line = t.widget<PopupMenuDivider>(lines.at(i));
+            expect(line.indent, 14);
+            expect(line.endIndent, 14);
+            expect(
+              line.color,
+              Theme.of(t.element(menu)).colorScheme.outlineVariant,
+            );
+            expect(
+              t.getCenter(lines.at(i)).dy,
+              inInclusiveRange(
+                t.getBottomLeft(entries.at(i)).dy,
+                t.getTopLeft(entries.at(i + 1)).dy,
+              ),
+            );
+          }
           await t.tapAt(const Offset(305, 5));
           await t.pumpAndSettle();
           expect(entries, findsNothing);
