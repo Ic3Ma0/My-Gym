@@ -114,7 +114,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('训练记录'), findsNothing);
     await tap('已练 1 组 · 1 个动作');
-    await tap('结束训练');
+    await t.tap(find.widgetWithText(FilledButton, '结束训练'));
+    await t.pumpAndSettle();
     expect(find.text('训练完成'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     expect(find.text('保存备注'), findsNothing);

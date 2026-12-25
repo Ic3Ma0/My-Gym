@@ -492,12 +492,14 @@ class NavigationHomeState extends State<NavigationHome>
     List<TrainingSet> rows,
     DateTime now, {
     String? onlyExercise,
+    bool finish = false,
   }) async {
     final current = draft?.valid(rows, now) == true ? draft : null;
     final finished = await showFloorEditor(
       context,
       FloorEditor(
         currentId: current?.id,
+        finishPreview: finish,
         currentTime: widget.currentTime,
         onlyExercise: onlyExercise,
         rows: rows,
@@ -1201,6 +1203,9 @@ class NavigationHomeState extends State<NavigationHome>
                 return FloorProgressBar(
                   today: today,
                   open: () => openToday(context, rows, now),
+                  finish: Workout.active(rows, now) == null
+                      ? null
+                      : () => openToday(context, rows, now, finish: true),
                 );
               },
             ),

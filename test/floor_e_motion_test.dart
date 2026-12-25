@@ -306,7 +306,7 @@ void main() {
       expect(log.rows, hasLength(19));
       expect(
         t.getBottomLeft(lines.last).dy,
-        lessThan(t.getTopLeft(find.text('结束训练')).dy),
+        lessThan(t.getTopLeft(find.widgetWithText(FilledButton, '结束训练')).dy),
       );
       expect(lines.last.hitTestable(), findsOneWidget);
       await t.drag(lines.last, const Offset(-85, 0));

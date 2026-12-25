@@ -15,56 +15,30 @@ import 'pose_demo.dart';
 import 'rest_notification.dart';
 import 'today_set_editor.dart';
 import 'today_training_plan.dart';
+import 'today_training_card.dart';
 import 'training_log.dart';
 import 'training_overview.dart';
 import 'workout.dart';
 
 class FloorProgressBar extends StatelessWidget {
-  const FloorProgressBar({super.key, required this.today, required this.open});
+  const FloorProgressBar({
+    super.key,
+    required this.today,
+    required this.open,
+    this.finish,
+  });
   final TodayTraining today;
-  final VoidCallback open;
+  final Future<void> Function() open;
+  final Future<void> Function()? finish;
+
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 5, 16, 0),
-    child: Material(
-      color: const Color(0xff202124),
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: open,
-        child: Container(
-          height: 46,
-          padding: const EdgeInsets.symmetric(horizontal: 13),
-          child: Row(
-            spacing: 6,
-            children: [
-              const Icon(
-                Icons.monitor_heart_outlined,
-                size: 16,
-                color: Color(0xffebcb89),
-              ),
-              Expanded(
-                child: FittedBox(
-                  alignment: Alignment.centerLeft,
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '已练 ${today.count} 组 · ${today.actual.length} 个动作',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-              const Icon(
-                Icons.chevron_right,
-                size: 16,
-                color: Color(0xffebcb89),
-              ),
-            ],
-          ),
-        ),
-      ),
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: TodayTrainingCard(
+      today: today,
+      fromList: true,
+      onOpen: open,
+      onFinish: finish,
     ),
   );
 }
@@ -704,6 +678,44 @@ class _FloorEditorState extends State<FloorEditor> {
     return visit?.id == sessionId ? visit : null;
   }
 
+  Future<List<TrainingSet>> finishVisit(List<TrainingSet> latest) async {
+    // Retrying after an interrupted acknowledgement must never write twice.
+    if (latest.any((s) => workoutKey(s) == sessionId && s.finished != null)) {
+      return latest;
+    }
+    final time = widget.currentTime();
+    final visit = Workout.active(latest, time);
+    if (visit == null ||
+        visit.id != sessionId ||
+        trainingDay(time) != today.day ||
+        trainingDay(visit.sets.last.time) != today.day) {
+      throw StateError('场次已变化');
+    }
+    final last = latest.firstWhere((r) => workoutKey(r) == sessionId);
+    final ranks = {
+      if (order.isNotEmpty)
+        for (final (i, name) in cards.indexed) name: i,
+    };
+    TrainingSet finalize(TrainingSet row) {
+      if (workoutKey(row) != sessionId) return row;
+      final rank = ranks[row.exercise];
+      final saved = rank == null ? row : row.ranked(rank);
+      return identical(row, last) ? saved.finish(time) : saved;
+    }
+
+    final committed = await widget.log.saveCorrection(
+      latest,
+      latest.map(finalize).toList(),
+    );
+    // A successful read must still verify persistence. If that read alone
+    // fails, use the committed snapshot including any merged inbox rows.
+    try {
+      return await widget.log.read();
+    } catch (_) {
+      return committed;
+    }
+  }
+
   Future<void> close({bool finish = false, String? select}) async {
     if (closing || savingPlan) return;
     FocusScope.of(context).unfocus();
@@ -744,28 +756,7 @@ class _FloorEditorState extends State<FloorEditor> {
     }
     try {
       final latest = await widget.log.read();
-      final time = widget.currentTime();
-      final visit = Workout.active(latest, time);
-      if (visit == null ||
-          visit.id != sessionId ||
-          trainingDay(time) != today.day ||
-          trainingDay(visit.sets.last.time) != today.day) {
-        throw StateError('场次已变化');
-      }
-      final last = latest.firstWhere((r) => workoutKey(r) == sessionId);
-      final ranks = {
-        if (order.isNotEmpty)
-          for (final (i, name) in cards.indexed) name: i,
-      };
-      TrainingSet finalize(TrainingSet row) {
-        if (workoutKey(row) != sessionId) return row;
-        final rank = ranks[row.exercise];
-        final saved = rank == null ? row : row.ranked(rank);
-        return identical(row, last) ? saved.finish(time) : saved;
-      }
-
-      await widget.log.saveCorrection(latest, latest.map(finalize).toList());
-      final saved = await widget.log.read();
+      final saved = await finishVisit(latest);
       final ended = Workout.group(saved).firstWhere((w) => w.id == sessionId);
       if (!ended.finished) throw StateError('结束状态未保存');
       if (!RestNotification.enabled) {

@@ -9,8 +9,10 @@ class TodayTrainingCard extends StatefulWidget {
     required this.onOpen,
     this.onReduce,
     this.onFinish,
+    this.fromList = false,
   });
   final TodayTraining today;
+  final bool fromList;
   final Future<void> Function()? onOpen, onFinish;
   final VoidCallback? onReduce;
 
@@ -94,10 +96,10 @@ class _TodayTrainingCardState extends State<TodayTrainingCard> {
                         child: Row(
                           spacing: 10,
                           children: [
-                            const Text('今日训练'),
+                            if (!widget.fromList) const Text('今日训练'),
                             if (today.count > 0)
                               Text(
-                                '${today.count} 组 · ${today.actual.length} 个动作',
+                                '${widget.fromList ? '已练 ' : ''}${today.count} 组 · ${today.actual.length} 个动作',
                               ),
                             const Icon(
                               Icons.keyboard_arrow_up_rounded,
@@ -111,31 +113,32 @@ class _TodayTrainingCardState extends State<TodayTrainingCard> {
                   ),
                 ),
               ),
-              InkWell(
-                onTap: widget.onFinish == null
-                    ? null
-                    : () => expand(finish: true),
-                child: Container(
-                  width: MediaQuery.sizeOf(context).width <= 360 ? 80 : 88,
-                  decoration: const BoxDecoration(
-                    border: Border(left: BorderSide(color: Colors.white24)),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 9),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      '结束训练',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: widget.onFinish == null
-                            ? Colors.white54
-                            : const Color(0xffecd29c),
+              if (!widget.fromList || widget.onFinish != null)
+                InkWell(
+                  onTap: widget.onFinish == null
+                      ? null
+                      : () => expand(finish: true),
+                  child: Container(
+                    width: MediaQuery.sizeOf(context).width <= 360 ? 80 : 88,
+                    decoration: const BoxDecoration(
+                      border: Border(left: BorderSide(color: Colors.white24)),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 9),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '结束训练',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: widget.onFinish == null
+                              ? Colors.white54
+                              : const Color(0xffecd29c),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
