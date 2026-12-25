@@ -22,7 +22,7 @@
 
 ## 快速上手
 
-Android 用户在[最新发布页](https://github.com/Ic3Ma0/My-Gym/releases/latest)中选择 `My-Gym-14.apk`。升级前，先到「个人中心 → 数据管理 → 导出完整备份」保存 JSON 文件，再**直接覆盖安装，请勿先卸载**。
+Android 用户在[最新发布页](https://github.com/Ic3Ma0/My-Gym/releases/latest)中选择 `My-Gym-14.apk`。升级前，先确认锁屏记录已合入训练日志，再到「个人中心 → 数据管理 → 导出完整备份」保存 JSON 文件，再**直接覆盖安装，请勿先卸载**。
 
 ### 今天练胸
 
