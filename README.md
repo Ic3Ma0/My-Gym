@@ -8,11 +8,11 @@
 <p align="center">记下重量和次数，自动开始组间倒计时。<br>练完看成绩单，周末回看各肌群练了几组。</p>
 
 <p align="center">
-  <a href="https://github.com/Ic3Ma0/My-Gym/releases/latest"><img src="docs/readme/platforms.svg" alt="v1.0.12 · Android 安装包 · iOS 源码" width="274"></a>
+  <a href="https://github.com/Ic3Ma0/My-Gym/releases/latest"><img src="docs/readme/platforms.svg" alt="v1.0.13 · Android 安装包 · iOS 源码" width="274"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/Ic3Ma0/My-Gym/releases/download/v1.0.12/My-Gym-13.apk" title="下载最新版 Android 安装包">下载 APK</a></strong> ·
+  <strong><a href="https://github.com/Ic3Ma0/My-Gym/releases/download/v1.0.13/My-Gym-14.apk" title="下载最新版 Android 安装包">下载 APK</a></strong> ·
   <a href="#快速上手">快速上手</a> ·
   <a href="#训练回顾与加重建议">训练回顾</a> ·
   <a href="https://github.com/Ic3Ma0/My-Gym/issues">反馈</a>
@@ -22,11 +22,11 @@
 
 ## 快速上手
 
-Android 用户在[最新发布页](https://github.com/Ic3Ma0/My-Gym/releases/latest)中选择 `My-Gym-13.apk`。升级前，先到「个人中心 → 数据管理 → 导出完整备份」保存 JSON 文件，再**直接覆盖安装，请勿先卸载**。
+Android 用户在[最新发布页](https://github.com/Ic3Ma0/My-Gym/releases/latest)中选择 `My-Gym-14.apk`。升级前，先到「个人中心 → 数据管理 → 导出完整备份」保存 JSON 文件，再**直接覆盖安装，请勿先卸载**。
 
 ### 今天练胸
 
-从 **Home** 开始训练，选「胸部」。在 **Floor** 按手边的器械挑动作，卡片上就能看到上次卧推的重量和次数。
+从 **Home** 开始训练，选「胸部」。在 **Floor** 按手边的器械挑动作，卡片上就能看到上次卧推的重量和次数。进入记组页，点动作演示就能全屏查看。
 
 <p align="center">
   <img src="docs/readme/floor-chest.png" width="420" alt="今日训练筛出 9 个胸部动作，平板杠铃卧推上次为 20 kg × 8 次">
@@ -44,12 +44,14 @@ Android 用户在[最新发布页](https://github.com/Ic3Ma0/My-Gym/releases/lat
 
 ## 训练回顾与加重建议
 
-本周练了 2 天、33 组，训练容量 12,760 kg，比上周同期少了 26.5%。在 **Week** 点「按天看」，再选一天，就能回看每一组。
+本周练了 2 天、33 组，训练容量 12,760 kg，比上周同期少了 26.5%。在 **Week** 点日期或「按天看」，动作默认收起。点开某个动作，就能逐组核对重量和次数。
 
 <p align="center">
   <img src="docs/readme/review-week.png" width="316" alt="Week 本周容量 12,760 kg，较上周同期下降 26.5%。肌群分布中胸部 13 组、肩部 9 组、二头 8.5 组">
   <img src="docs/readme/review-target.png" width="316" alt="Home 显示平板杠铃卧推 80 kg 已完成 24 次目标，Progress 显示工作重量提升 14%">
 </p>
+
+**Home** 把肌群图放在中间，下方横向显示训练目标。点首页时长可查看近 7 天的时长，精确到秒。点有训练的日期看当天成绩单，同一天练了多场，还能分别查看每场时长。
 
 **下次卧推，要加重吗？** 图中卧推用 80 kg 累计做满了 24 次，**Home** 提示「可尝试加重」。**Progress** 显示卧推工作重量提升了 14%。
 
