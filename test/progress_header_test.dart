@@ -78,8 +78,48 @@ void main() {
           expect(find.text('1 个动作'), findsOneWidget);
           final menu = find.byTooltip('选择统计范围');
           final entries = find.byType(PopupMenuItem<ProgressRange>);
+          final start = ProgressRange.eightWeeks.start(now)!;
+          final until = now.year == start.year ? '' : '${now.year}/';
+          final expected = TextStyle(
+            inherit: false,
+            fontFamily: brandFont,
+            fontFamilyFallback: const [
+              'PingFang SC',
+              'Noto Sans CJK SC',
+              'sans-serif',
+            ],
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            height: 1.25,
+            letterSpacing: 0,
+            color: Theme.of(t.element(menu)).colorScheme.onSurface,
+          );
+          void checkRangeText(Finder label) {
+            final rich = find.descendant(
+              of: label,
+              matching: find.byType(RichText),
+            );
+            final rendered = t.widget<RichText>(rich);
+            expect(rendered.text.style, expected);
+            expect(rendered.textScaler.scale(16), closeTo(16 * scale, .01));
+            expect(t.getRect(rich).height, closeTo(20 * scale, 1));
+          }
+
+          for (final label in [
+            '${start.year}',
+            '${start.month}/${start.day}',
+            '– $until${now.month}/${now.day}',
+            ProgressRange.eightWeeks.label,
+          ]) {
+            checkRangeText(find.text(label));
+          }
           await tap(menu);
           expect(entries, findsNWidgets(6));
+          for (final value in ProgressRange.values) {
+            checkRangeText(
+              find.descendant(of: entries, matching: find.text(value.label)),
+            );
+          }
           final lines = find.byType(PopupMenuDivider);
           expect(lines, findsNWidgets(5));
           for (var i = 0; i < 5; i++) {
@@ -132,6 +172,7 @@ void main() {
             await tap(target);
             expect(entries, findsNothing);
             expect(find.text(next.label), findsOneWidget);
+            checkRangeText(find.text(next.label));
             expect(
               find.text(next == ProgressRange.month ? '暂无进步记录' : '1 个动作'),
               findsOneWidget,

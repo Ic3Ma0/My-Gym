@@ -80,6 +80,22 @@ class _ProgressViewState extends State<ProgressView> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final rangeStyle = TextStyle(
+      inherit: false,
+      fontFamily: brandFont,
+      fontFamilyFallback: const [
+        'PingFang SC',
+        'Noto Sans CJK SC',
+        'sans-serif',
+      ],
+      fontSize: 16,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0,
+      height: 1.25,
+      color: colors.onSurface,
+    );
+    final rangeEm = MediaQuery.textScalerOf(context)
+        .scale(rangeStyle.fontSize!);
     final now = widget.data.now.toLocal();
     final rows = range.select(widget.rows, now);
     final history = exerciseHistory(rows);
@@ -125,10 +141,8 @@ class _ProgressViewState extends State<ProgressView> {
             PopupMenuButton<ProgressRange>(
               tooltip: '选择统计范围',
               position: PopupMenuPosition.under,
-              // Reserve the check column plus five em for the longest label.
-              constraints: BoxConstraints.tightFor(
-                width: 58 + 5 * MediaQuery.textScalerOf(context).scale(15),
-              ),
+              // Allow six full-width glyphs, including spaces in “近 3 个月”.
+              constraints: BoxConstraints.tightFor(width: 58 + 6 * rangeEm),
               offset: const Offset(0, 4),
               color: colors.surfaceContainerLow,
               surfaceTintColor: Colors.transparent,
@@ -169,13 +183,7 @@ class _ProgressViewState extends State<ProgressView> {
                                   )
                                 : null,
                           ),
-                          Flexible(
-                            child: FloorHeaderText(
-                              value.label,
-                              15,
-                              color: colors.onSurface,
-                            ),
-                          ),
+                          Flexible(child: Text(value.label, style: rangeStyle)),
                         ],
                       ),
                     ),
@@ -195,19 +203,14 @@ class _ProgressViewState extends State<ProgressView> {
                   spacing: 5,
                   children: [
                     const Icon(Icons.calendar_today_outlined, size: 16),
-                    Flexible(
-                      child: FloorHeaderText(
-                        range.label,
-                        14,
-                        color: colors.onSurface,
-                      ),
-                    ),
+                    Flexible(child: Text(range.label, style: rangeStyle)),
                     const Icon(Icons.expand_more, size: 18),
                   ],
                 ),
               ),
             ),
-            if (start != null) _rangeDates(colors, start, now),
+            if (start != null)
+              _rangeDates(rangeStyle, colors.tertiary, start, now),
           ],
         ),
         const SizedBox(height: 8),
@@ -316,7 +319,7 @@ class _ProgressViewState extends State<ProgressView> {
     );
   }
 
-  Widget _rangeDates(ColorScheme colors, DateTime start, DateTime end) {
+  Widget _rangeDates(TextStyle style, Color dot, DateTime start, DateTime end) {
     final until = start.year == end.year
         ? _date(end)
         : '${end.year}/${_date(end)}';
@@ -325,43 +328,27 @@ class _ProgressViewState extends State<ProgressView> {
       container: true,
       excludeSemantics: true,
       label: '${start.year} · $dates',
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            Text(
-              '${start.year}',
-              style: TextStyle(
-                fontFamily: brandFont,
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                color: colors.onSurfaceVariant,
-                height: 1.25,
-              ),
-            ),
-            SizedBox.square(
-              dimension: 4,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: colors.tertiary,
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              Text('${start.year}', style: style),
+              SizedBox.square(
+                dimension: 4,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: dot),
                 ),
               ),
-            ),
-            Text(
-              dates,
-              style: TextStyle(
-                fontFamily: brandFont,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: colors.onSurface,
-                height: 1.25,
-              ),
-            ),
-          ],
-        ),
+              Text(_date(start), style: style),
+            ],
+          ),
+          Text('– $until', style: style),
+        ],
       ),
     );
   }

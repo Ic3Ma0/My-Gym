@@ -296,16 +296,15 @@ void main() {
     expect(dates, findsOneWidget);
     expect(t.getRect(dates).right, lessThanOrEqualTo(300));
     final colors = Theme.of(t.element(dates)).colorScheme;
-    for (final (label, size, weight, color) in [
-      ('2024', 15, FontWeight.w500, colors.onSurfaceVariant),
-      ('11/9 – 2025/1/3', 16, FontWeight.w600, colors.onSurface),
-    ]) {
+    for (final label in ['2024', '11/9', '– 2025/1/3']) {
       final text = find.descendant(of: dates, matching: find.text(label));
       final style = t.widget<Text>(text).style!;
       expect(style.fontFamily, brandFont);
-      expect(style.fontSize, size);
-      expect(style.fontWeight, weight);
-      expect(style.color, color);
+      expect(style.fontSize, 16);
+      expect(style.fontWeight, FontWeight.w600);
+      expect(style.color, colors.onSurface);
+      expect(t.getRect(text).right, lessThanOrEqualTo(300));
+      expect(t.getRect(text).height, closeTo(16 * 1.25 * 1.6, 1));
     }
     final dot = find.descendant(of: dates, matching: find.byType(DecoratedBox));
     final decoration = t.widget<DecoratedBox>(dot).decoration as BoxDecoration;
