@@ -6,6 +6,7 @@ import 'week/volume.dart';
 import 'week/style.dart';
 import 'week/muscles.dart';
 
+import 'brand_theme.dart';
 import 'figure_picker.dart';
 import 'muscle_map.dart';
 import 'training_log.dart';
@@ -18,6 +19,7 @@ class WeekView extends StatefulWidget {
   const WeekView({
     super.key,
     this.viewportHeight,
+    this.header,
     this.showHomeDuration = false,
     this.save,
     this.undo,
@@ -28,6 +30,7 @@ class WeekView extends StatefulWidget {
     required this.onTrainMuscle,
   });
   final double? viewportHeight;
+  final Widget? header;
   final bool showHomeDuration;
   final SaveHistory? save;
   final HistoryUndo? undo;
@@ -104,7 +107,7 @@ class _WeekViewState extends State<WeekView>
     final pages = <int, Widget>{};
     Widget page(int index) =>
         pages.putIfAbsent(index, () => week(index, records));
-    return LayoutBuilder(
+    final weekPages = LayoutBuilder(
       builder: (context, box) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onHorizontalDragStart: (_) => offset.stop(),
@@ -148,6 +151,31 @@ class _WeekViewState extends State<WeekView>
         ),
       ),
     );
+    if (widget.header == null) return weekPages;
+    final end = weekEnd(records.today, weeksAgo);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: widget.header!),
+            IconButton(
+              tooltip: '训练月历',
+              color: Theme.of(context).colorScheme.onSurface,
+              style: IconButton.styleFrom(
+                fixedSize: const Size.square(46),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(Icons.calendar_today_outlined, size: 22),
+              onPressed: () =>
+                  calendar(records, weeksAgo == 0 ? records.today : end),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        weekPages,
+      ],
+    );
   }
 
   Widget week(int index, ReportHistory h) {
@@ -182,7 +210,8 @@ class _WeekViewState extends State<WeekView>
           ),
         reportCard(
           context,
-          padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          overview: true,
+          padding: const EdgeInsets.fromLTRB(9, 0, 9, 5),
           Column(
             children: [
               Row(
@@ -197,7 +226,12 @@ class _WeekViewState extends State<WeekView>
                       onPressed: index == 0 ? null : () => go(0),
                       child: scaled(
                         '${shortDate(start)}   –   ${shortDate(end)}',
-                        style: heading.copyWith(color: c.onSurface),
+                        style: heading.copyWith(
+                          color: c.onSurface,
+                          fontFamily: brandFont,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../brand_theme.dart' show trainingNumberFont;
 import '../design_system.dart';
 import '../session_report.dart';
 import '../training_log.dart';
@@ -77,9 +78,10 @@ class WeekVolume extends StatelessWidget {
           format(value),
           alignment: Alignment.centerLeft,
           style: const TextStyle(
-            fontSize: 22,
+            fontFamily: trainingNumberFont,
+            fontSize: 25,
             fontWeight: FontWeight.w800,
-            height: 1.3,
+            height: 1.12,
           ),
         ),
         scaled(comparison, style: caption, alignment: Alignment.centerLeft),
@@ -117,6 +119,7 @@ class WeekVolume extends StatelessWidget {
     );
     return reportCard(
       context,
+      overview: true,
       padding: EdgeInsets.symmetric(horizontal: compact ? 11 : 15, vertical: 8),
       onTap: () => open(context),
       LayoutBuilder(

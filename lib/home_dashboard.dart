@@ -64,16 +64,16 @@ class HomeDashboard extends StatelessWidget {
             : roomy
             ? 20.0
             : 17.0;
-        final size = (box.maxWidth * .077).clamp(23.0, 32.0);
+        final baseSize = (box.maxWidth * .077).clamp(22.0, 27.0);
+        final size = MediaQuery.textScalerOf(context)
+            .scale(baseSize)
+            .clamp(20.0, box.maxWidth < 320 ? 25.0 : 31.0);
         return IntrinsicHeight(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: gap,
             children: [
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: roomy ? 4 : 0),
-                child: header,
-              ),
+              header,
               Semantics(
                 label:
                     '$summary，${metrics.timeLabel} ${metrics.dashboardTime}，容量 ${metrics.volumeText(options)} ${options.unit}',
@@ -178,7 +178,7 @@ class HomeDashboard extends StatelessWidget {
                     style: FilledButton.styleFrom(
                       minimumSize: Size(0, (box.maxWidth * .153).clamp(46, 62)),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(17),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                     ),
                     onPressed: onTrain,
@@ -222,6 +222,7 @@ class HomeDashboard extends StatelessWidget {
       color: colors.onSurface,
     );
     final suffix = TextStyle(
+      fontFamily: brandFont,
       fontSize: size * .53,
       fontWeight: FontWeight.w600,
       color: colors.onSurfaceVariant,
@@ -266,7 +267,8 @@ class HomeDashboard extends StatelessWidget {
                   label,
                   style: TextStyle(
                     color: colors.onSurfaceVariant,
-                    fontSize: 15,
+                    fontSize: width < 320 ? 12 : 14,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
@@ -352,7 +354,9 @@ class HomeDashboard extends StatelessWidget {
                   color: today
                       ? Theme.of(context).colorScheme.onSurface
                       : Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 14,
+                  fontFamily: brandFont,
+                  fontSize: MediaQuery.sizeOf(context).width < 374 ? 12 : 14,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
@@ -371,7 +375,8 @@ class HomeDashboard extends StatelessWidget {
                   '${date.day}',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: diameter * .51,
+                    fontFamily: brandFont,
+                    fontSize: 16,
                     color: today
                         ? Theme.of(context).colorScheme.surface
                         : count > 0

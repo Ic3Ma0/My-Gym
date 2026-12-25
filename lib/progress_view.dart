@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'brand_theme.dart';
 import 'design_system.dart';
 import 'floor_header_type.dart';
+import 'floor_header.dart';
 import 'floor_focus_icon.dart';
 import 'muscle_map.dart';
 import 'gym_equipment.dart';
@@ -129,12 +130,11 @@ class _ProgressViewState extends State<ProgressView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          // Progress has 12/10 list insets, Floor has 20/15.
-          padding: const EdgeInsets.fromLTRB(8, 5, 8, 0),
-          child: _header(colors),
-        ),
+        _header(colors),
+        const SizedBox(height: 10),
         Wrap(
+          runSpacing: 6,
+          spacing: 6,
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
@@ -191,12 +191,11 @@ class _ProgressViewState extends State<ProgressView> {
                 ],
               ],
               child: Container(
-                constraints: const BoxConstraints(minHeight: 40),
+                constraints: const BoxConstraints(minHeight: 46),
                 padding: const EdgeInsets.symmetric(horizontal: 9),
                 decoration: BoxDecoration(
-                  color: colors.surfaceContainerLow,
+                  color: colors.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: colors.outlineVariant),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -214,24 +213,32 @@ class _ProgressViewState extends State<ProgressView> {
           ],
         ),
         const SizedBox(height: 8),
-        LayoutBuilder(
-          builder: (_, box) => SingleChildScrollView(
-            controller: _focusScroll,
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final part in [null, ...TrainingFocus.values])
-                  SizedBox(
-                    width:
-                        box.maxWidth /
-                        (box.maxWidth / 46).floor().clamp(
-                          1,
-                          TrainingFocus.values.length + 1,
-                        ),
-                    height: 46,
-                    child: _filter(part, colors),
-                  ),
-              ],
+        Material(
+          color: colors.surfaceContainer,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(5),
+            child: LayoutBuilder(
+              builder: (_, box) => SingleChildScrollView(
+                controller: _focusScroll,
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final part in [null, ...TrainingFocus.values])
+                      SizedBox(
+                        width:
+                            box.maxWidth /
+                            (box.maxWidth / 46).floor().clamp(
+                              1,
+                              TrainingFocus.values.length + 1,
+                            ),
+                        height: 46,
+                        child: _filter(part, colors),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -354,32 +361,6 @@ class _ProgressViewState extends State<ProgressView> {
   }
 
   Widget _header(ColorScheme colors) {
-    final title = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 8,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: const Color(0xff101010),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Image(image: brandLogo, excludeFromSemantics: true),
-          ),
-          Flexible(
-            child: FloorHeaderText(
-              '训练进展',
-              28,
-              color: colors.onSurface,
-              heading: true,
-            ),
-          ),
-        ],
-      ),
-    );
     final toggle = MergeSemantics(
       child: InkWell(
         onTap: () => setState(() => only = !only),
@@ -396,30 +377,12 @@ class _ProgressViewState extends State<ProgressView> {
         ),
       ),
     );
-    return LayoutBuilder(
-      builder: (context, box) {
-        final scaler = MediaQuery.textScalerOf(context);
-        // Both labels have four full-width characters. Allow for logo, switch and spacing.
-        if (box.maxWidth < 112 + 4 * (scaler.scale(28) + scaler.scale(14))) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              title,
-              Align(alignment: Alignment.centerRight, child: toggle),
-            ],
-          );
-        }
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [title, toggle],
-        );
-      },
-    );
+    return HeaderWrap(children: [const PageHeading('训练进展'), toggle]);
   }
 
   Widget _filter(TrainingFocus? part, ColorScheme colors) {
     final selected = focus == part;
-    final ink = selected ? const Color(0xff38220d) : colors.onSurface;
+    final ink = colors.onSurface;
     final label = switch (part) {
       null => '全部',
       TrainingFocus.biceps || TrainingFocus.triceps => '${part.label}肌',
@@ -439,8 +402,8 @@ class _ProgressViewState extends State<ProgressView> {
           alignment: Alignment.center,
           decoration: selected
               ? BoxDecoration(
-                  color: const Color(0xfffff5df),
-                  border: Border.all(color: const Color(0xffd5a32b)),
+                  color: colors.selectedFill,
+                  border: Border.all(color: focusBorder),
                   borderRadius: BorderRadius.circular(10),
                 )
               : null,
@@ -496,7 +459,7 @@ class _ProgressViewState extends State<ProgressView> {
     );
     final stack = MediaQuery.textScalerOf(context).scale(14) > 17;
     return Padding(
-      padding: EdgeInsets.only(bottom: compact ? 6 : 8),
+      padding: EdgeInsets.only(bottom: 8),
       child: Material(
         color: colors.surfaceContainerLow,
         shape: RoundedRectangleBorder(
@@ -507,7 +470,7 @@ class _ProgressViewState extends State<ProgressView> {
         child: InkWell(
           onTap: () => _detail(trend, rows),
           child: Container(
-            constraints: BoxConstraints(minHeight: compact ? 64 : 72),
+            constraints: BoxConstraints(minHeight: compact ? 68 : 78),
             padding: EdgeInsets.symmetric(
               horizontal: compact ? 8 : 11,
               vertical: 8,
@@ -516,14 +479,14 @@ class _ProgressViewState extends State<ProgressView> {
               spacing: compact ? 7 : 10,
               children: [
                 SizedBox.square(
-                  dimension: compact ? 36 : 43,
+                  dimension: compact ? 44 : 54,
                   child: asset == null
                       ? const Icon(Icons.fitness_center)
                       : Image.asset(
                           asset,
                           fit: BoxFit.contain,
                           color: colors.brightness == Brightness.dark
-                              ? const Color(0x35ffffff)
+                              ? const Color(0x70ffffff)
                               : null,
                           colorBlendMode: BlendMode.srcATop,
                           excludeFromSemantics: true,
@@ -539,7 +502,7 @@ class _ProgressViewState extends State<ProgressView> {
                         trend.name,
                         style: TextStyle(
                           fontSize: compact ? 15 : 16,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       Text(

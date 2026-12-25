@@ -225,7 +225,7 @@ class FloorFocusStrip extends StatelessWidget {
     return Material(
       color: c.surfaceContainer,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: c.outlineVariant, width: .6),
       ),
       clipBehavior: Clip.antiAlias,
@@ -302,7 +302,11 @@ class _FocusButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final ink = active ? const Color(0xff38220d) : c.onSurface;
+    // Only the page strip uses the overview palette. The sheet shows counts.
+    final strip = count == null;
+    final ink = active && !strip ? const Color(0xff38220d) : c.onSurface;
+    final fill = strip ? c.selectedFill : const Color(0xfffff5df);
+    final edge = strip ? focusBorder : const Color(0xffd5a32b);
     return MergeSemantics(
       child: Semantics(
         selected: active,
@@ -323,10 +327,10 @@ class _FocusButton extends StatelessWidget {
             margin: const EdgeInsets.symmetric(horizontal: 4),
             padding: const EdgeInsets.symmetric(vertical: 5),
             decoration: BoxDecoration(
-              color: active ? const Color(0xfffff5df) : null,
+              color: active ? fill : null,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: active ? const Color(0xffd5a32b) : Colors.transparent,
+                color: active ? edge : Colors.transparent,
                 width: .8,
               ),
             ),

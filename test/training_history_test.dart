@@ -457,8 +457,8 @@ void main() {
     );
     final tile = find.descendant(of: all, matching: find.byType(Container));
     final decoration = t.widget<Container>(tile).decoration! as BoxDecoration;
-    expect(decoration.color, const Color(0xfffff5df));
-    expect(decoration.border?.top.color, const Color(0xffd5a32b));
+    expect(decoration.color, const Color(0xff362e20));
+    expect(decoration.border?.top.color, const Color(0xffcca040));
     await click(find.bySemanticsLabel('胸部'));
     expect(find.text('高位下拉'), findsNothing);
     await click(all);

@@ -38,6 +38,10 @@ class FloorHeaderText extends StatelessWidget {
       height: 1.25,
       letterSpacing: .4,
     );
+    // Keep Latin and fallback Chinese headings on the same baseline.
+    final strut = heading
+        ? StrutStyle.fromTextStyle(style, forceStrutHeight: true)
+        : null;
     final scaler = MediaQuery.textScalerOf(context);
     final outline = Theme.of(context).platform == TargetPlatform.iOS
         ? .045
@@ -50,6 +54,7 @@ class FloorHeaderText extends StatelessWidget {
             child: ExcludeSemantics(
               child: RichText(
                 textScaler: scaler,
+                strutStyle: strut,
                 text: TextSpan(
                   text: label,
                   style: style.copyWith(
@@ -65,8 +70,21 @@ class FloorHeaderText extends StatelessWidget {
               ),
             ),
           ),
-        Text(label, style: style, semanticsLabel: semanticsLabel),
+        Text(
+          label,
+          style: style,
+          strutStyle: strut,
+          semanticsLabel: semanticsLabel,
+        ),
       ],
     );
   }
 }
+
+extension ContentSelection on ColorScheme {
+  Color get selectedFill => brightness == Brightness.dark
+      ? const Color(0xff362e20)
+      : const Color(0xfffff6e3);
+}
+
+const focusBorder = Color(0xffcca040);

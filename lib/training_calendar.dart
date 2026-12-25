@@ -45,7 +45,7 @@ class MonthDots extends StatelessWidget {
             const Text('累计训练', style: TextStyle(fontSize: 14)),
             Text(
               '${history.trainedIn(month).length} 天',
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -84,12 +84,12 @@ class MonthDots extends StatelessWidget {
               padding: const EdgeInsets.all(3),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(3),
                   color: day == null
                       ? Colors.transparent
                       : history.days.containsKey(day)
-                      ? c.onSurface
-                      : c.onSurface.withValues(alpha: .1),
+                      ? c.tertiary
+                      : c.surfaceContainerHigh,
                 ),
               ),
             ),
@@ -101,9 +101,10 @@ class MonthDots extends StatelessWidget {
       label: '训练月历',
       child: reportCard(
         context,
+        overview: true,
         onTap: onTap,
         padding: EdgeInsets.symmetric(
-          horizontal: compact ? 12 : 20,
+          horizontal: compact ? 9 : 13,
           vertical: 12,
         ),
         LayoutBuilder(
