@@ -96,6 +96,8 @@ import UniformTypeIdentifiers
     }
   }
 
+  // Serialize import retirement with a notification callback already in flight.
+  private let setPublication = NSLock()
   private let lockKey = "45lb.lock-set"
   private let notificationID = "45lb.current-set"
   private func clearLock() {
@@ -191,6 +193,15 @@ import UniformTypeIdentifiers
     case "lock":
       guard args["workout"] is String else { result(nil); return }
       presentSet(args); result(nil)
+    case "retireRecordedLock":
+      setPublication.lock()
+      defer { setPublication.unlock() }
+      if let ids = args["ids"] as? [String],
+         let token = UserDefaults.standard.dictionary(forKey: lockKey)?["token"] as? String,
+         ids.contains(token) {
+        clearLock()
+      }
+      result(nil)
     case "clearLock": clearLock(); result(nil)
     default: result(FlutterMethodNotImplemented)
     }
@@ -221,6 +232,8 @@ import UniformTypeIdentifiers
       super.userNotificationCenter(center, didReceive: response, withCompletionHandler: completionHandler); return
     }
     defer { completionHandler() }
+    setPublication.lock()
+    defer { setPublication.unlock() }
     guard let payload = UserDefaults.standard.dictionary(forKey: lockKey),
           let token = payload["token"] as? String, token == response.notification.request.content.userInfo["token"] as? String,
           let started = payload["workout"] as? String else { return }

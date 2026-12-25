@@ -214,4 +214,157 @@ void main() {
     await store.recover();
     expect((await store.snapshot()).encode(), backup.encode());
   });
+  // Exported by unmodified 8958397 with 55 kg saved and 65 kg in lock-sets.
+  final legacy = File('test/fixtures/backup_pending_1_0_13.json');
+  test('1.0.13 原始文件完整恢复，跨场同名备注独立，重开与重复导入一致', () async {
+    final source = await legacy.readAsString();
+    final raw = jsonDecode(source)['data']['sets'] as List;
+    expect(raw[1].remove('note'), 'memo');
+    raw[0]['note'] = 'memo';
+    for (var i = 0; i < 2; i++) {
+      final incoming = GymBackup.decode(source);
+      expect(incoming.rows.map((r) => r.toJson()), raw);
+      final opened = BackupStore(TrainingLog(directory: dir), dir);
+      await opened.apply(
+        BackupPreview(await opened.snapshot(), incoming),
+        restore: true,
+      );
+      final reopened = TrainingLog(directory: dir);
+      expect((await reopened.read()).map((r) => r.toJson()), raw);
+      expect((await opened.previous()).rows, isEmpty);
+    }
+  });
+
+  test('未合入的多组随 JSON 往返，原日志、收件箱、安排和偏好保留，失败可回滚', () async {
+    final original = await fixture();
+    final history = file('training-sets-v1.json');
+    final before = await history.readAsBytes();
+    await file('lock-sets/a.json').parent.create();
+    for (final (id, kg) in [('a', 55), ('b', 65)]) {
+      await file('lock-sets/$id.json').writeAsString(
+        jsonEncode(
+          TrainingSet(
+            '中文器械',
+            kg.toDouble(),
+            7,
+            day.add(Duration(minutes: kg)),
+            workout: 'visit',
+            eventId: id,
+            exerciseId: row.exerciseId,
+          ),
+        ),
+      );
+    }
+    final pending = await store.snapshot();
+    final encoded = pending.encode();
+    expect(await history.readAsBytes(), before);
+    expect(pending.rows.map((r) => (r.kg, r.note, r.eventId)), [
+      (65, row.note, 'b'),
+      (55, '', 'a'),
+      (20, '', null),
+    ]);
+    expect(pending.rows.last.toJson(), row.noted('').toJson());
+    final target = await Directory('${dir.path}/target').create();
+    final other = BackupStore(TrainingLog(directory: target), target);
+    await other.apply(
+      BackupPreview(await other.snapshot(), GymBackup.decode(encoded)),
+      restore: true,
+    );
+    final reopened = await BackupStore(
+      TrainingLog(directory: target),
+      target,
+    ).snapshot();
+    expect(reopened.encode(), encoded);
+    expect(reopened.plan, original.plan);
+    expect(reopened.options.toJson(), original.options.toJson());
+
+    await Directory('${dir.path}/appearance.txt.importing').create();
+    await expectLater(
+      store.apply(BackupPreview(pending, empty), restore: true),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(await history.readAsBytes(), before);
+    expect((await store.snapshot()).encode(), encoded);
+    for (final id in ['a', 'b']) {
+      expect(await file('lock-sets/$id.json').exists(), isTrue);
+    }
+    expect(await store.hasPrevious(), isFalse);
+  });
+
+  test('旧文件校验先于备注迁移，重算摘要也拒绝冲突、重复事件和非锁屏错位', () async {
+    final source = await legacy.readAsString();
+    expect(
+      () => GymBackup.decode(source.replaceFirst('memo', 'edited')),
+      throwsFormatException,
+    );
+    for (final mutate in <void Function(List)>[
+      (rows) => rows[0]['note'] = 'other',
+      (rows) => rows[0]['eventId'] = 'native',
+      (rows) => rows[0].remove('eventId'),
+      (rows) => rows[0]['extra'] = true,
+      (rows) => rows[0]['reps'] = 0,
+    ]) {
+      final doc = jsonDecode(source);
+      mutate(doc['data']['sets']);
+      doc['sha256'] = sha256
+          .convert(utf8.encode(jsonEncode(doc['data'])))
+          .toString();
+      expect(() => GymBackup.decode(jsonEncode(doc)), throwsFormatException);
+    }
+    expect(await dir.list().isEmpty, isTrue);
+  });
+
+  test('预览后同 ID 收件被日志去重也必须重新确认', () async {
+    final backup = GymBackup.decode(await legacy.readAsString());
+    await store.log.save(backup.rows);
+    final local = await store.snapshot();
+    final event = file('lock-sets/later.json');
+    await event.parent.create();
+    await event.writeAsString(jsonEncode(backup.rows.first.corrected(90, 2)));
+    await expectLater(
+      store.apply(BackupPreview(local, empty), restore: true),
+      throwsStateError,
+    );
+    expect(await event.exists(), isTrue);
+    expect(await store.hasPrevious(), isFalse);
+  });
+
+  test('写入后到达的锁屏组与导入 ID 重叠也回滚并保留两份收件', () async {
+    await fixture();
+    final incoming = GymBackup.decode(await legacy.readAsString());
+    final old = file('lock-sets/local.json');
+    await old.parent.create();
+    await old.writeAsString(
+      jsonEncode(TrainingSet('卧推', 40, 8, day, eventId: 'local')),
+    );
+    final local = await store.snapshot();
+    final late = incoming.rows.first.corrected(90, 2).noted('');
+    final racing = _LateEventStore(store.log, dir, late);
+    await expectLater(
+      racing.apply(BackupPreview(local, incoming), restore: true),
+      throwsStateError,
+    );
+    expect(await old.exists(), isTrue);
+    expect(
+      jsonDecode(await file('lock-sets/later.json').readAsString()),
+      late.toJson(),
+    );
+    expect((await store.log.read()).map((r) => r.kg), [90, 20, 40]);
+    expect(await store.hasPrevious(), isFalse);
+    expect(await file('restore.pending').exists(), isFalse);
+  });
+}
+
+class _LateEventStore extends BackupStore {
+  _LateEventStore(super.log, super.root, this.event);
+  final TrainingSet event;
+
+  @override
+  Future<GymBackup> snapshot() async {
+    if (await File('${root.path}/restore.pending').exists()) {
+      await File('${root.path}/lock-sets/${event.eventId}.json')
+          .writeAsString(jsonEncode(event));
+    }
+    return super.snapshot();
+  }
 }
