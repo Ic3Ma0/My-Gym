@@ -282,6 +282,10 @@ class BackupPreview {
   int added = 0, duplicates = 0, conflicts = 0, machineConflicts = 0;
 }
 
+class RestoredEventConflict extends StateError {
+  RestoredEventConflict() : super('锁屏记录冲突，已恢复原记录并另存重试内容。');
+}
+
 class BackupStore {
   BackupStore(this.log, this.root);
   final TrainingLog log;
@@ -392,14 +396,72 @@ class BackupStore {
         await _file(name).rename(_file('$name.uncommitted').path);
       }
     }
+    final conflicts = <String>{};
     for (final entry in present.where((s) => s.startsWith('lock-sets/'))) {
-      _check(RegExp(r'^lock-sets/[a-zA-Z0-9-]+\.json$').hasMatch(entry));
-      final archived = _file('$entry.archived');
-      if (await archived.exists() && !await _file(entry).exists()) {
-        await archived.rename(_file(entry).path);
+      final match = RegExp(r'^lock-sets/([a-zA-Z0-9-]+)\.json$')
+          .firstMatch(entry);
+      _check(match != null);
+      final archived = _file('$entry.archived'), active = _file(entry);
+      if (!await archived.exists()) {
+        // Interrupted before archiving or after an earlier rollback.
+        _check(await active.exists());
+        continue;
+      }
+      // Reserve the native filename without replacing a concurrent retry.
+      // Native writers publish complete, nonempty JSON via atomic rename.
+      try {
+        await active.create(exclusive: true);
+      } on PathExistsException {
+        // A retry or an empty reservation left by interrupted recovery.
+      }
+      if (await active.length() == 0) {
+        await archived.rename(active.path);
+        continue;
+      }
+      final retry = await active.readAsBytes();
+      final hash = _digest(retry);
+      if (hash == _digest(await archived.readAsBytes())) continue;
+      // Keep both exact payloads outside the set of live .json files. A
+      // normal log save may remove the native retry once its ID is durable.
+      final name = '$entry.retry-$hash';
+      if (!await _file(name).exists()) await _atomic(name, retry);
+      _check(_digest(await _file(name).readAsBytes()) == hash);
+      conflicts.add(match!.group(1)!);
+    }
+    if (conflicts.isNotEmpty) {
+      // The pre-image is authoritative even for an old manifest interrupted
+      // before rename, where .archived may belong to an earlier transaction.
+      // Persist only missing originals. TrainingLog already gives durable
+      // IDs precedence over inbox retries, including on the next cold start.
+      final before = GymBackup.decode(await journal.readAsString());
+      final history = _file(_history);
+      final rows = await history.exists()
+          ? jsonDecode(await history.readAsString()) as List
+          : [];
+      final missing = conflicts.difference({
+        for (final row in rows)
+          if (row['eventId'] case final String id) id,
+      });
+      if (missing.isNotEmpty) {
+        // Export may have moved a session note from the durable log to
+        // the pending row. Let TrainingLog place it once on the next read.
+        final noted = {
+          for (final raw in rows)
+            if ((raw['note'] ?? '') != '')
+              workoutKey(TrainingSet.fromJson(raw)),
+        };
+        for (final row in before.rows) {
+          if (!missing.remove(row.eventId)) continue;
+          rows.add(
+            (noted.contains(workoutKey(row)) ? row.noted('') : row).toJson(),
+          );
+        }
+        _check(missing.isEmpty);
+        await _atomic(_history, utf8.encode(jsonEncode(rows)));
       }
     }
     await journal.delete();
+    if (conflicts.isNotEmpty) throw RestoredEventConflict();
   }
 
   Future<Set<String>> _inboxFiles() async {
@@ -454,6 +516,15 @@ class BackupStore {
           for (final row in current.rows)
             if (row.eventId case final id?) 'lock-sets/$id.json',
         }.intersection(inbox);
+        // Never overwrite a previous archive or let an interrupted rename
+        // mistake it for the current transaction's original.
+        for (final name in events) {
+          final old = _file('$name.archived');
+          if (await old.exists()) {
+            final saved = await old.parent.createTemp('previous-');
+            await old.rename('${saved.path}/${old.uri.pathSegments.last}');
+          }
+        }
         await _atomic(
           'restore.manifest',
           utf8.encode(jsonEncode([...present, ...events])),
