@@ -33,8 +33,13 @@ void main() {
     );
     final bridge = t.binding.defaultBinaryMessenger;
     var cancel = true;
+    final retired = <List<String>>[];
     List<int>? exported;
     bridge.setMockMethodCallHandler(workoutChannel, (call) async {
+      if (call.method == 'retireRecordedLock') {
+        retired.add(List<String>.from(call.arguments['ids']));
+        return null;
+      }
       if (call.method == 'openData') {
         return cancel ? null : exported ?? utf8.encode(data.encode());
       }
@@ -162,13 +167,29 @@ void main() {
     await t.runAsync(() async {
       await log.save(await log.read());
       await log.save([]);
+      await File('${dir.path}/lock-sets/local-only.json').writeAsString(
+        jsonEncode(
+          TrainingSet(
+            '高位下拉',
+            20,
+            8,
+            date,
+            workout: 'old',
+            eventId: 'local-only',
+          ),
+        ),
+      );
     });
     await tap('导入备份');
     await waitFor(find.text('导入预览'));
     await tap('完整恢复…');
     await animate();
+    expect(retired, isEmpty);
     await tap('确认覆盖');
     await waitFor(find.text('已恢复 2 组'));
+    expect(retired, [
+      ['local-only', 'later'],
+    ]);
     final rows = await t.runAsync(log.read);
     expect(rows!.map((s) => (s.kg, s.note)), [(65, 'memo'), (55, '')]);
     await t.pageBack();
