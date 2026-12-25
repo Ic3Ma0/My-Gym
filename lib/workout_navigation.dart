@@ -4,16 +4,17 @@ import 'package:material_ui/material_ui.dart';
 import 'brand_theme.dart';
 import 'floor_theme.dart';
 
+part 'workout_navigation_icon.dart';
+
 // Declaration order is the shared bottom-bar index, including TrainingPage.leave.
 enum WorkoutTab {
-  floor('Floor', '今日训练', Icons.fitness_center),
-  week('Week', '一周训练', Icons.calendar_today_outlined),
-  progress('Progress', '训练进展', Icons.bar_chart_rounded),
-  home('Home', 'My Gym', Icons.home_outlined);
+  floor('Floor', '今日训练'),
+  week('Week', '一周训练'),
+  progress('Progress', '训练进展'),
+  home('Home', 'My Gym');
 
-  const WorkoutTab(this.label, this.title, this.icon);
+  const WorkoutTab(this.label, this.title);
   final String label, title;
-  final IconData icon;
 }
 
 class WorkoutNavigation extends StatelessWidget {
@@ -54,26 +55,6 @@ class WorkoutNavigation extends StatelessWidget {
     );
   }
 
-  // The transparent Material indicator still reserves 32 px of height.
-  Widget _icon(WorkoutTab tab, Color color, {bool selected = false}) =>
-      Transform.translate(
-        offset: const Offset(0, 3),
-        child: selected && tab == WorkoutTab.floor
-            ? Image(
-                image: brandLogo,
-                color: color,
-                width: 32,
-                height: 30,
-                excludeFromSemantics: true,
-              )
-            : Icon(
-                selected && tab == WorkoutTab.home
-                    ? Icons.home_rounded
-                    : tab.icon,
-                color: color,
-              ),
-      );
-
   @override
   Widget build(BuildContext context) {
     final colors = context.floorColors;
@@ -102,33 +83,39 @@ class WorkoutNavigation extends StatelessWidget {
         ),
         // NavigationBar applies SafeArea inside its transparent Material.
         child: LayoutBuilder(
-          builder: (context, box) => NavigationBar(
-            selectedIndex: index,
-            height: 60,
-            elevation: 0,
-            backgroundColor: Colors.transparent,
-            indicatorColor: Colors.transparent,
-            labelPadding: const EdgeInsets.only(bottom: 3),
-            labelTextStyle: _labels(
-              context,
-              box.maxWidth - MediaQuery.paddingOf(context).horizontal,
-            ),
-            animationDuration: Duration.zero,
-            onDestinationSelected: onSelect,
-            destinations: [
-              for (final tab in WorkoutTab.values)
-                NavigationDestination(
-                  label: tab.label,
-                  icon: _icon(tab, colors.onSurfaceVariant),
-                  selectedIcon: _icon(
-                    tab,
-                    tab == WorkoutTab.floor
-                        ? context.accentGold
-                        : colors.tertiary,
-                    selected: true,
+          builder: (context, box) => Theme(
+            data: Theme.of(context)
+                .copyWith(splashFactory: NoSplash.splashFactory),
+            child: NavigationBar(
+              selectedIndex: index,
+              height: 60,
+              elevation: 0,
+              backgroundColor: Colors.transparent,
+              indicatorColor: Colors.transparent,
+              overlayColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.pressed)
+                    ? Colors.transparent
+                    : null,
+              ),
+              labelPadding: const EdgeInsets.only(bottom: 3),
+              labelTextStyle: _labels(
+                context,
+                box.maxWidth - MediaQuery.paddingOf(context).horizontal,
+              ),
+              animationDuration: Duration.zero,
+              onDestinationSelected: onSelect,
+              destinations: [
+                for (final tab in WorkoutTab.values)
+                  NavigationDestination(
+                    label: tab.label,
+                    icon: _TabIcon(
+                      tab,
+                      index == tab.index,
+                      colors.onSurfaceVariant,
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

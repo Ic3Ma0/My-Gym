@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -204,7 +205,10 @@ void main() {
           expect(find.text(name).hitTestable(), findsOneWidget);
         }
         final color = dark ? gold : const Color(0xff87641d);
-        expect(t.widget<Icon>(find.byIcon(Icons.home_rounded)).color, color);
+        expect(
+          t.getSemantics(find.widgetWithText(NavigationDestination, 'Home')),
+          isSemantics(isSelected: true, hasTapAction: true),
+        );
         expect(t.widget<Text>(find.text('Home')).style!.color, color);
       }
 
@@ -249,7 +253,7 @@ void main() {
             isSemantics(isSelected: index == i, hasTapAction: true),
           );
           final item = t.widget<NavigationDestination>(dest);
-          final icon = index == i ? item.selectedIcon ?? item.icon : item.icon;
+          final icon = item.icon;
           final color = index == i ? colors.tertiary : colors.onSurfaceVariant;
           expect(t.widget<Text>(find.text(name)).style!.color, color);
           if (i == 0 && index == 0) {
@@ -263,26 +267,23 @@ void main() {
               closeTo(13, .1),
             );
             expect(mark.image, brandLogo);
-            expect(mark.color, context.accentGold);
+            expect(mark.color, isNull);
           } else {
-            final glyphFinder = find.descendant(
-              of: dest,
-              matching: find.byType(Icon),
-            );
-            final glyph = t.widget<Icon>(glyphFinder);
             expect(
-              t.getTopLeft(find.text(name)).dy -
-                  t.getBottomLeft(glyphFinder).dy,
-              closeTo(2.5, .1),
+              find.descendant(of: dest, matching: find.byType(Image)),
+              findsNothing,
             );
-            expect(glyph.color, color);
+            final mark = find.descendant(
+              of: find.byWidget(icon),
+              matching: find.byType(CustomPaint),
+            );
+            expect(t.getSize(mark), const Size.square(24));
             expect(
-              glyph.icon,
-              i == 3 && index == 3
-                  ? Icons.home_rounded
-                  : WorkoutTab.values[i].icon,
+              t.getTopLeft(find.text(name)).dy - t.getCenter(mark).dy,
+              closeTo(13, .1),
             );
           }
+          expect(t.getSize(find.byWidget(icon)), const Size.square(32));
           final rect = t.getRect(find.text(name));
           expect(
             t.getCenter(find.byWidget(icon)).dx,
@@ -296,6 +297,79 @@ void main() {
       }
     });
   }
+
+  testWidgets('快切中旧图标立即复位，回切只播放一次，减少动态效果直接显示终态', (t) async {
+    const frame = ValueKey('bar-frame');
+    Future<void> show(int index, {bool reduce = false}) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: reduce),
+            child: Center(
+              child: RepaintBoundary(
+                key: frame,
+                child: SizedBox(
+                  width: 320,
+                  child: WorkoutNavigation(index: index, onSelect: (_) {}),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(t.getSize(bar), const Size(320, 60));
+    }
+
+    Future<List<int>> pixels() async {
+      final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(frame));
+      return (await t.runAsync(() async {
+        final image = await boundary.toImage();
+        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        image.dispose();
+        return data!.buffer.asUint8List();
+      }))!;
+    }
+
+    await show(0, reduce: true);
+    await t.runAsync(() => precacheImage(brandLogo, t.element(bar)));
+    await t.pumpAndSettle();
+    final settled = <List<int>>[];
+    for (var i = 0; i < 4; i++) {
+      await show(i, reduce: true);
+      settled.add(await pixels());
+      await t.pump(const Duration(milliseconds: 320));
+      expect(await pixels(), orderedEquals(settled[i]));
+    }
+    for (final i in [0, 1, 2, 3, 1, 0, 2]) {
+      await show(i);
+      await t.pump(const Duration(milliseconds: 60));
+      final partial = await pixels();
+      expect(listEquals(partial, settled[i]), isFalse);
+      for (var y = 0; y < 60; y++) {
+        for (var j = 0; j < 4; j++) {
+          if (i == j) continue;
+          final start = (320 * y + j * 80) * 4;
+          expect(
+            listEquals(
+              partial.sublist(start, start + 320),
+              settled[i].sublist(start, start + 320),
+            ),
+            isTrue,
+            reason: '$i → $j at $y',
+          );
+        }
+      }
+    }
+    await t.pump(const Duration(milliseconds: 300));
+    expect(await pixels(), orderedEquals(settled[2]));
+    await show(2);
+    await t.pump(const Duration(milliseconds: 60));
+    expect(await pixels(), orderedEquals(settled[2]));
+    await show(1);
+    await t.pump(const Duration(milliseconds: 40));
+    await show(1, reduce: true);
+    expect(await pixels(), orderedEquals(settled[1]));
+  });
 
   testWidgets('训练页第三项到进展，历史动作返回原页，第四项回首页并继续草稿', (t) async {
     const name = '高位下拉';
