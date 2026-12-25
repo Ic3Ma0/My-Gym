@@ -315,6 +315,7 @@ class HomeDashboard extends StatelessWidget {
         builder: (_) => WorkoutSummary(
           visits: visits,
           day: date,
+          homeAsOf: home.now,
           rows: valid,
           figure: figure,
           options: data.options,

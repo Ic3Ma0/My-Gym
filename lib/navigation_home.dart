@@ -69,6 +69,7 @@ class NavigationHomeState extends State<NavigationHome>
     with WidgetsBindingObserver {
   DemoFigure? editedFigure;
   WorkoutTab tab = WorkoutTab.home;
+  bool weekFromHome = false;
   final floorScroll = ScrollController(keepScrollOffset: false);
   @override
   void dispose() {
@@ -819,7 +820,10 @@ class NavigationHomeState extends State<NavigationHome>
       rows: rows,
       data: data,
       figure: widget.figure,
-      onWeek: () => setState(() => tab = WorkoutTab.week),
+      onWeek: () => setState(() {
+        weekFromHome = true;
+        tab = WorkoutTab.week;
+      }),
       onTrain: () {
         final time = widget.currentTime();
         if (last != null && Workout.resumableAt(last.time, time)) {
@@ -1130,6 +1134,7 @@ class NavigationHomeState extends State<NavigationHome>
                         else if (tab == WorkoutTab.week)
                           WeekView(
                             save: saveWeek,
+                            showHomeDuration: weekFromHome,
                             viewportHeight: viewportHeight,
                             rows: rows,
                             data: data,
@@ -1193,7 +1198,10 @@ class NavigationHomeState extends State<NavigationHome>
           WorkoutNavigation(
             index: tab.index,
             onSelect: (i) {
-              setState(() => tab = WorkoutTab.values[i]);
+              setState(() {
+                weekFromHome = false;
+                tab = WorkoutTab.values[i];
+              });
             },
           ),
         ],

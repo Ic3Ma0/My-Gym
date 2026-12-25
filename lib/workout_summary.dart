@@ -24,12 +24,14 @@ class WorkoutSummary extends StatefulWidget {
     super.key,
     required this.visits,
     this.day,
+    this.homeAsOf,
     required this.rows,
     required this.figure,
     required this.options,
   });
   final List<Workout> visits;
   final DateTime? day;
+  final DateTime? homeAsOf;
   final List<TrainingSet> rows;
   final DemoFigure figure;
   final GymOptions options;
@@ -94,15 +96,16 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
     final ids = visits.map((v) => v.id).toSet();
     // Day reports contain only that day's sets. Recover the end marker of a
     // visit spanning midnight before clipping the interval to that day.
-    final timing = WorkoutDuration(
-      day == null
-          ? visits
-          : Workout.group(
-              widget.rows.where((s) => ids.contains(workoutKey(s))),
-            ),
+    final fullVisits = day == null
+        ? visits
+        : Workout.group(widget.rows.where((s) => ids.contains(workoutKey(s))));
+    WorkoutDuration elapsed(Iterable<Workout> selected) => WorkoutDuration(
+      selected,
       from: day,
       until: day == null ? null : DateTime(day.year, day.month, day.day + 1),
+      now: widget.homeAsOf,
     );
+    final timing = elapsed(fullVisits);
     Widget summary({bool export = false}) => ReportCard(
       date: date,
       timing: timing,
@@ -111,6 +114,7 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
       options: widget.options,
       figure: widget.figure,
       export: export,
+      showSeconds: widget.homeAsOf != null && !export,
     );
     return Scaffold(
       bottomNavigationBar: SafeArea(
@@ -177,6 +181,21 @@ class _WorkoutSummaryState extends State<WorkoutSummary> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         summary(),
+                        if (widget.homeAsOf != null && fullVisits.length > 1)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Wrap(
+                              spacing: 16,
+                              runSpacing: 6,
+                              children: [
+                                for (final (i, visit)
+                                    in fullVisits.reversed.indexed)
+                                  Text(
+                                    '第 ${i + 1} 场 · ${elapsed([visit]).summary}',
+                                  ),
+                              ],
+                            ),
+                          ),
                         const SizedBox(height: 20),
                         if (sets.isNotEmpty) ...[
                           for (final visit in visits)
