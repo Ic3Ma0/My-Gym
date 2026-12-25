@@ -257,4 +257,173 @@ void main() {
     expect(find.byType(HistoryDay), findsOneWidget);
     expect(log.rows[3].kg, 40);
   });
+  for (final daily in [false, true]) {
+    testWidgets('历史 A 连删组和动作，逐次恢复同时间组、两场和统计 daily=$daily', (t) async {
+      final original = seed();
+      final log = MemoryLog()..rows = [...original];
+      await mount(t, log);
+      if (daily) await tap(t, find.text('按天看 ›'));
+      await tap(t, find.text(daily ? '12/22 周二' : '22'));
+      await tap(t, find.text(bench).first);
+      await swipe(t, rich('40 kg').last, const Offset(-145, 0));
+      expect(find.text('已删除第 2 组'), findsOneWidget);
+      expect(log.rows[2].note, 'test');
+      await swipe(t, find.text(bench).first, const Offset(-145, 0));
+      expect(find.text('已删除$bench'), findsOneWidget);
+      expect(find.text('撤销'), findsOneWidget);
+      expect(rich('600 kg'), findsOneWidget);
+      await tap(t, find.text('撤销'));
+      expect(find.text('已删除第 2 组'), findsOneWidget);
+      expect(rich('1,000 kg'), findsOneWidget);
+      final undo = t
+          .widget<TextButton>(find.widgetWithText(TextButton, '撤销'))
+          .onPressed!;
+      undo();
+      undo();
+      await t.pumpAndSettle();
+      expect(find.text('撤销'), findsNothing);
+      expect(log.rows.map((s) => s.toJson()), original.map((s) => s.toJson()));
+      expect(rich('1,400 kg'), findsOneWidget);
+      await tap(t, find.text('关闭'));
+      expect(find.text('1,600'), findsOneWidget);
+    });
+  }
+
+  testWidgets('休息日重开仍能撤销，失败重试保留并发组', (t) async {
+    final log = _FailingLog()
+      ..rows = [seed()[2]]
+      ..fail = false;
+    await mount(t, log);
+    await tap(t, find.text('22'));
+    await swipe(t, find.text(bench), const Offset(-145, 0));
+    expect(find.text('休息日'), findsOneWidget);
+    await tap(t, find.text('关闭'));
+    await tap(t, find.text('22'));
+    log.fail = true;
+    await tap(t, find.text('撤销'));
+    expect(log.rows, isEmpty);
+    expect(find.text('保存失败，请重新打开核对记录'), findsOneWidget);
+    log.fail = false;
+    final extra = seed()[1];
+    log.rows = [extra];
+    await tap(t, find.text('撤销'));
+    expect(log.rows, [extra]);
+    await tap(t, find.text('关闭'));
+    await tap(t, find.text('22'));
+    await tap(t, find.text('撤销'));
+    expect(log.rows.first, extra);
+    expect(log.rows.last.toJson(), seed()[2].toJson());
+    expect(rich('1,000 kg'), findsOneWidget);
+  });
+
+  testWidgets('跨日场次保留另一日编辑，旧计时器不取消后一次删除，超时不可重放', (t) async {
+    final other = TrainingSet(
+      bench,
+      30,
+      9,
+      DateTime(2026, 12, 21, 23),
+      workout: 'am',
+    );
+    final log = MemoryLog()..rows = [seed()[2], other];
+    await mount(t, log);
+    await tap(t, find.text('22'));
+    await swipe(t, find.text(bench), const Offset(-145, 0));
+    expect(log.rows.single.note, 'test');
+    await tap(t, find.text('关闭'));
+    await tap(t, find.text('21'));
+    expect(find.text('撤销'), findsNothing);
+    await tap(t, find.text(bench));
+    await tap(t, find.byTooltip('增加次数'));
+    await tap(t, find.text('关闭'));
+    await tap(t, find.text('22'));
+    await tap(t, find.text('撤销'));
+    expect(log.rows.last.reps, 10);
+    expect(log.rows.last.note, isEmpty);
+    expect(log.rows.last.finished, isNull);
+    expect(log.rows.first.toJson(), seed()[2].toJson());
+    await swipe(t, find.text(bench), const Offset(-145, 0));
+    await t.pump(const Duration(seconds: 2));
+    await tap(t, find.text('关闭'));
+    await tap(t, find.text('21'));
+    await swipe(t, find.text(bench), const Offset(-145, 0));
+    await t.pump(const Duration(seconds: 3));
+    expect(find.text('撤销'), findsOneWidget);
+    final stale = t
+        .widget<TextButton>(find.widgetWithText(TextButton, '撤销'))
+        .onPressed!;
+    await t.pump(const Duration(seconds: 2));
+    expect(find.text('撤销'), findsNothing);
+    stale();
+    await t.pumpAndSettle();
+    expect(log.rows, isEmpty);
+  });
+
+  testWidgets('同日第二次删除不续期第一条，撤销最新后不再展示过期项', (t) async {
+    final log = MemoryLog()..rows = seed();
+    await mount(t, log);
+    await tap(t, find.text('22'));
+    await tap(t, find.text(bench).first);
+    await swipe(t, rich('40 kg').first, const Offset(-145, 0));
+    await t.pump(const Duration(seconds: 3));
+    await swipe(t, find.text(bench).first, const Offset(-145, 0));
+    await t.pump(const Duration(seconds: 2));
+    expect(find.text('已删除$bench'), findsOneWidget);
+    await tap(t, find.text('撤销'));
+    expect(find.text('撤销'), findsNothing);
+    expect(log.rows, hasLength(5));
+    expect(rich('1,000 kg'), findsOneWidget);
+  });
+
+  testWidgets('今日仅已结束场次显示浮条，应用重建不恢复已删行或入口', (t) async {
+    final active = TrainingSet(
+      bench,
+      50,
+      8,
+      DateTime(2026, 12, 24, 14),
+      workout: 'active',
+    );
+    final done = TrainingSet(
+      bench,
+      45,
+      9,
+      DateTime(2026, 12, 24, 8),
+      workout: 'done',
+      finished: DateTime(2026, 12, 24, 9),
+    );
+    final log = MemoryLog()..rows = [active, done];
+    await mount(t, log);
+    await tap(t, find.text('24'));
+    await swipe(t, find.text(bench).last, const Offset(-145, 0));
+    expect(find.text('撤销'), findsNothing);
+    expect(log.rows, [done]);
+    await swipe(t, find.text(bench), const Offset(-145, 0));
+    expect(find.text('撤销'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+    await mount(t, log);
+    await tap(t, find.text('24'));
+    expect(find.text('撤销'), findsNothing);
+    expect(find.text('休息日'), findsOneWidget);
+  });
+
+  testWidgets('休息日底栏独立于滚动区，安全区内满五秒到期', (t) async {
+    final log = MemoryLog()..rows = [seed()[2]];
+    await mount(t, log);
+    t.view.padding = const FakeViewPadding(top: 24, bottom: 34);
+    await t.pumpAndSettle();
+    await tap(t, find.text('22'));
+    await tap(t, find.text(bench));
+    await t.drag(rich('40 kg'), const Offset(-145, 0));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 4999));
+    final button = find.widgetWithText(TextButton, '撤销');
+    expect(t.getBottomLeft(button).dy, lessThanOrEqualTo(568 - 34));
+    expect(
+      t.getTopLeft(button).dy,
+      greaterThan(t.getBottomLeft(find.text('当天没有训练记录')).dy),
+    );
+    expect(log.rows, isEmpty);
+    await t.pump(const Duration(milliseconds: 1));
+    expect(find.text('撤销'), findsNothing);
+    expect(log.rows, isEmpty);
+  });
 }

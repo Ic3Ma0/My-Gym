@@ -7,6 +7,7 @@ import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/navigation_home.dart';
 import 'package:forty_five_lb/training_log.dart';
 import 'package:forty_five_lb/workout.dart';
+import 'package:forty_five_lb/week/history_undo.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../memory_training_stores.dart';
@@ -320,6 +321,54 @@ void main() {
     expect(
       File('${file.path}.correction.before').readAsStringSync(),
       contains('native'),
+    );
+  });
+  test('撤销后重启只恢复一次，保留删除和撤销期间到达的原生组及备注', () async {
+    final original = await log.read();
+    final deletion = HistoryDeletion(original, original.skip(1).toList(), null);
+    event('same', 10);
+    final saved = await log.saveCorrection(original, deletion.apply(original));
+    expect(saved.last.note, '早');
+    expect(saved.last.eventId, 'same');
+    event('more', 11);
+    final restored = await log.saveCorrection(saved, deletion.restore(saved));
+    expect(restored.map((s) => s.kg), [40, 55, 55, 55, 50]);
+    expect(restored.map((s) => s.eventId), [
+      null,
+      'more',
+      'same',
+      'native',
+      null,
+    ]);
+    expect(restored.where((s) => s.note == '早'), hasLength(1));
+    final reopened = await TrainingLog(directory: dir).read();
+    // read() places notes on the newest persisted set before reading the inbox.
+    expect(reopened.where((s) => s.note == '早').single.eventId, 'same');
+    expect(reopened.map((s) => s.eventId), restored.map((s) => s.eventId));
+    expect(reopened.first.toJson(), evening.toJson());
+    expect(reopened[3].time, original[1].time);
+  });
+
+  test('删除后重启不回填，撤销落盘失败保持已删除状态，可在原窗口重试', () async {
+    final original = await log.read();
+    final deletion = HistoryDeletion(original, original.skip(1).toList(), null);
+    final saved = await log.saveCorrection(original, deletion.apply(original));
+    final reopened = TrainingLog(directory: dir);
+    expect((await reopened.read()).single.toJson(), evening.toJson());
+    final tmp = await Directory('${dir.path}/training-sets-v1.json.tmp')
+        .create();
+    await expectLater(
+      log.saveCorrection(saved, deletion.restore(saved)),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect((await reopened.read()).single.toJson(), evening.toJson());
+    await tmp.delete();
+    final restored = await log.saveCorrection(saved, deletion.restore(saved));
+    expect(restored.map((s) => s.toJson()), original.map((s) => s.toJson()));
+    // The restored inbox set now lives in the file and carries the visit note.
+    expect(
+      (await reopened.read()).map((s) => s.toJson()),
+      [evening, original[1].noted('早'), old.noted('')].map((s) => s.toJson()),
     );
   });
 }
