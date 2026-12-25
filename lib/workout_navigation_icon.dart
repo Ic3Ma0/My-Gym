@@ -9,12 +9,7 @@ class _TabIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final duration = switch (tab) {
-      WorkoutTab.floor => 250,
-      WorkoutTab.week => 288,
-      WorkoutTab.progress => 270,
-      WorkoutTab.home => 265,
-    };
+    const duration = 250;
     final reduce = MediaQuery.disableAnimationsOf(context);
     // The 32 px Material indicator slot stays fixed throughout the transition.
     return Transform.translate(
@@ -37,47 +32,45 @@ class _TabIcon extends StatelessWidget {
   }
 
   Widget _frame(double ms) {
-    final floor = tab == WorkoutTab.floor;
+    if (tab != WorkoutTab.floor) {
+      return Center(
+        child: CustomPaint(
+          size: const Size.square(24),
+          painter: _TabPainter(tab, dim, ms),
+        ),
+      );
+    }
     final idle = _phase(ms, 180);
-    final lit = _phase(ms, floor ? 250 : 180);
+    final lit = _phase(ms, 250);
     return Stack(
       alignment: Alignment.center,
       children: [
         if (idle < 1)
           Transform.rotate(
-            angle: floor ? .75049 * idle : 0,
+            angle: .75049 * idle,
             child: Transform.scale(
-              scale: 1 - (floor ? .30 : .14) * idle,
+              scale: 1 - .30 * idle,
               child: CustomPaint(
                 size: const Size.square(24),
-                painter: _TabPainter(
-                  tab,
-                  dim.withValues(alpha: 1 - idle),
-                  null,
-                ),
+                painter: _TabPainter(tab, dim.withValues(alpha: 1 - idle), 0),
               ),
             ),
           ),
         if (selected)
           Opacity(
             opacity: lit,
-            child: floor
-                ? Transform.rotate(
-                    angle: -.45379 * (1 - lit),
-                    child: Transform.scale(
-                      scale: .68 + .32 * lit,
-                      child: const Image(
-                        image: brandLogo,
-                        width: 32,
-                        height: 32,
-                        excludeFromSemantics: true,
-                      ),
-                    ),
-                  )
-                : CustomPaint(
-                    size: const Size.square(24),
-                    painter: _TabPainter(tab, dim, ms),
-                  ),
+            child: Transform.rotate(
+              angle: -.45379 * (1 - lit),
+              child: Transform.scale(
+                scale: .68 + .32 * lit,
+                child: const Image(
+                  image: brandLogo,
+                  width: 32,
+                  height: 32,
+                  excludeFromSemantics: true,
+                ),
+              ),
+            ),
           ),
       ],
     );
@@ -95,19 +88,21 @@ class _TabPainter extends CustomPainter {
   const _TabPainter(this.tab, this.dim, this.ms);
   final WorkoutTab tab;
   final Color dim;
-  final double? ms;
+  final double ms;
 
+  // Sampled from the brand mark. Keep one highlight across all parts of
+  // a glyph, including the small plates, calendar cells and arrowhead.
   static const _metal = LinearGradient(
-    begin: Alignment(-1, -.64),
-    end: Alignment(1, .2),
+    begin: Alignment(-1, -.45),
+    end: Alignment(1, .45),
     colors: [
-      Color(0xffac772c),
-      Color(0xffe4b667),
-      Color(0xfff4d79c),
-      Color(0xffbd893d),
-      Color(0xffd9b06a),
+      Color(0xffc29c62),
+      Color(0xfffdeac1),
+      Color(0xffceac72),
+      Color(0xfff2dbaa),
+      Color(0xffc29c62),
     ],
-    stops: [0, .29, .47, .76, 1],
+    stops: [0, .29, .53, .81, 1],
   );
 
   // Paths use the approved marks' 24 × 24 coordinate system.
@@ -150,13 +145,7 @@ class _TabPainter extends CustomPainter {
       ..moveTo(19.6, 8.5)
       ..lineTo(20.7, 7.4),
     WorkoutTab.week: Path.from(_calendar)..addPath(_rings, Offset.zero),
-    WorkoutTab.progress: Path()
-      ..moveTo(6, 18)
-      ..lineTo(6, 11)
-      ..moveTo(12, 18)
-      ..lineTo(12, 5)
-      ..moveTo(18, 18)
-      ..lineTo(18, 14),
+    WorkoutTab.progress: _trend(0),
     WorkoutTab.home: Path()
       ..moveTo(3, 11.5)
       ..lineTo(12, 3)
@@ -171,26 +160,59 @@ class _TabPainter extends CustomPainter {
       ..lineTo(5, 11.5)
       ..close(),
   };
-  static final _rise = Path()
-    ..moveTo(2.5, 18.5)
-    ..lineTo(9, 12)
-    ..lineTo(13.3, 15.5)
-    ..lineTo(21, 5.8);
-  static final _metric = _rise.computeMetrics().first;
-  static final _tip = Path()
-    ..moveTo(14.4, 5.8)
-    ..lineTo(21, 5.8)
-    ..lineTo(21, 12.3);
-  static final _house = Path()
-    ..moveTo(1.7, 11.7)
-    ..lineTo(12, 2.6)
-    ..lineTo(22.3, 11.7)
-    ..moveTo(3.5, 10.6)
-    ..lineTo(3.5, 19.6)
-    ..quadraticBezierTo(3.5, 21, 5, 21)
-    ..lineTo(19, 21)
-    ..quadraticBezierTo(20.5, 21, 20.5, 19.6)
-    ..lineTo(20.5, 10.6);
+
+  // Each bar becomes one segment. The middle bar runs top to bottom
+  // so its ends meet the other two without reversing direction.
+  static Path _trend(double t) {
+    final line = Path();
+    void segment(Offset a, Offset b, Offset start, Offset end) {
+      final from = Offset.lerp(a, start, t)!;
+      final to = Offset.lerp(b, end, t)!;
+      line
+        ..moveTo(from.dx, from.dy)
+        ..lineTo(to.dx, to.dy);
+    }
+
+    const left = Offset(9, 12);
+    const right = Offset(13.3, 15.5);
+    segment(
+      const Offset(6, 18),
+      const Offset(6, 11),
+      const Offset(2.5, 18.5),
+      left,
+    );
+    segment(const Offset(12, 5), const Offset(12, 18), left, right);
+    segment(
+      const Offset(18, 18),
+      const Offset(18, 14),
+      right,
+      const Offset(21, 5.8),
+    );
+    return line;
+  }
+
+  static Path _house(double t) {
+    final wall = 7 + 1.5 * t;
+    final base = 20.8 + .2 * t;
+    final door = base - 6.6 * (1 - t);
+    return Path()
+      ..moveTo(3 - 1.3 * t, 11.5 + .2 * t)
+      ..lineTo(12, 3 - .4 * t)
+      ..lineTo(21 + 1.3 * t, 11.5 + .2 * t)
+      ..moveTo(12 - wall - 2 * (1 - t), 11.5 - .9 * t)
+      ..lineTo(12 - wall, 11.5 - .9 * t)
+      ..lineTo(12 - wall, base - 1.4 * t)
+      ..quadraticBezierTo(12 - wall, base, 5, base)
+      ..lineTo(10, base)
+      ..lineTo(10, door)
+      ..lineTo(14, door)
+      ..lineTo(14, base)
+      ..lineTo(19, base)
+      ..quadraticBezierTo(12 + wall, base, 12 + wall, base - 1.4 * t)
+      ..lineTo(12 + wall, 11.5 - .9 * t)
+      ..lineTo(12 + wall + 2 * (1 - t), 11.5 - .9 * t);
+  }
+
   static final _weight = Path()
     ..moveTo(6, 13)
     ..lineTo(7, 13)
@@ -220,30 +242,43 @@ class _TabPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    final time = ms;
-    if (time == null) {
+    if (ms == 0) {
       pen
         ..color = dim
         ..strokeWidth = const [1.65, 1.9, 3.5, 1.95][tab.index];
       canvas.drawPath(_outlines[tab]!, pen);
       return;
     }
-    void goldPath(Path path, double width, {double alpha = 1, Path? bounds}) {
-      pen
-        ..shader = _metal.createShader((bounds ?? path).getBounds())
-        ..color = Colors.white.withValues(alpha: alpha)
-        ..style = width == 0 ? PaintingStyle.fill : PaintingStyle.stroke
-        ..strokeWidth = width;
-      canvas.drawPath(path, pen);
-    }
 
+    // Compress to the Floor mark's entry scale, then lift and settle.
+    final press = Curves.easeInOut.transform((ms / 50).clamp(0.0, 1.0));
+    final rise = _phase(ms, 200, 50);
+    final scale = 1 - .32 * press * (1 - rise);
+    final lift = _phase(ms, 120, 35) - _phase(ms, 95, 155);
+    canvas.save();
+    canvas.translate(12, 12 - 1.8 * lift);
+    canvas.scale(scale);
+    canvas.translate(-12, -12);
+    final morph = Curves.easeInOut.transform(((ms - 20) / 160).clamp(0.0, 1.0));
+    final gold = _phase(ms, 165, 25);
+    final metal = LinearGradient(
+      begin: _metal.begin,
+      end: _metal.end,
+      colors: [
+        for (final color in _metal.colors) Color.lerp(dim, color, gold)!,
+      ],
+      stops: _metal.stops,
+    );
+    pen.shader = metal.createShader(Offset.zero & size);
     switch (tab) {
       case WorkoutTab.floor:
         break;
       case WorkoutTab.week:
-        goldPath(_rings, 2.4);
-        goldPath(_calendar, 2.1);
-        final fill = Paint();
+        pen.strokeWidth = 1.9 + .5 * morph;
+        canvas.drawPath(_rings, pen);
+        pen.strokeWidth = 1.9 + .2 * morph;
+        canvas.drawPath(_calendar, pen);
+        final fill = Paint()..shader = pen.shader;
         for (var i = 0; i < 7; i++) {
           final rect = Rect.fromLTWH(
             (i < 4 ? 5.0 : 6.9) + 3.8 * (i % 4),
@@ -251,33 +286,41 @@ class _TabPainter extends CustomPainter {
             2.8,
             3.2,
           );
-          fill.color = Color(i == 6 ? 0xffecc981 : 0xffc08a37)
-              .withValues(alpha: _phase(time, 180, 18 * i));
+          fill.color = Colors.white.withValues(
+            alpha: _phase(ms, 80, 98 + 12 * i),
+          );
           canvas.drawRRect(
             RRect.fromRectAndRadius(rect, const Radius.circular(.85)),
             fill,
           );
         }
       case WorkoutTab.progress:
-        final rise = _phase(time, 250);
-        goldPath(
-          _metric.extractPath(0, _metric.length * rise),
-          3,
-          bounds: _rise,
-        );
-        final tip = _phase(time, 180, 90);
-        canvas.save();
-        canvas.translate(-4 * (1 - tip), 4 * (1 - tip));
-        goldPath(_tip, 2.8, alpha: tip);
-        canvas.restore();
+        pen.strokeWidth = 3.5 - .5 * morph;
+        canvas.drawPath(_trend(morph), pen);
+        final tip = _phase(ms, 90, 160);
+        if (tip > 0) {
+          final x = 18 + 3 * morph;
+          final y = 14 - 8.2 * morph;
+          pen.strokeWidth = 2.8;
+          canvas.drawPath(
+            Path()
+              ..moveTo(x - 6.6 * tip, y)
+              ..lineTo(x, y)
+              ..lineTo(x, y + 6.5 * tip),
+            pen,
+          );
+        }
       case WorkoutTab.home:
-        goldPath(_house, 2.2);
-        final lift = _phase(time, 220, 45);
-        canvas.save();
-        canvas.translate(0, 3 * (1 - lift));
-        goldPath(_weight, 0, alpha: lift);
-        canvas.restore();
+        pen.strokeWidth = 1.95 + .25 * morph;
+        canvas.drawPath(_house(morph), pen);
+        final weight = _phase(ms, 120, 130);
+        pen
+          ..style = PaintingStyle.fill
+          ..color = Colors.white.withValues(alpha: weight);
+        canvas.translate(0, 2 * (1 - weight));
+        canvas.drawPath(_weight, pen);
     }
+    canvas.restore();
   }
 
   @override

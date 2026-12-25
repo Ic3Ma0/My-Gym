@@ -146,13 +146,13 @@ void main() {
     );
     // Roof, walls, base, then the two plates and bar inside the open house.
     await checkPixels(glyph('Home'), {
-      const Offset(0, -9): const Color(0xffeeca88),
-      const Offset(-8.5, 4): const Color(0xffdbab5d),
-      const Offset(8.5, 4): const Color(0xffd5aa63),
-      const Offset(0, 9): const Color(0xffca9c54),
-      const Offset(-4, .5): const Color(0xffcc9b4e),
-      const Offset(0, 3): const Color(0xffe8c687),
-      const Offset(4, 5): const Color(0xffcb9d54),
+      const Offset(0, -9): const Color(0xffedd5a7),
+      const Offset(-8.5, 4): const Color(0xfff9e5bb),
+      const Offset(8.5, 4): const Color(0xffe5ca97),
+      const Offset(0, 9): const Color(0xffddbf89),
+      const Offset(-4, .5): const Color(0xffecd4a5),
+      const Offset(0, 3): const Color(0xffd1b077),
+      const Offset(4, 5): const Color(0xffe7cc98),
       const Offset(0, -3): Colors.white,
       const Offset(0, 5): Colors.white,
     });
@@ -197,5 +197,33 @@ void main() {
       IconTheme.of(t.element(find.byIcon(Icons.chevron_left))).color,
       theme.colorScheme.onSurfaceVariant,
     );
+
+    // Before the details appear, both shells have lifted. The center bar
+    // must already have moved down into the bend, leaving its old top clear.
+    for (final label in ['Home', 'Week', 'Progress']) {
+      await t.tap(find.text(label));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      await checkPixels(glyph(label), switch (label) {
+        'Home' => {
+          const Offset(0, -10): const Color(0xffdecaa1),
+          const Offset(-4, 1): Colors.white,
+          const Offset(0, 1): Colors.white,
+        },
+        'Week' => {
+          const Offset(0, -8): const Color(0xffd8c196),
+          const Offset(-5, -3): Colors.white,
+          const Offset(0, 0): Colors.white,
+        },
+        _ => {
+          const Offset(0, -7): Colors.white,
+          const Offset(-1, -3): const Color(0xffd0b688),
+          const Offset(-6, 1): const Color(0xffe5d2ac),
+          const Offset(5, 0): const Color(0xffd9c194),
+          const Offset(0, 3): const Color(0xffc8ac7a),
+        },
+      });
+      await t.pumpAndSettle();
+    }
   });
 }
