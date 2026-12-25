@@ -97,6 +97,8 @@ void main() {
       expect(find.byIcon(Icons.emoji_events_rounded), findsOneWidget);
       await tap(find.bySemanticsLabel('2025 年 1 月 2 日，训练日，重量新高'));
       expect(find.text('8 组'), findsNWidgets(2));
+      expect(find.text('15 kg', findRichText: true), findsNothing);
+      await tap(find.text(bench));
       expect(find.text('15 kg', findRichText: true), findsNWidgets(7));
       expect(find.text('25 kg', findRichText: true), findsOneWidget);
       Rect bar(int i) => t.getRect(find.byKey(ValueKey(('reps', bench, i))));

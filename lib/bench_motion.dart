@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import 'bench_motion/controls.dart';
 import 'exercise_motion.dart';
 import 'figure_picker.dart';
 import 'floor_theme.dart';
@@ -18,11 +19,15 @@ class BenchMotion extends StatefulWidget {
     required this.figure,
     this.compact = false,
     this.canvasHeight,
+    this.expand,
+    this.fullscreen = false,
   });
   final String name;
   final DemoFigure figure;
   final bool compact;
   final double? canvasHeight;
+  final VoidCallback? expand;
+  final bool fullscreen;
   @override
   State<BenchMotion> createState() => _BenchMotionState();
 }
@@ -183,6 +188,17 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
     }
   }
 
+  @override
+  void didUpdateWidget(BenchMotion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.fullscreen && !widget.fullscreen) {
+      yaw = initialYaw;
+      pitch = .30;
+      zoom = 1;
+      send();
+    }
+  }
+
   void reset() {
     setState(() {
       degrees = (benchAngle(widget.name) ?? 0).toDouble();
@@ -201,115 +217,119 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
         demo: poseDemos[widget.name]!,
         figure: widget.figure,
         compact: widget.compact,
+        expand: widget.expand,
+        fullscreen: widget.fullscreen,
       );
     }
     final height = widget.compact
         ? widget.canvasHeight ??
               (MediaQuery.sizeOf(context).height * .27).clamp(156.0, 270.0)
         : 310.0;
-    return Column(
+    final canvas = Stack(
+      fit: StackFit.expand,
       children: [
-        SizedBox(
-          height: height,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (web case final w?)
-                IgnorePointer(
-                  child: WebViewWidget(key: ObjectKey(w), controller: w),
-                ),
-              if (!ready)
-                Center(
-                  child: Text(
-                    '正在载入动作…',
-                    style: TextStyle(
-                      color: context.floorColors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              if (ready)
-                Semantics(
-                  label: '3D ${widget.name}演示，拖动旋转，双指缩放',
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onScaleStart: (e) {
-                      pointers = e.pointerCount;
-                      startZoom = zoom;
-                    },
-                    onScaleUpdate: (e) {
-                      if (pointers != e.pointerCount) {
-                        pointers = e.pointerCount;
-                        startZoom = zoom / e.scale;
-                        return;
-                      }
-                      if (pointers >= 2) {
-                        zoom = (startZoom * e.scale).clamp(1.0, 2.5);
-                      } else {
-                        yaw -= e.focalPointDelta.dx * .012;
-                        pitch = (pitch + e.focalPointDelta.dy * .01).clamp(
-                          .03,
-                          1.45,
-                        );
-                      }
-                      send();
-                    },
-                  ),
-                ),
-              if (ready)
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: slow
-                          ? context.accentGold
-                          : context.floorColors.onSurfaceVariant,
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                    ),
-                    onPressed: () {
-                      setState(() => slow = !slow);
-                      send();
-                    },
-                    child: Text(
-                      slow ? '0.5×' : '1×',
-                      semanticsLabel: slow ? '恢复原速' : '半速慢放',
-                    ),
-                  ),
-                ),
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: IconButton(
-                  tooltip: playing! ? '暂停演示' : '播放演示',
-                  icon: Icon(
-                    playing! ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                  ),
-                  onPressed: () {
-                    setState(() => playing = !playing!);
-                    send();
-                  },
-                ),
+        if (web case final w?)
+          IgnorePointer(
+            child: WebViewWidget(key: GlobalObjectKey(w), controller: w),
+          ),
+        if (!ready)
+          Center(
+            child: Text(
+              '正在载入动作…',
+              style: TextStyle(color: context.floorColors.onSurfaceVariant),
+            ),
+          ),
+        if (widget.compact && !widget.fullscreen)
+          Semantics(
+            label: '全屏查看 ${widget.name}演示',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.expand,
+            ),
+          )
+        else if (ready)
+          Semantics(
+            label: '3D ${widget.name}演示，拖动旋转，双指缩放',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onScaleStart: (e) {
+                pointers = e.pointerCount;
+                startZoom = zoom;
+              },
+              onScaleUpdate: (e) {
+                if (pointers != e.pointerCount) {
+                  pointers = e.pointerCount;
+                  startZoom = zoom / e.scale;
+                  return;
+                }
+                if (pointers >= 2) {
+                  zoom = (startZoom * e.scale).clamp(1.0, 2.5);
+                } else {
+                  yaw -= e.focalPointDelta.dx * .012;
+                  pitch = (pitch + e.focalPointDelta.dy * .01).clamp(
+                    widget.fullscreen ? -1.45 : .03,
+                    1.45,
+                  );
+                }
+                send();
+              },
+            ),
+          ),
+        if (ready)
+          Positioned(
+            top: 0,
+            right: 0,
+            child: TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: slow
+                    ? context.accentGold
+                    : context.floorColors.onSurfaceVariant,
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
               ),
-              Positioned(
-                bottom: 0,
-                left: 0,
-                child: IconButton(
-                  tooltip: '复位',
-                  icon: Icon(
-                    Icons.refresh_rounded,
-                    size: 19,
-                    color: context.floorColors.onSurfaceVariant,
-                  ),
-                  onPressed: reset,
-                ),
+              onPressed: () {
+                setState(() => slow = !slow);
+                send();
+              },
+              child: Text(
+                slow ? '0.5×' : '1×',
+                semanticsLabel: slow ? '恢复原速' : '半速慢放',
               ),
-            ],
+            ),
+          ),
+        MotionControls(
+          playing: playing!,
+          expand: widget.expand,
+          toggle: () {
+            setState(() => playing = !playing!);
+            send();
+          },
+        ),
+        Positioned(
+          bottom: 0,
+          left: 0,
+          child: IconButton(
+            tooltip: '复位',
+            icon: Icon(
+              Icons.refresh_rounded,
+              size: 19,
+              color: context.floorColors.onSurfaceVariant,
+            ),
+            onPressed: reset,
           ),
         ),
+      ],
+    );
+    return Column(
+      children: [
+        if (widget.fullscreen)
+          Expanded(child: canvas)
+        else
+          SizedBox(height: height, child: canvas),
         if (benchAngle(widget.name) != null)
           Row(
             children: [
+              if (widget.fullscreen) const SizedBox(width: 16),
               Text(
                 '凳角',
                 style: TextStyle(color: context.floorColors.onSurfaceVariant),
@@ -378,6 +398,7 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
                   textAlign: TextAlign.end,
                 ),
               ),
+              if (widget.fullscreen) const SizedBox(width: 16),
             ],
           ),
         if (!widget.compact)

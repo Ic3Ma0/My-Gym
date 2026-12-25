@@ -32,12 +32,7 @@ class HomeMuscles extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: height * .47,
     height: height,
-    child: Center(
-      child: Transform.scale(
-        scale: 1.075,
-        child: _map(context, height, expand: true),
-      ),
-    ),
+    child: Center(child: _map(context, height, expand: true)),
   );
 
   Widget _map(BuildContext context, double height, {required bool expand}) =>

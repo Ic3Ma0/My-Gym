@@ -75,15 +75,43 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('日期与按天看每次进入都收起，同名动作和单组动作独立展开', (t) async {
+    await mount(t, MemoryLog()..rows = seed());
+    for (final daily in [false, true]) {
+      if (daily) await tap(t, find.text('按天看 ›'));
+      for (var i = 0; i < 2; i++) {
+        await tap(t, find.text(daily ? '12/22 周二' : '22'));
+        expect(rich('1,400 kg'), findsOneWidget);
+        expect(find.text(bench), findsNWidgets(2));
+        expect(find.byIcon(Icons.keyboard_arrow_down), findsNWidgets(2));
+        expect(find.byTooltip('增加重量'), findsNothing);
+        await tap(t, find.text(bench).last);
+        expect(rich('60 kg'), findsOneWidget);
+        expect(rich('40 kg'), findsNothing);
+        await tap(t, find.text(bench).first);
+        expect(find.byIcon(Icons.keyboard_arrow_up), findsNWidgets(2));
+        await tap(t, find.text(bench).last);
+        expect(rich('60 kg'), findsNothing);
+        expect(rich('40 kg'), findsNWidgets(2));
+        await tap(t, find.text('‹ 返回'));
+      }
+      if (daily) await tap(t, find.text('关闭'));
+    }
+  });
+
   testWidgets('同日同名动作独立修改、重读、删除并逐层刷新统计', (t) async {
     final log = MemoryLog()..rows = seed();
     await mount(t, log);
     expect(find.text('1,600'), findsOneWidget);
     expect(find.text('较上周同期 +220.0%'), findsOneWidget);
     await tap(t, find.text('22'));
+    expect(find.byTooltip('增加重量'), findsNothing);
+    await tap(t, find.text(bench).first);
     expect(find.text(bench), findsNWidgets(2));
     expect(rich('2 场'), findsOneWidget);
     expect(rich('1,400 kg'), findsOneWidget);
+    expect(rich('60 kg'), findsNothing);
+    await tap(t, find.text(bench).last);
     await swipe(t, rich('40 kg').first, const Offset(-30, 0));
     await swipe(t, find.text(bench).first, const Offset(-16, -100));
     expect(log.rows.length, 6);
@@ -123,9 +151,13 @@ void main() {
     await mount(t, log);
     await tap(t, find.text('按天看 ›'));
     await tap(t, find.text('12/22 周二'));
+    expect(find.byTooltip('增加重量'), findsNothing);
+    await tap(t, find.text(bench).first);
+    await tap(t, find.text(bench).last);
     await swipe(t, rich('40 kg'), const Offset(-130, 0));
     expect(log.rows[2].kg, 45);
     expect(log.rows[2].note, 'test');
+    expect(rich('45 kg'), findsOneWidget);
     expect(log.rows[2].finished, isNotNull);
     expect(log.rows[2].exerciseRank, 0);
     await swipe(t, find.text(bench).first, const Offset(-140, 0));
@@ -144,6 +176,7 @@ void main() {
     expect(find.text('2 天'), findsOneWidget);
     expect(log.rows.first.kg, 999);
     await tap(t, find.text('21'));
+    await tap(t, find.text('杠铃深蹲').first);
     await tap(t, find.byTooltip('增加次数'));
     expect(log.rows[1].workout, isNull);
     expect(log.rows[1].reps, 11);
@@ -151,6 +184,7 @@ void main() {
     expect(find.text('较上周同期 -56.0%'), findsOneWidget);
     await tap(t, find.byTooltip('上一周'));
     await tap(t, find.text('15'));
+    await tap(t, find.text(bench).first);
     await tap(t, find.byTooltip('增加重量'));
     await tap(t, find.text('关闭'));
     await tap(t, find.byTooltip('下一周'));
@@ -182,6 +216,7 @@ void main() {
       ];
     await mount(t, log);
     await tap(t, find.text('24'));
+    await tap(t, find.text(bench).first);
     expect(
       t.getTopLeft(find.text('杠铃深蹲')).dy,
       lessThan(t.getTopLeft(find.text(bench).first).dy),
@@ -208,6 +243,8 @@ void main() {
     final log = _FailingLog()..rows = seed();
     await mount(t, log);
     await tap(t, find.text('22'));
+    expect(find.byTooltip('增加重量'), findsNothing);
+    await tap(t, find.text(bench).first);
     await swipe(t, find.text(bench).first, const Offset(-140, 0));
     expect(find.text('保存失败，请重新打开核对记录'), findsOneWidget);
     expect(log.rows, hasLength(6));

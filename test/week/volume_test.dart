@@ -91,6 +91,7 @@ void main() {
     expect(find.text('当天没有训练记录'), findsOneWidget);
     await tap(t, '‹ 返回');
     await tap(t, '12/30 周一');
+    await tap(t, bench);
     expect(find.text('11'), findsOneWidget);
     expect(find.text('100 kg', findRichText: true), findsNWidgets(11));
     expect(find.text('10 次', findRichText: true), findsNWidgets(11));
@@ -123,6 +124,7 @@ void main() {
     await tap(t, '按天看 ›');
     expect(find.text('66.1 lb'), findsNWidgets(2));
     await tap(t, '1/2 周四');
+    await tap(t, bench);
     expect(find.text('22.05 lb', findRichText: true), findsOneWidget);
     expect(find.text('3 次', findRichText: true), findsOneWidget);
     await tap(t, '关闭');

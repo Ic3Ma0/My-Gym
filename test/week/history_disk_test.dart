@@ -126,11 +126,15 @@ void main() {
       (custom, 42.25, '93.15 lb'),
     ]) {
       await open(prefs);
+      await t.tap(find.text(bench));
+      await t.pumpAndSettle();
       expect(value('88.18 lb'), findsOneWidget);
       await t.tap(find.byTooltip('增加重量'));
       await until(value(label));
       expect((await t.runAsync(() => log.read()))!.single.kg, kg);
       await open(prefs);
+      await t.tap(find.text(bench));
+      await t.pumpAndSettle();
       expect(value(label), findsOneWidget);
       await t.tap(find.byTooltip('减少重量'));
       await until(value('88.18 lb'));
@@ -142,6 +146,8 @@ void main() {
     await t.tap(find.text('保存'));
     await until(value('88.25 lb'));
     await open();
+    await t.tap(find.text(bench));
+    await t.pumpAndSettle();
     await t.tap(value('88.25 lb'));
     await t.pumpAndSettle();
     expect(

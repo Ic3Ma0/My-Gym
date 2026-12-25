@@ -24,6 +24,41 @@ class BenchPanel extends StatefulWidget {
 }
 
 class _BenchPanelState extends State<BenchPanel> {
+  // Move the same native player onto the root route so a paused pose,
+  // speed and bench angle survive both transitions.
+  final player = GlobalKey();
+  bool fullscreen = false;
+
+  Widget buildPlayer([double? height]) => BenchMotion(
+    key: player,
+    name: widget.name,
+    figure: widget.figure,
+    compact: true,
+    canvasHeight: height,
+    expand: fullscreen ? null : openFullscreen,
+    fullscreen: fullscreen,
+  );
+
+  Future<void> openFullscreen() async {
+    if (fullscreen) return;
+    setState(() => fullscreen = true);
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      PageRouteBuilder<void>(
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (context, _, _) => Scaffold(
+          appBar: AppBar(
+            automaticallyImplyLeading: false,
+            title: Text(widget.name),
+            actions: [CloseButton(onPressed: () => Navigator.pop(context))],
+          ),
+          body: SafeArea(child: buildPlayer()),
+        ),
+      ),
+    );
+    if (mounted) setState(() => fullscreen = false);
+  }
+
   bool? collapsed;
   bool saveFailed = false;
   @override
@@ -114,12 +149,9 @@ class _BenchPanelState extends State<BenchPanel> {
                 TickerMode(
                   enabled:
                       widget.rest == null || widget.figure == DemoFigure.male,
-                  child: BenchMotion(
-                    name: widget.name,
-                    figure: widget.figure,
-                    compact: true,
-                    canvasHeight: height,
-                  ),
+                  child: fullscreen
+                      ? SizedBox(height: height)
+                      : buildPlayer(height),
                 ),
               widget.controls,
             ],

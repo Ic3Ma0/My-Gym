@@ -28,7 +28,7 @@ function updateBench(degrees,play,azimuth,pitch,scale,light,slow){
   if(!play)previous=0;
   playing=play;
   yaw=azimuth;
-  elevation=Math.max(.03,Math.min(1.45,pitch));
+  elevation=Math.max(-1.45,Math.min(1.45,pitch));
   zoom=Math.max(1,Math.min(2.5,scale));
   schedule();
 }

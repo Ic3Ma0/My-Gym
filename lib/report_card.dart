@@ -21,6 +21,7 @@ class ReportCard extends StatelessWidget {
     required this.options,
     required this.figure,
     this.export = false,
+    this.showSeconds = false,
   });
   final DateTime date;
   final WorkoutDuration timing;
@@ -29,6 +30,7 @@ class ReportCard extends StatelessWidget {
   final GymOptions options;
   final DemoFigure figure;
   final bool export;
+  final bool showSeconds;
 
   @override
   Widget build(BuildContext context) {
@@ -190,7 +192,7 @@ class ReportCard extends StatelessWidget {
                 Row(
                   children: [
                     for (final item in [
-                      (time, timing.label),
+                      (showSeconds ? timing.text : time, timing.label),
                       (sets.length, '组'),
                       (reports.length, '个动作'),
                     ])

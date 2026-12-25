@@ -177,8 +177,8 @@ void main() {
       final bounds = t.getRect(background);
       void checkHome() {
         check(t, 3);
-        final gear = find.byIcon(Icons.settings_rounded);
-        expect(t.getSize(find.byTooltip('个人中心')), const Size.square(48));
+        final gear = find.byIcon(Icons.settings_outlined);
+        expect(t.getSize(find.byTooltip('个人中心')), const Size.square(46));
         expect(
           t.getSemantics(gear),
           isSemantics(label: '设置', isButton: true, hasTapAction: true),

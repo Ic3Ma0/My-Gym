@@ -17,6 +17,7 @@ class WeekView extends StatefulWidget {
   const WeekView({
     super.key,
     this.viewportHeight,
+    this.showHomeDuration = false,
     this.save,
     required this.rows,
     required this.data,
@@ -25,6 +26,7 @@ class WeekView extends StatefulWidget {
     required this.onTrainMuscle,
   });
   final double? viewportHeight;
+  final bool showHomeDuration;
   final SaveHistory? save;
   final List<TrainingSet> rows;
   final TrainingOverview data;
@@ -146,6 +148,9 @@ class _WeekViewState extends State<WeekView>
   Widget week(int index, ReportHistory h) {
     final end = weekEnd(h.today, index), start = shiftDay(end, -6);
     final days = List.generate(7, (i) => shiftDay(start, i));
+    final timing = widget.showHomeDuration && index == 0
+        ? h.duration(shiftDay(h.today, -6), 7)
+        : null;
     final trained = days.where(h.days.containsKey).length;
     final rows = [for (final day in days) ...?h.days[day]];
     final month = index == 0 ? h.today : end;
@@ -160,6 +165,15 @@ class _WeekViewState extends State<WeekView>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Home covers the trailing seven days, independently of the calendar week.
+        if (timing != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
+            child: Text(
+              '近 7 天${timing.label} ${timing.text}',
+              style: TextStyle(color: c.onSurfaceVariant),
+            ),
+          ),
         reportCard(
           context,
           padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),

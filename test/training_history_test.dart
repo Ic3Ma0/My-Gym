@@ -237,6 +237,8 @@ void main() {
     expect(find.text('12/30   –   1/5'), findsOneWidget);
     await tap(t, find.bySemanticsLabel(RegExp('2025 年 1 月 3 日')));
     expect(find.text('高位下拉'), findsNWidgets(2));
+    await tap(t, find.text('高位下拉').first);
+    await tap(t, find.text('高位下拉').last);
     expect(find.textContaining('第 2 场'), findsNothing);
     for (final kg in [30, 35, 40]) {
       expect(find.text('$kg kg', findRichText: true), findsOneWidget);
@@ -313,6 +315,7 @@ void main() {
     expect(find.bySemanticsLabel('1 组 · 1 个训练日'), findsOneWidget);
     await swipe(t, 140);
     await tap(t, find.text('29'));
+    await tap(t, find.text('高位下拉'));
     expect(find.text('10 kg', findRichText: true), findsOneWidget);
     expect(find.text('20 kg', findRichText: true), findsNothing);
   });

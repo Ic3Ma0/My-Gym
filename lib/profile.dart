@@ -127,24 +127,22 @@ class ProfileButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Tooltip(
       message: '个人中心',
       child: IconButton(
         onPressed: open,
         style: IconButton.styleFrom(
-          minimumSize: const Size.square(36),
-          fixedSize: const Size.square(36),
-          tapTargetSize: MaterialTapTargetSize.padded,
+          minimumSize: const Size.square(46),
+          fixedSize: const Size.square(46),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          backgroundColor: colors.surfaceContainerHigh,
-          foregroundColor: colors.onSurface,
-          overlayColor: colors.onSurface,
+          foregroundColor: Theme.of(context).colorScheme.onSurface,
         ),
-        icon: const Icon(Icons.settings_rounded, size: 23, semanticLabel: '设置'),
+        icon: const Icon(
+          Icons.settings_outlined,
+          size: 23,
+          semanticLabel: '设置',
+        ),
       ),
     );
   }
