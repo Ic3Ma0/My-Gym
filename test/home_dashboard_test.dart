@@ -301,7 +301,7 @@ void main() {
     }
     final title = t.widget<Text>(find.text('My Gym')).style!;
     expect(title.fontFamily, 'Manrope');
-    expect(title.fontWeight, FontWeight.w800);
+    expect(title.fontWeight, FontWeight.w200);
     final labels = t
         .widget<NavigationBar>(find.byType(NavigationBar))
         .labelTextStyle!;
@@ -472,10 +472,13 @@ void main() {
       final week = find.text(weekday);
       expect(t.getCenter(date).dy, closeTo(t.getCenter(week).dy, .01));
       expect(t.getTopRight(date).dx, lessThan(t.getTopLeft(week).dx));
-      expect(
-        t.widget<Text>(date).style!.fontSize,
-        t.widget<Text>(week).style!.fontSize,
-      );
+      final monthStyle = t.widget<Text>(date).style!;
+      final weekStyle = t.widget<Text>(week).style!;
+      expect(monthStyle.fontSize, 15);
+      expect(monthStyle.fontWeight, FontWeight.w400);
+      expect(weekStyle.fontSize, monthStyle.fontSize);
+      expect(weekStyle.fontWeight, FontWeight.w400);
+      expect(weekStyle.fontFamily, monthStyle.fontFamily);
       expect(
         find.bySemanticsLabel('${day.month} 月 ${day.day} 日，$weekday'),
         findsOneWidget,
@@ -513,10 +516,13 @@ void main() {
     final heading = find
         .ancestor(of: text, matching: find.byType(FittedBox))
         .first;
+    final titleBox = t.getRect(heading);
+    final dateBox = t.getRect(date);
     expect(
-      t.getTopLeft(date).dx - t.getTopRight(heading).dx,
-      greaterThanOrEqualTo(8),
+      dateBox.top >= titleBox.bottom || dateBox.left >= titleBox.right + 8,
+      isTrue,
     );
+    expect(dateBox.height, greaterThan(20));
     expect(t.getSize(text).height, lessThan(70));
     expect(find.textContaining('上次'), findsNothing);
     expect(find.textContaining('天前'), findsNothing);

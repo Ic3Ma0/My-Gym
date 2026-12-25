@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'brand_theme.dart';
 import 'design_system.dart';
 import 'data_backup.dart';
 import 'data_management_page.dart';
@@ -13,7 +12,6 @@ import 'figure_picker.dart';
 import 'floor_exercise_progress.dart';
 import 'floor_focus_picker.dart';
 import 'floor_header.dart';
-import 'floor_header_type.dart';
 import 'floor_progress_bar.dart';
 import 'floor_set_editor.dart';
 import 'today_training_plan.dart';
@@ -34,6 +32,7 @@ import 'training_effects.dart';
 import 'training_log.dart';
 import 'training_overview.dart';
 import 'training_page.dart';
+import 'week/history_undo.dart';
 import 'week_view.dart';
 import 'workout.dart';
 import 'workout_navigation.dart';
@@ -70,11 +69,13 @@ class NavigationHomeState extends State<NavigationHome>
   DemoFigure? editedFigure;
   WorkoutTab tab = WorkoutTab.home;
   bool weekFromHome = false;
+  final weekUndo = HistoryUndo();
   final floorScroll = ScrollController(keepScrollOffset: false);
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     refreshTimer?.cancel();
+    weekUndo.dispose();
     floorScroll.dispose();
     super.dispose();
   }
@@ -493,6 +494,8 @@ class NavigationHomeState extends State<NavigationHome>
     DateTime now, {
     String? onlyExercise,
   }) async {
+    // track() invalidates the old callbacks before the next frame is built.
+    if (!identical(rows, latest)) return;
     final current = draft?.valid(rows, now) == true ? draft : null;
     final finished = await showFloorEditor(
       context,
@@ -556,11 +559,14 @@ class NavigationHomeState extends State<NavigationHome>
         fit: BoxFit.contain,
       );
     }
-    const radius = Radius.circular(18);
+    const radius = Radius.circular(16);
     return LayoutBuilder(
       builder: (context, constraints) {
         final c = context.floorColors;
-        final w = (constraints.maxWidth + 40).clamp(0.0, 600.0);
+        final w = (constraints.maxWidth + 2 * pageInset(context)).clamp(
+          0.0,
+          600.0,
+        );
         final stackProgress =
             today.isNotEmpty &&
             (constraints.maxWidth < 275 ||
@@ -848,9 +854,11 @@ class NavigationHomeState extends State<NavigationHome>
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: viewport.maxHeight),
           child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: viewport.maxWidth * .05,
-              vertical: viewport.maxHeight < 600 ? 10 : 17,
+            padding: EdgeInsets.only(
+              left: pageInset(context),
+              right: pageInset(context),
+              top: 12,
+              bottom: viewport.maxHeight < 600 ? 10 : 14,
             ),
             child: content,
           ),
@@ -872,13 +880,6 @@ class NavigationHomeState extends State<NavigationHome>
         );
   Widget screen(BuildContext context) {
     final title = tab.title;
-    final heading = Text(
-      title,
-      style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-        fontFamily: tab == WorkoutTab.home ? brandFont : null,
-        fontWeight: tab == WorkoutTab.home ? FontWeight.w800 : FontWeight.bold,
-      ),
-    );
     final body = widget.profileOnly
         ? ProfilePage(
             figure: editedFigure ?? widget.figure,
@@ -1030,68 +1031,9 @@ class NavigationHomeState extends State<NavigationHome>
                                     ),
                                   ),
                           )
-                        : tab == WorkoutTab.week
-                        ? Padding(
-                            padding: const EdgeInsets.fromLTRB(6, 5, 6, 0),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 48),
-                              child: Row(
-                                spacing: 8,
-                                children: [
-                                  Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xff101010),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: const Image(
-                                      image: brandLogo,
-                                      excludeFromSemantics: true,
-                                    ),
-                                  ),
-                                  Flexible(
-                                    child: FloorHeaderText(
-                                      title,
-                                      28,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface,
-                                      heading: true,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                        : Row(
-                            children: [
-                              if (tab == WorkoutTab.home) ...[
-                                Image(
-                                  image: brandLogo,
-                                  width: (MediaQuery.sizeOf(context).width * .1)
-                                      .clamp(32, 44),
-                                  excludeFromSemantics: true,
-                                ),
-                                const SizedBox(width: 4),
-                              ],
-                              Expanded(
-                                child: tab == WorkoutTab.home
-                                    ? FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        alignment: Alignment.centerLeft,
-                                        child: heading,
-                                      )
-                                    : heading,
-                              ),
-                              if (tab == WorkoutTab.home) ...[
-                                const SizedBox(width: 10),
-                                HomeDate(now),
-                                const SizedBox(width: 6),
-                                ProfileButton(openProfile),
-                              ],
-                            ],
-                          );
+                        : tab == WorkoutTab.home
+                        ? _HomeHeader(title, now, openProfile)
+                        : PageHeading(title);
                     if (tab == WorkoutTab.home &&
                         !snapshot.hasError &&
                         data != null &&
@@ -1099,29 +1041,29 @@ class NavigationHomeState extends State<NavigationHome>
                         excluded != null) {
                       return dashboard(data, rows, now, header);
                     }
+                    final progressReady =
+                        tab == WorkoutTab.progress &&
+                        data != null &&
+                        rows != null &&
+                        !snapshot.hasError;
                     Widget content({double? viewportHeight}) => ListView(
                       key: PageStorageKey(title),
                       controller: tab == WorkoutTab.floor ? floorScroll : null,
-                      padding: tab == WorkoutTab.week
-                          ? const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            )
-                          : EdgeInsets.fromLTRB(
-                              20,
-                              tab == WorkoutTab.floor ? 15 : 20,
-                              20,
-                              24,
-                            ),
+                      padding: EdgeInsets.fromLTRB(
+                        pageInset(context),
+                        12,
+                        pageInset(context),
+                        tab == WorkoutTab.week ? 10 : 24,
+                      ),
                       children: [
-                        header,
-                        SizedBox(
-                          height: tab == WorkoutTab.floor
-                              ? 0
-                              : tab == WorkoutTab.week
-                              ? 6
-                              : 12,
-                        ),
+                        if (!progressReady &&
+                            (tab != WorkoutTab.week ||
+                                data == null ||
+                                snapshot.hasError)) ...[
+                          header,
+                          if (tab != WorkoutTab.floor)
+                            const SizedBox(height: 10),
+                        ],
                         if (snapshot.hasError)
                           TextButton(
                             onPressed: reloadHistory,
@@ -1133,7 +1075,9 @@ class NavigationHomeState extends State<NavigationHome>
                           ...floor(context, data, rows)
                         else if (tab == WorkoutTab.week)
                           WeekView(
+                            header: header,
                             save: saveWeek,
+                            undo: weekUndo,
                             showHomeDuration: weekFromHome,
                             viewportHeight: viewportHeight,
                             rows: rows,
@@ -1189,9 +1133,20 @@ class NavigationHomeState extends State<NavigationHome>
                 if (rows == null) return const SizedBox.shrink();
                 final today = TodayTraining(rows, now);
                 if (today.count == 0) return const SizedBox.shrink();
-                return FloorProgressBar(
-                  today: today,
-                  open: () => openToday(context, rows, now),
+                // FutureBuilder retains old data while a replacement read is
+                // pending. Keep the bar's footprint but block stale taps.
+                final ready =
+                    snapshot.connectionState == ConnectionState.done &&
+                    identical(rows, latest);
+                return AbsorbPointer(
+                  absorbing: !ready,
+                  child: Opacity(
+                    opacity: ready ? 1 : .5,
+                    child: FloorProgressBar(
+                      today: today,
+                      open: () => openToday(context, rows, now),
+                    ),
+                  ),
                 );
               },
             ),
@@ -1210,48 +1165,52 @@ class NavigationHomeState extends State<NavigationHome>
   }
 }
 
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader(this.title, this.now, this.openProfile);
+  final String title;
+  final DateTime now;
+  final VoidCallback openProfile;
+
+  @override
+  Widget build(BuildContext context) {
+    final heading = PageHeading(title);
+    final date = HomeDate(now);
+    final settings = ProfileButton(openProfile);
+    if (MediaQuery.textScalerOf(context).scale(14) > 14) {
+      return HeaderWrap(
+        children: [
+          heading,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: date),
+              settings,
+            ],
+          ),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: heading),
+        const SizedBox(width: 8),
+        date,
+        settings,
+      ],
+    );
+  }
+}
+
 class HomeDate extends StatelessWidget {
   const HomeDate(this.date, {super.key});
 
   final DateTime date;
 
   @override
-  Widget build(BuildContext context) {
-    final weekday = '周${"一二三四五六日"[date.weekday - 1]}';
-    return Semantics(
-      container: true,
-      excludeSemantics: true,
-      label: '${date.month} 月 ${date.day} 日，$weekday',
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: (MediaQuery.sizeOf(context).width * .29).clamp(92, 112),
-          maxHeight: 42,
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 6,
-            children: [
-              Text(
-                '${date.month}月${date.day}日',
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Text(
-                weekday,
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(
+      maxWidth: 8 * MediaQuery.textScalerOf(context).scale(15),
+    ),
+    child: HeaderDate(date),
+  );
 }

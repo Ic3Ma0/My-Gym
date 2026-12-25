@@ -2,9 +2,12 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'brand_theme.dart';
 import 'design_system.dart';
-import 'training_effects.dart';
-
+import 'floor_header_type.dart';
+import 'floor_header.dart';
+import 'floor_focus_icon.dart';
+import 'muscle_map.dart';
 import 'gym_equipment.dart';
 import 'figure_picker.dart';
 import 'pose_demo.dart';
@@ -33,237 +36,744 @@ class ProgressView extends StatefulWidget {
   State<ProgressView> createState() => _ProgressViewState();
 }
 
+class _Trend {
+  _Trend(this.name, this.visits);
+
+  final String name;
+  final List<Workout> visits;
+  late final days = [for (final v in visits) v.sets.last.time.toLocal()];
+  late final weights = [for (final v in visits) v.sets.last.kg];
+  late final counts = [
+    for (final v in visits)
+      totalReps(v.sets.where((s) => s.kg == v.sets.last.kg)).toDouble(),
+  ];
+  late final delta = weights.last - weights.first;
+  late final reps = repChange(visits.first.sets, visits.last.sets);
+  bool get byReps => reps != null && reps != 0;
+  bool get improved => delta > 0 || (reps ?? 0) > 0;
+
+  String change(GymOptions options) {
+    if (visits.length == 1) return '仅 1 场';
+    if (byReps) return '${signed(reps!)} 次';
+    if (delta == 0) return reps == null ? '重量持平' : '持平';
+    if (weights.first == 0) return '+${options.weight(delta)} ${options.unit}';
+    final percent = delta / weights.first * 100;
+    if (percent.abs() < .5) return delta > 0 ? '+<1%' : '−<1%';
+    return '${signed(percent.round())}%';
+  }
+}
+
+String _date(DateTime d) => '${d.month}/${d.day}';
+
 class _ProgressViewState extends State<ProgressView> {
   ProgressRange range = ProgressRange.eightWeeks;
-  String filter = '全部';
-  String? open;
+  TrainingFocus? focus;
+  bool only = false;
+  final folded = <TrainingFocus?>{};
+  final _focusScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _focusScroll.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final options = widget.options;
-    final rows = range.select(widget.rows, widget.data.now);
-    final history = exerciseHistory(rows).entries.map((e) {
-      final visits = e.value;
-      final days = [for (final v in visits) v.sets.last.time.toLocal()];
-      final values = [for (final v in visits) v.sets.last.kg];
-      final weightDiff = values.last - values.first;
-      final reps = visits.length > 1 && weightDiff == 0
-          ? repChange(visits.first.sets, visits.last.sets)
-          : null;
-      final diff = reps ?? weightDiff;
-      return (
-        name: e.key,
-        reps: reps,
-        days: days,
-        values: values,
-        state: days.length == 1
-            ? '首次'
-            : diff > 0
-            ? '上升'
-            : diff < 0
-            ? '回调'
-            : '持平',
-      );
-    }).toList()..sort((a, b) => b.days.last.compareTo(a.days.last));
-    String date(DateTime d) => '${d.year}/${d.month}/${d.day}';
+    final colors = Theme.of(context).colorScheme;
+    final rangeStyle = TextStyle(
+      inherit: false,
+      fontFamily: brandFont,
+      fontFamilyFallback: const [
+        'PingFang SC',
+        'Noto Sans CJK SC',
+        'sans-serif',
+      ],
+      fontSize: 16,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0,
+      height: 1.25,
+      color: colors.onSurface,
+    );
+    final rangeEm = MediaQuery.textScalerOf(context)
+        .scale(rangeStyle.fontSize!);
+    final now = widget.data.now.toLocal();
+    final rows = range.select(widget.rows, now);
+    final history = exerciseHistory(rows);
+    final parts = {
+      for (final c in muscleContributions(
+        history.values.map((v) => v.last.sets.last),
+        widget.options,
+      ))
+        if (c.primary) c.set.exercise: c.muscle.floorFocus,
+    };
+    final groups = <TrainingFocus?, List<_Trend>>{};
+    bool hasData = false;
+    for (final e in history.entries) {
+      final part = parts[e.key];
+      if (focus != null && part != focus) continue;
+      hasData = true;
+      final trend = _Trend(e.key, e.value);
+      if (!only || trend.improved) (groups[part] ??= []).add(trend);
+    }
+    for (final members in groups.values) {
+      members.sort((a, b) => b.days.last.compareTo(a.days.last));
+    }
+    final start =
+        range.start(now) ??
+        (rows.isEmpty
+            ? null
+            : rows
+                  .map((s) => s.time.toLocal())
+                  .reduce((a, b) => a.isBefore(b) ? a : b));
+    final compact = MediaQuery.sizeOf(context).width < 360;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: PopupMenuButton<ProgressRange>(
-            tooltip: '选择统计范围',
-            initialValue: range,
-            onSelected: (value) => setState(() => range = value),
-            itemBuilder: (_) => [
-              for (final value in ProgressRange.values)
-                CheckedPopupMenuItem(
-                  value: value,
-                  checked: range == value,
-                  child: Text(value.label),
-                ),
-            ],
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.date_range_outlined, size: 20),
-                  const SizedBox(width: 8),
-                  Text(range.label, style: GymDesign.title),
-                  const Icon(Icons.expand_more),
+        _header(colors),
+        const SizedBox(height: 10),
+        Wrap(
+          runSpacing: 6,
+          spacing: 6,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            PopupMenuButton<ProgressRange>(
+              tooltip: '选择统计范围',
+              position: PopupMenuPosition.under,
+              // Allow six full-width glyphs, including spaces in “近 3 个月”.
+              constraints: BoxConstraints.tightFor(width: 58 + 6 * rangeEm),
+              offset: const Offset(0, 4),
+              color: colors.surfaceContainerLow,
+              surfaceTintColor: Colors.transparent,
+              elevation: 4,
+              clipBehavior: Clip.antiAlias,
+              menuPadding: const EdgeInsets.symmetric(vertical: 4),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: colors.outlineVariant),
+              ),
+              onSelected: (value) => setState(() => range = value),
+              itemBuilder: (_) => [
+                for (final value in ProgressRange.values) ...[
+                  if (value != ProgressRange.values.first)
+                    PopupMenuDivider(
+                      height: 1,
+                      thickness: .75,
+                      indent: 14,
+                      endIndent: 14,
+                      color: colors.outlineVariant,
+                    ),
+                  PopupMenuItem(
+                    value: value,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Semantics(
+                      checked: range == value,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
+                        children: [
+                          SizedBox.square(
+                            dimension: 18,
+                            child: range == value
+                                ? Icon(
+                                    Icons.check_rounded,
+                                    size: 18,
+                                    color: colors.tertiary,
+                                  )
+                                : null,
+                          ),
+                          Flexible(child: Text(value.label, style: rangeStyle)),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
+              ],
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 46),
+                padding: const EdgeInsets.symmetric(horizontal: 9),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 5,
+                  children: [
+                    const Icon(Icons.calendar_today_outlined, size: 16),
+                    Flexible(child: Text(range.label, style: rangeStyle)),
+                    const Icon(Icons.expand_more, size: 18),
+                  ],
+                ),
+              ),
+            ),
+            if (start != null)
+              _rangeDates(rangeStyle, colors.tertiary, start, now),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Material(
+          color: colors.surfaceContainer,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(5),
+            child: LayoutBuilder(
+              builder: (_, box) => SingleChildScrollView(
+                controller: _focusScroll,
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final part in [null, ...TrainingFocus.values])
+                      SizedBox(
+                        width:
+                            box.maxWidth /
+                            (box.maxWidth / 46).floor().clamp(
+                              1,
+                              TrainingFocus.values.length + 1,
+                            ),
+                        height: 46,
+                        child: _filter(part, colors),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-        const Text('先看重量，同重量同组数再看次数', style: GymDesign.caption),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final f in ['上升', '持平', '回调'])
-              ChoiceChip(
-                shape: GymDesign.shape,
-                label: Text('${history.where((e) => e.state == f).length} $f'),
-                selected: filter == f,
-                onSelected: (_) =>
-                    setState(() => filter = filter == f ? '全部' : f),
-              ),
-          ],
-        ),
-        TextButton(
-          onPressed: () => setState(() => filter = '全部'),
-          child: Text('查看全部 ${history.length} 个动作'),
-        ),
-        if (history.isEmpty)
-          Text(widget.rows.isEmpty ? '记下第一组后，这里会显示这个动作的重量变化。' : '所选时段没有训练记录')
-        else if (!history.any((e) => filter == '全部' || e.state == filter))
-          Text('所选时段没有$filter的动作'),
-        for (final e in history.where(
-          (e) => filter == '全部' || e.state == filter,
-        ))
-          TrainingCard(
-            featured: open == e.name,
+        if (groups.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 38),
             child: Column(
               children: [
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  leading: Builder(
-                    builder: (context) {
-                      final entry = catalog
-                          .where((x) => x.name == e.name)
-                          .firstOrNull;
-                      final id = entry == null ? null : equipmentImage(entry);
-                      final asset =
-                          exerciseThumbnail(e.name, widget.figure) ??
-                          (id == null
-                              ? null
-                              : 'assets/equipment-clay/list/$id.webp');
-                      return SizedBox(
-                        width: 38,
-                        child: asset == null
-                            ? const Icon(Icons.fitness_center)
-                            : Image.asset(asset, fit: BoxFit.contain),
-                      );
-                    },
-                  ),
-                  title: Text(e.name),
-                  subtitle: Text(
-                    '${options.weight(e.values.last)} ${options.unit}',
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 36,
-                        height: 18,
-                        child: CustomPaint(
-                          painter: _Chart(
-                            Theme.of(context).colorScheme,
-                            e.values,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        e.days.length == 1
-                            ? '首次'
-                            : e.reps != null
-                            ? '${signed(e.reps!)} 次'
-                            : e.values.first == 0
-                            ? e.state
-                            : '${e.values.last > e.values.first ? '+' : ''}${((e.values.last / e.values.first - 1) * 100).round()}%',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.tertiary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  onTap: () =>
-                      setState(() => open = open == e.name ? null : e.name),
+                Text(
+                  widget.rows.isEmpty
+                      ? '记下第一组后，这里会显示这个动作的重量变化。'
+                      : hasData
+                      ? '暂无进步记录'
+                      : rows.isEmpty
+                      ? '所选时段没有训练记录'
+                      : '暂无训练记录',
                 ),
-                if (open == e.name)
-                  Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text('${e.days.length} 次训练 · 每场最后一组的工作重量'),
-                        Builder(
-                          builder: (context) {
-                            final active = Workout.active(
-                              rows,
-                              widget.data.now,
-                            );
-                            if (active?.counts.containsKey(e.name) == true) {
-                              return const Text('本场记录中 · 结束训练后更新下次建议');
-                            }
-                            final advice = loadAdvice(e.name, rows, options);
-                            return Text(
-                              '下次起始建议 · ${options.weight(advice.kg)} ${options.unit} · ${advice.status}',
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          height: 82,
-                          child: CustomPaint(
-                            painter: _Chart(
-                              Theme.of(context).colorScheme,
-                              e.values,
-                              grid: true,
-                              dates: e.days,
-                            ),
-                          ),
-                        ),
-                        Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          spacing: 10,
-                          children: [
-                            Text(date(e.days.first)),
-                            if (trainingDay(e.days.first) !=
-                                trainingDay(e.days.last))
-                              Text(date(e.days.last)),
-                          ],
-                        ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                            icon: const Icon(Icons.fitness_center),
-                            label: const Text('记录这个动作'),
-                            onPressed: () => widget.onTrain(e.name),
-                          ),
-                        ),
-                        for (var i = e.days.length - 1; i >= 0; i--)
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            spacing: 10,
-                            children: [
-                              Text(
-                                '${date(e.days[i])} · ${e.days[i].hour.toString().padLeft(2, '0')}:${e.days[i].minute.toString().padLeft(2, '0')}',
-                              ),
-                              Text(
-                                '${options.weight(e.values[i])} ${options.unit}',
-                              ),
-                            ],
-                          ),
-                      ],
+                if (widget.rows.isNotEmpty)
+                  TextButton(
+                    onPressed: () => setState(() {
+                      only = false;
+                      if (!hasData) {
+                        _focusScroll.jumpTo(0);
+                        focus = null;
+                        folded.clear();
+                        if (rows.isEmpty) range = ProgressRange.all;
+                      }
+                    }),
+                    child: Text(
+                      hasData
+                          ? '查看所有变化'
+                          : rows.isEmpty
+                          ? '查看全部历史'
+                          : '查看全部动作',
                     ),
                   ),
               ],
             ),
           ),
+        for (final part in [...TrainingFocus.values, null])
+          if (groups[part] case final members?) ...[
+            Semantics(
+              button: true,
+              expanded: !folded.contains(part),
+              child: InkWell(
+                onTap: () => setState(() {
+                  if (!folded.remove(part)) folded.add(part);
+                }),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                    spacing: 6,
+                    children: [
+                      const SizedBox(width: 1),
+                      Expanded(
+                        child: Text(
+                          part?.label ?? '未分类',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                      FloorHeaderText(
+                        '${members.length} 个动作',
+                        13,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      Icon(
+                        folded.contains(part)
+                            ? Icons.chevron_right
+                            : Icons.expand_more,
+                        size: 18,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (!folded.contains(part))
+              for (final trend in members)
+                _preview(trend, rows, compact, colors),
+          ],
       ],
     );
   }
+
+  Widget _rangeDates(TextStyle style, Color dot, DateTime start, DateTime end) {
+    final until = start.year == end.year
+        ? _date(end)
+        : '${end.year}/${_date(end)}';
+    final dates = '${_date(start)} – $until';
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: '${start.year} · $dates',
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              Text('${start.year}', style: style),
+              SizedBox.square(
+                dimension: 4,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: dot),
+                ),
+              ),
+              Text(_date(start), style: style),
+            ],
+          ),
+          Text('– $until', style: style),
+        ],
+      ),
+    );
+  }
+
+  Widget _header(ColorScheme colors) {
+    final toggle = MergeSemantics(
+      child: InkWell(
+        onTap: () => setState(() => only = !only),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Flexible(child: FloorHeaderText('只看进步', 14)),
+            Switch.adaptive(
+              value: only,
+              activeTrackColor: colors.tertiary,
+              onChanged: (v) => setState(() => only = v),
+            ),
+          ],
+        ),
+      ),
+    );
+    return HeaderWrap(children: [const PageHeading('训练进展'), toggle]);
+  }
+
+  Widget _filter(TrainingFocus? part, ColorScheme colors) {
+    final selected = focus == part;
+    final ink = colors.onSurface;
+    final label = switch (part) {
+      null => '全部',
+      TrainingFocus.biceps || TrainingFocus.triceps => '${part.label}肌',
+      TrainingFocus.core => '核心',
+      _ => '${part.label}部',
+    };
+    return Semantics(
+      label: label,
+      selected: selected,
+      button: true,
+      child: InkWell(
+        onTap: () => setState(() {
+          focus = part;
+          if (part != null) folded.remove(part);
+        }),
+        child: Container(
+          alignment: Alignment.center,
+          decoration: selected
+              ? BoxDecoration(
+                  color: colors.selectedFill,
+                  border: Border.all(color: focusBorder),
+                  borderRadius: BorderRadius.circular(10),
+                )
+              : null,
+          child: part == null
+              ? Icon(Icons.accessibility_new_rounded, color: ink, size: 30)
+              : CustomPaint(
+                  painter: FloorFocusIcon(part, ink, selected),
+                  size: const Size(36, 28.8),
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _preview(
+    _Trend trend,
+    List<TrainingSet> rows,
+    bool compact,
+    ColorScheme colors,
+  ) {
+    final options = widget.options;
+    final entry = catalog.where((e) => e.name == trend.name).firstOrNull;
+    final id = entry == null ? null : equipmentImage(entry);
+    final asset =
+        exerciseThumbnail(trend.name, widget.figure) ??
+        (id == null ? null : 'assets/equipment-clay/list/$id.webp');
+    final weight = '${options.weight(trend.weights.last)} ${options.unit}';
+    final change = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 6,
+      children: [
+        SizedBox(
+          width: compact ? 34 : 40,
+          height: 20,
+          child: CustomPaint(
+            painter: _Chart(
+              colors,
+              trend.byReps ? trend.counts : trend.weights,
+            ),
+          ),
+        ),
+        Flexible(
+          child: Text(
+            trend.change(options),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: trend.improved ? colors.tertiary : colors.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
+    );
+    final stack = MediaQuery.textScalerOf(context).scale(14) > 17;
+    return Padding(
+      padding: EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: colors.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: colors.outlineVariant, width: .8),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _detail(trend, rows),
+          child: Container(
+            constraints: BoxConstraints(minHeight: compact ? 68 : 78),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 8 : 11,
+              vertical: 8,
+            ),
+            child: Row(
+              spacing: compact ? 7 : 10,
+              children: [
+                SizedBox.square(
+                  dimension: compact ? 44 : 54,
+                  child: asset == null
+                      ? const Icon(Icons.fitness_center)
+                      : Image.asset(
+                          asset,
+                          fit: BoxFit.contain,
+                          color: colors.brightness == Brightness.dark
+                              ? const Color(0x70ffffff)
+                              : null,
+                          colorBlendMode: BlendMode.srcATop,
+                          excludeFromSemantics: true,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(Icons.fitness_center),
+                        ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        trend.name,
+                        style: TextStyle(
+                          fontSize: compact ? 15 : 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        trend.byReps
+                            ? '$weight × ${trend.counts.last.toInt()} 次'
+                            : weight,
+                        style: TextStyle(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 14,
+                        ),
+                      ),
+                      if (stack) change,
+                    ],
+                  ),
+                ),
+                if (!stack)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: compact ? 103 : 120),
+                    child: change,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _detail(_Trend trend, List<TrainingSet> rows) async {
+    final options = widget.options;
+    final active =
+        Workout.active(rows, widget.data.now)?.counts.containsKey(trend.name) ==
+        true;
+    final advice = loadAdvice(trend.name, rows, options);
+    var metric = trend.byReps ? 1 : 0;
+    var selected = trend.visits.length - 1;
+    final train = await showModalBottomSheet<bool>(
+      context: context,
+      sheetAnimationStyle: GymDesign.sheetMotion(context),
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) => FractionallySizedBox(
+        heightFactor: .88,
+        child: StatefulBuilder(
+          builder: (context, update) {
+            final values = switch (metric) {
+              0 => trend.weights,
+              1 => trend.counts,
+              _ => [
+                for (final visit in trend.visits)
+                  visit.sets
+                      .map((s) => s.kg * (1 + s.reps / 30))
+                      .reduce(math.max),
+              ],
+            };
+            String formatted(double v) => metric == 1
+                ? '${v.toInt()} 次'
+                : '${metric == 2 ? "≈ " : ""}${options.weight(v)} ${options.unit}';
+            final day = trend.days[selected];
+            final theme = Theme.of(context);
+            final colors = theme.colorScheme;
+            final heading = theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: colors.onSurface,
+            );
+            final divider = Divider(
+              color: colors.outlineVariant,
+              height: 12,
+              thickness: .75,
+            );
+            return SafeArea(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            trend.name,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: '返回',
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 10,
+                        children: [
+                          Text(
+                            '${trend.days.length} 次训练 · ${trend.days.first.year}/${_date(trend.days.first)} – ${trend.days.last.year}/${_date(trend.days.last)}',
+                            style: TextStyle(color: colors.onSurfaceVariant),
+                          ),
+                          divider,
+                          Wrap(
+                            spacing: 6,
+                            children: [
+                              for (final (i, title) in [
+                                '重量',
+                                '次数',
+                                '预估 1RM',
+                              ].indexed)
+                                ChoiceChip(
+                                  showCheckmark: false,
+                                  label: Text(title),
+                                  selected: metric == i,
+                                  onSelected: (_) => update(() => metric = i),
+                                ),
+                            ],
+                          ),
+                          Text(
+                            values.length == 1
+                                ? '仅 1 场 · ${formatted(values.last)}'
+                                : '${formatted(values.first)} → ${formatted(values.last)}',
+                            style: heading,
+                          ),
+                          if (values.length > 1)
+                            _visitChart(
+                              context,
+                              trend.days,
+                              values,
+                              selected,
+                              (index) => update(() => selected = index),
+                            ),
+                          Text(
+                            active
+                                ? '本场记录中 · 结束训练后更新下次建议'
+                                : '下次起始建议 · ${options.weight(advice.kg)} ${options.unit} · ${advice.status}',
+                            style: TextStyle(color: colors.onSurfaceVariant),
+                          ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              icon: const Icon(Icons.fitness_center),
+                              label: const Text('记录这个动作'),
+                              onPressed: () => Navigator.pop(context, true),
+                            ),
+                          ),
+                          divider,
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text('逐组记录', style: heading),
+                              Text(
+                                '${_date(day)} · 第 ${selected + 1} 场',
+                                style: TextStyle(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                          for (final (i, s)
+                              in trend.visits[selected].sets.indexed)
+                            Text(
+                              '第 ${i + 1} 组 · ${options.weight(s.kg)} ${options.unit} × ${s.reps} 次',
+                            ),
+                          divider,
+                          Text('全部场次', style: heading),
+                          for (var i = trend.days.length - 1; i >= 0; i--)
+                            Semantics(
+                              selected: i == selected,
+                              button: true,
+                              child: InkWell(
+                                onTap: () => update(() => selected = i),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                  child: Wrap(
+                                    alignment: WrapAlignment.spaceBetween,
+                                    spacing: 8,
+                                    children: [
+                                      Text(
+                                        '${trend.days[i].year}/${_date(trend.days[i])} · ${trend.days[i].hour.toString().padLeft(2, '0')}:${trend.days[i].minute.toString().padLeft(2, '0')}',
+                                      ),
+                                      Text(formatted(values[i])),
+                                      if (i == selected)
+                                        const Icon(Icons.check, size: 18),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    if (train == true && mounted) widget.onTrain(trend.name);
+  }
+}
+
+Widget _visitChart(
+  BuildContext context,
+  List<DateTime> days,
+  List<double> values,
+  int selected,
+  ValueChanged<int> onSelect,
+) {
+  final chart = _Chart(
+    Theme.of(context).colorScheme,
+    values,
+    grid: true,
+    dates: days,
+    selected: selected,
+  );
+  return SizedBox(
+    height: 82,
+    child: LayoutBuilder(
+      builder: (_, box) => GestureDetector(
+        key: const ValueKey('progress-visit-chart'),
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics:
+            true, // The session list exposes the same actions.
+        onTapUp: (event) {
+          double distance(int i) =>
+              (chart.x(i, box.maxWidth) - event.localPosition.dx).abs();
+          onSelect(
+            values.asMap().keys.reduce(
+              (a, b) => distance(a) < distance(b) ? a : b,
+            ),
+          );
+        },
+        child: CustomPaint(painter: chart),
+      ),
+    ),
+  );
 }
 
 class _Chart extends CustomPainter {
   final ColorScheme scheme;
-  const _Chart(this.scheme, this.values, {this.grid = false, this.dates});
+  const _Chart(
+    this.scheme,
+    this.values, {
+    this.grid = false,
+    this.dates,
+    this.selected,
+  });
+  final int? selected;
   final List<double> values;
   final bool grid;
   final List<DateTime>? dates;
+  double x(int i, double width) {
+    final fraction = values.length == 1
+        ? 0.5
+        : dates == null
+        ? i / (values.length - 1)
+        : dates![i].difference(dates!.first).inMicroseconds /
+              math.max(1, dates!.last.difference(dates!.first).inMicroseconds);
+    return 2 + fraction * (width - 4);
+  }
+
   @override
   void paint(Canvas c, Size s) {
     final low = values.reduce(math.min), high = values.reduce(math.max);
@@ -284,17 +794,8 @@ class _Chart extends CustomPainter {
     final points = <Offset>[];
     Offset? prev;
     for (var i = 0; i < values.length; i++) {
-      final fraction = values.length == 1
-          ? 0.5
-          : dates == null
-          ? i / (values.length - 1)
-          : dates![i].difference(dates!.first).inMicroseconds /
-                math.max(
-                  1,
-                  dates!.last.difference(dates!.first).inMicroseconds,
-                );
       final point = Offset(
-        2 + fraction * (s.width - 4),
+        x(i, s.width),
         high == low
             ? s.height / 2
             : 3 + (high - values[i]) / (high - low) * (s.height - 6),
@@ -316,7 +817,11 @@ class _Chart extends CustomPainter {
       c.drawCircle(point, grid ? 2.4 : 1.2, p);
     }
     if (grid) {
-      c.drawCircle(points.last, 3, Paint()..color = scheme.tertiary);
+      c.drawCircle(
+        points[selected ?? points.length - 1],
+        3,
+        Paint()..color = scheme.tertiary,
+      );
     }
   }
 
@@ -325,5 +830,6 @@ class _Chart extends CustomPainter {
       old.scheme != scheme ||
       old.values != values ||
       old.grid != grid ||
-      old.dates != dates;
+      old.dates != dates ||
+      old.selected != selected;
 }

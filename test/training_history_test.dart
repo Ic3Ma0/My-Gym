@@ -45,6 +45,7 @@ void main() {
   Future<void> mount(
     WidgetTester t, {
     bool progress = false,
+    GymOptions progressOptions = const GymOptions(),
     double scale = 1,
     List<TrainingSet>? records,
   }) async {
@@ -69,7 +70,7 @@ void main() {
                     data: data,
                     rows: list,
                     figure: DemoFigure.male,
-                    options: const GymOptions(),
+                    options: progressOptions,
                     onTrain: (_) => fail('误入训练'),
                   )
                 else
@@ -278,25 +279,59 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('进展筛选更新次数、趋势和展开列表，兼容大字', (t) async {
+  Future<void> selectRange(WidgetTester t, String label) async {
+    await tap(t, find.byTooltip('选择统计范围'));
+    final item = find.widgetWithText(PopupMenuItem<ProgressRange>, label);
+    await t.ensureVisible(item);
+    await t.pumpAndSettle();
+    expect(item.hitTestable(), findsOneWidget);
+    await t.tap(item.hitTestable());
+    await t.pumpAndSettle();
+    expect(find.text(label), findsOneWidget);
+  }
+
+  testWidgets('进展筛选更新次数、趋势和场次详情，兼容大字', (t) async {
     await mount(t, progress: true, scale: 1.6);
-    await tap(t, find.text('高位下拉'));
-    expect(find.textContaining('4 次训练'), findsOneWidget);
-    for (final (range, count) in [
-      ('近 1 个月', 3),
-      ('近 3 个月', 5),
-      ('近半年', 6),
-      ('近 1 年', 7),
-      ('全部', 8),
-    ]) {
-      await tap(t, find.byTooltip('选择统计范围'));
-      await tap(t, find.text(range).last);
-      expect(find.textContaining('$count 次训练'), findsOneWidget);
-      expect(find.text(range == '全部' ? '1 回调' : '1 上升'), findsOneWidget);
+    final dates = find.bySemanticsLabel('2024 · 11/9 – 2025/1/3');
+    expect(dates, findsOneWidget);
+    expect(t.getRect(dates).right, lessThanOrEqualTo(300));
+    final colors = Theme.of(t.element(dates)).colorScheme;
+    for (final label in ['2024', '11/9', '– 2025/1/3']) {
+      final text = find.descendant(of: dates, matching: find.text(label));
+      final style = t.widget<Text>(text).style!;
+      expect(style.fontFamily, brandFont);
+      expect(style.fontSize, 16);
+      expect(style.fontWeight, FontWeight.w600);
+      expect(style.color, colors.onSurface);
+      expect(t.getRect(text).right, lessThanOrEqualTo(300));
+      expect(t.getRect(text).height, closeTo(16 * 1.25 * 1.6, 1));
     }
-    expect(find.text('80 kg'), findsOneWidget);
-    expect(find.text('999 kg'), findsNothing);
-    expect(find.text('35 kg'), findsNothing);
+    final dot = find.descendant(of: dates, matching: find.byType(DecoratedBox));
+    final decoration = t.widget<DecoratedBox>(dot).decoration as BoxDecoration;
+    expect(decoration.shape, BoxShape.circle);
+    expect(decoration.color, colors.tertiary);
+    expect(t.getSize(dot), const Size.square(4));
+    for (final (range, count, change) in [
+      ('近 8 周', 4, '+233%'),
+      ('近 1 个月', 3, '+167%'),
+      ('近 3 个月', 5, '+300%'),
+      ('近半年', 6, '+344%'),
+      ('近 1 年', 7, '+400%'),
+      ('全部', 8, '-50%'),
+    ]) {
+      if (count != 4) await selectRange(t, range);
+      expect(find.text(change), findsOneWidget);
+      await tap(t, find.text('高位下拉'));
+      expect(find.textContaining('$count 次训练'), findsOneWidget);
+      if (count == 8) {
+        expect(find.text('80 kg'), findsOneWidget);
+        expect(find.textContaining('999 kg'), findsNothing);
+        expect(find.text('35 kg'), findsNothing);
+        expect(find.text('第 1 组 · 35 kg × 8 次'), findsOneWidget);
+      }
+      await tap(t, find.byTooltip('返回'));
+      expect(find.text(range), findsOneWidget);
+    }
     expect(t.takeException(), isNull);
   });
   testWidgets('空记录仍可切周和查看未训练日期', (t) async {
@@ -320,17 +355,244 @@ void main() {
     expect(find.text('20 kg', findRichText: true), findsNothing);
   });
 
-  testWidgets('八周无记录时可切换全部，趋势芯片跟随范围', (t) async {
+  testWidgets('八周无记录时可切换全部，进步开关跟随范围', (t) async {
     await mount(t, progress: true, records: [rows.last, rows[7]]);
     expect(find.text('所选时段没有训练记录'), findsOneWidget);
-    await tap(t, find.byTooltip('选择统计范围'));
-    await tap(t, find.text('全部').last);
-    await tap(t, find.text('1 回调'));
+    await selectRange(t, '全部');
+    expect(find.text('-89%'), findsOneWidget);
+    await tap(t, find.text('只看进步'));
+    expect(find.text('暂无进步记录'), findsOneWidget);
+    await selectRange(t, '近 1 年');
+    expect(find.text('暂无进步记录'), findsOneWidget);
+    await tap(t, find.text('查看所有变化'));
+    expect(find.text('仅 1 场'), findsOneWidget);
+  });
+  TrainingSet visit(
+    String name,
+    int ago,
+    double kg,
+    int reps, [
+    int minute = 0,
+  ]) {
+    final day = DateTime(now.year, now.month, now.day - ago, 9, minute);
+    return TrainingSet(
+      name,
+      kg,
+      reps,
+      day,
+      workout: 'visit-$ago',
+      finished: day.add(const Duration(hours: 1)),
+    );
+  }
+
+  Future<void> hit(WidgetTester t, Finder control) async {
+    await t.ensureVisible(control);
+    await t.pumpAndSettle();
+    expect(control.hitTestable(), findsOneWidget);
+    await t.tap(control.hitTestable());
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('单场详情按区分隔，切换指标和返回保留逐组记录', (t) async {
+    await mount(
+      t,
+      progress: true,
+      scale: 1.6,
+      records: [for (var i = 0; i < 3; i++) visit('蝴蝶机夹胸', 1, 5, 8, i)],
+    );
+    await hit(t, find.text('蝴蝶机夹胸'));
+    final sheet = find.byType(BottomSheet);
+    final lines = find.descendant(of: sheet, matching: find.byType(Divider));
+    expect(lines, findsNWidgets(3));
+    for (final (i, above, below) in [
+      (0, '1 次训练', '重量'),
+      (1, '记录这个动作', '逐组记录'),
+      (2, '第 3 组', '全部场次'),
+    ]) {
+      final y = t.getCenter(lines.at(i)).dy;
+      expect(y, greaterThan(t.getBottomLeft(find.textContaining(above)).dy));
+      expect(y, lessThan(t.getTopLeft(find.textContaining(below)).dy));
+    }
+    await hit(t, find.text('次数'));
+    expect(find.text('仅 1 场 · 24 次'), findsOneWidget);
+    expect(find.text('第 3 组 · 5 kg × 8 次'), findsOneWidget);
+    await hit(t, find.byTooltip('返回'));
+    expect(sheet, findsNothing);
+    expect(find.text('近 8 周'), findsOneWidget);
+  });
+
+  testWidgets('进展横滑和详情返回保留位置，清除无匹配部位后全部完整可见且可点击', (t) async {
+    const bench = '平板杠铃卧推';
+    await mount(
+      t,
+      progress: true,
+      records: [visit(bench, 1, 60, 8), visit('高位下拉', 1, 50, 8)],
+    );
+    final all = find.bySemanticsLabel('全部');
+    final start = t.getRect(all);
+    final core = find.bySemanticsLabel('核心');
+    Future<void> click(Finder target) async {
+      expect(target.hitTestable(), findsOneWidget);
+      await t.tap(target.hitTestable());
+      await t.pumpAndSettle();
+    }
+
+    await t.drag(find.bySemanticsLabel('腿部'), const Offset(-230, 0));
+    await t.pumpAndSettle();
+    final scrolled = t.getRect(core);
+    expect(all.hitTestable(), findsNothing);
+    await click(find.text(bench));
+    await click(find.byTooltip('返回'));
+    expect(t.getRect(core), scrolled);
+    await click(core);
+    expect(t.getRect(core), scrolled);
+    expect(find.text('暂无训练记录'), findsOneWidget);
+    await click(find.text('查看全部动作'));
+    expect(find.text(bench), findsOneWidget);
     expect(find.text('高位下拉'), findsOneWidget);
-    await tap(t, find.byTooltip('选择统计范围'));
-    await tap(t, find.text('近 1 年').last);
-    expect(find.text('所选时段没有回调的动作'), findsOneWidget);
-    await tap(t, find.text('查看全部 1 个动作'));
-    expect(find.text('首次'), findsOneWidget);
+    expect(t.getRect(all), start);
+    expect(
+      t.getSemantics(all),
+      isSemantics(isSelected: true, hasTapAction: true),
+    );
+    final tile = find.descendant(of: all, matching: find.byType(Container));
+    final decoration = t.widget<Container>(tile).decoration! as BoxDecoration;
+    expect(decoration.color, const Color(0xff362e20));
+    expect(decoration.border?.top.color, const Color(0xffcca040));
+    await click(find.bySemanticsLabel('胸部'));
+    expect(find.text('高位下拉'), findsNothing);
+    await click(all);
+    expect(find.text('高位下拉'), findsOneWidget);
+  });
+
+  testWidgets('进展无数据保留范围与部位入口，没有样例和说明占位', (t) async {
+    await mount(t, progress: true, records: []);
+    expect(find.textContaining('记下第一组后'), findsOneWidget);
+    expect(find.textContaining('先看重量'), findsNothing);
+    expect(find.textContaining('模拟数据'), findsNothing);
+    expect(find.byTooltip('选择统计范围').hitTestable(), findsOneWidget);
+    for (final label in [
+      '全部',
+      '胸部',
+      '背部',
+      '腿部',
+      '肩部',
+      '二头肌',
+      '三头肌',
+      '臀部',
+      '核心',
+    ]) {
+      await hit(t, find.bySemanticsLabel(label));
+    }
+  });
+
+  testWidgets('进展区分加重、零基数、持平、组数不同、减次与旧动作', (t) async {
+    await mount(
+      t,
+      progress: true,
+      records: [
+        visit('卧推', 5, 0, 10),
+        visit('卧推', 1, 10, 8),
+        visit('高位下拉', 5, 50, 8),
+        visit('高位下拉', 1, 50, 8),
+        visit('杠铃深蹲', 5, 50, 8),
+        visit('杠铃深蹲', 1, 50, 8),
+        visit('杠铃深蹲', 1, 50, 8, 1),
+        visit('平板哑铃卧推', 5, 20, 10),
+        visit('平板哑铃卧推', 1, 20, 8),
+        visit('历史自创动作', 5, 20, 8),
+        visit('历史自创动作', 1, 25, 8),
+      ],
+    );
+    for (final label in [
+      '+10 kg',
+      '持平',
+      '重量持平',
+      '-2 次',
+      '未分类',
+      '+25%',
+      '历史自创动作',
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
+    await hit(t, find.byType(Switch));
+    expect(find.text('+10 kg'), findsOneWidget);
+    expect(find.text('+25%'), findsOneWidget);
+    for (final label in ['高位下拉', '杠铃深蹲', '平板哑铃卧推']) {
+      expect(find.text(label), findsNothing);
+    }
+    await hit(t, find.bySemanticsLabel('腿部'));
+    expect(find.text('暂无进步记录'), findsOneWidget);
+    await hit(t, find.text('查看所有变化'));
+    expect(find.text('杠铃深蹲'), findsOneWidget);
+    await hit(t, find.bySemanticsLabel('肩部'));
+    expect(find.text('暂无训练记录'), findsOneWidget);
+    await hit(t, find.text('查看全部动作'));
+    expect(find.text('历史自创动作'), findsOneWidget);
+  });
+
+  testWidgets('折叠及部位、范围、进步联动，末组同重量仅比较该重量总次数，详情返回保留选择', (t) async {
+    const bench = '平板杠铃卧推';
+    await mount(
+      t,
+      progress: true,
+      records: [
+        visit(bench, 45, 70, 8),
+        visit(bench, 20, 20, 20),
+        visit(bench, 20, 60, 5, 1),
+        visit(bench, 20, 60, 6, 2),
+        visit(bench, 10, 85, 6),
+        visit(bench, 1, 60, 9),
+        visit(bench, 1, 60, 8, 1),
+        visit('高位下拉', 10, 20, 10),
+        visit('高位下拉', 1, 30, 8),
+        visit('上斜杠铃卧推', 1, 30, 8),
+      ],
+    );
+    expect(find.text('-14%'), findsOneWidget);
+    await hit(t, find.text('胸'));
+    expect(find.text(bench), findsNothing);
+    expect(find.text('高位下拉'), findsOneWidget);
+    await hit(t, find.bySemanticsLabel('胸部'));
+    expect(find.text(bench), findsOneWidget);
+    expect(find.text('高位下拉'), findsNothing);
+    await hit(t, find.text('只看进步'));
+    expect(find.text('暂无进步记录'), findsOneWidget);
+    await selectRange(t, '近 1 个月');
+    expect(find.text('60 kg × 17 次'), findsOneWidget);
+    expect(find.text('+6 次'), findsOneWidget);
+    expect(find.textContaining('%'), findsNothing);
+    await hit(t, find.text(bench));
+    expect(find.text('11 次 → 17 次'), findsOneWidget);
+    await hit(t, find.byKey(const ValueKey('progress-visit-chart')));
+    expect(find.text('第 1 组 · 85 kg × 6 次'), findsOneWidget);
+    await hit(t, find.text('重量'));
+    expect(find.text('60 kg → 60 kg'), findsOneWidget);
+    await hit(t, find.text('预估 1RM'));
+    expect(find.text('≈ 72 kg → ≈ 78 kg'), findsOneWidget);
+    await hit(t, find.text('2024/12/14 · 09:02'));
+    expect(find.text('第 1 组 · 20 kg × 20 次'), findsOneWidget);
+    await hit(t, find.byTooltip('返回'));
+    expect(find.text('近 1 个月'), findsOneWidget);
+    expect(find.text('+6 次'), findsOneWidget);
+    expect(find.text('高位下拉'), findsNothing);
+    expect(find.text('上斜杠铃卧推'), findsNothing);
+    expect(t.widget<Switch>(find.byType(Switch)).value, isTrue);
+  });
+
+  testWidgets('自定义器械按主练部位归组，零基数和当前值沿用磅制', (t) async {
+    await mount(
+      t,
+      progress: true,
+      progressOptions: const GymOptions(
+        pounds: true,
+        custom: {'自定义臀推': CustomMachine('臀部', 10, '')},
+      ),
+      records: [visit('自定义臀推', 10, 0, 8), visit('自定义臀推', 1, 10, 8)],
+    );
+    await hit(t, find.bySemanticsLabel('臀部'));
+    expect(find.text('自定义臀推'), findsOneWidget);
+    expect(find.text('22 lb'), findsOneWidget);
+    expect(find.text('+22 lb'), findsOneWidget);
   });
 }

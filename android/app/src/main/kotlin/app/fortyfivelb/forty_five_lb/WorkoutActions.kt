@@ -30,6 +30,15 @@ class WorkoutActions : BroadcastReceiver() {
             prefs(c).edit().remove("lock").commit()
             manager(c).cancel(lockId)
         }
+        // Runs on the main thread, serialized with onReceive and showLock.
+        fun retireRecordedLock(c: Context, ids: List<String>): Boolean {
+            val state = prefs(c)
+            val payload = state.getString("lock", null) ?: return true
+            if (JSONObject(payload).optString("token") !in ids) return true
+            if (!state.edit().remove("lock").commit()) return false
+            manager(c).cancel(lockId)
+            return true
+        }
         fun showLock(c: Context, row: JSONObject) {
             val token = UUID.randomUUID().toString()
             row.put("token", token)

@@ -78,6 +78,11 @@ void main() {
       await t.tapAt(rect.centerRight - const Offset(3, 0));
       await t.pumpAndSettle();
       expect(panel, findsOneWidget);
+      expect(log.rows, isEmpty);
+      await tap(t, find.byTooltip('关闭'));
+      await t.tapAt(rect.centerLeft + const Offset(3, 0));
+      await t.pumpAndSettle();
+      expect(panel, findsOneWidget);
       await tap(t, find.byTooltip('关闭'));
       await t.drag(entry, const Offset(-65, 0));
       await t.pumpAndSettle();

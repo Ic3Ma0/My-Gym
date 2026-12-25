@@ -19,14 +19,18 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     await BackupStore(const TrainingLog(), await localDirectory()).recover();
-  } catch (_) {
+  } catch (error) {
     runApp(
       MaterialApp(
         home: Scaffold(
           body: Center(
             child: TextButton(
               onPressed: main,
-              child: const Text('数据恢复未完成，请检查存储空间后点此重试'),
+              child: Text(
+                error is RestoredEventConflict
+                    ? '${error.message}点此继续'
+                    : '数据恢复未完成，请检查存储空间后点此重试',
+              ),
             ),
           ),
         ),

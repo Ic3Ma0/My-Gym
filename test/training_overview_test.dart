@@ -119,6 +119,8 @@ void main() {
     await tap('Progress');
     await tap('平板杠铃卧推');
     expect(find.text('20 kg'), findsNWidgets(2));
+    await t.tap(find.byTooltip('返回'));
+    await t.pumpAndSettle();
     await tap('Home');
     await t.tap(find.byTooltip('个人中心'));
     await t.pumpAndSettle();

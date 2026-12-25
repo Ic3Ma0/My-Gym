@@ -84,6 +84,7 @@ class MuscleCard extends StatelessWidget {
     final secondary = c.onSurface.withValues(alpha: .36);
     return reportCard(
       context,
+      overview: true,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
       Column(
         children: [

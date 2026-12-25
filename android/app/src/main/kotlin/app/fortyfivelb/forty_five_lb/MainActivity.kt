@@ -193,6 +193,11 @@ class MainActivity : FlutterActivity() {
                 } else result.success(null)
                 "reminders" -> {WorkoutActions.reminders(this,call.argument<List<Int>>("days").orEmpty().map{it.toString()}.toSet());result.success(null)}
                 "lock" -> {WorkoutActions.showLock(this,org.json.JSONObject(call.arguments as Map<*,*>));result.success(null)}
+                "retireRecordedLock" -> {
+                    if (WorkoutActions.retireRecordedLock(this, call.argument<List<String>>("ids").orEmpty())) {
+                        result.success(null)
+                    } else result.error("storage", "未能更新锁屏记录", null)
+                }
                 "clearLock" -> {WorkoutActions.clear(this);result.success(null)}
                 else -> result.notImplemented()
             }

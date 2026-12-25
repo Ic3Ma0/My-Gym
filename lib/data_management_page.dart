@@ -145,8 +145,21 @@ class _DataManagementPageState extends State<DataManagementPage> {
         return;
       }
       if (!mounted) return;
-      await widget.log.withBackupLock(() => _commit(store, preview, restore));
       final result = restore ? incoming : preview.merged;
+      await widget.log.withBackupLock(() async {
+        // A process can die after publishing a set but before rotating its
+        // notification. Retire only consumed tokens before freeing filenames.
+        final ids = {
+          for (final row in local.rows) ?row.eventId,
+          for (final row in result.rows) ?row.eventId,
+        };
+        if (ids.isNotEmpty) {
+          await workoutChannel.invokeMethod('retireRecordedLock', {
+            'ids': ids.toList(),
+          });
+        }
+        await _commit(store, preview, restore);
+      });
       TodayTrainingPlan.changes.value++;
       await widget.onChanged(result);
       status = restore

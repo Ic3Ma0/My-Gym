@@ -2,12 +2,14 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../brand_theme.dart' show trainingNumberFont;
 import '../design_system.dart';
 import '../session_report.dart';
 import '../training_log.dart';
 import '../training_log_recovery.dart';
 import '../workout.dart';
 import 'history_day.dart';
+import 'history_undo.dart';
 import 'report.dart';
 import 'style.dart';
 
@@ -22,9 +24,11 @@ class WeekVolume extends StatelessWidget {
     required this.history,
     required this.start,
     required this.source,
+    required this.undo,
     this.save,
   });
   final List<TrainingSet> source;
+  final HistoryUndo undo;
   final SaveHistory? save;
   final ReportHistory history;
   final DateTime start;
@@ -74,9 +78,10 @@ class WeekVolume extends StatelessWidget {
           format(value),
           alignment: Alignment.centerLeft,
           style: const TextStyle(
-            fontSize: 22,
+            fontFamily: trainingNumberFont,
+            fontSize: 25,
             fontWeight: FontWeight.w800,
-            height: 1.3,
+            height: 1.12,
           ),
         ),
         scaled(comparison, style: caption, alignment: Alignment.centerLeft),
@@ -114,6 +119,7 @@ class WeekVolume extends StatelessWidget {
     );
     return reportCard(
       context,
+      overview: true,
       padding: EdgeInsets.symmetric(horizontal: compact ? 11 : 15, vertical: 8),
       onTap: () => open(context),
       LayoutBuilder(
@@ -154,6 +160,7 @@ class WeekVolume extends StatelessWidget {
     var current = history;
     var snapshot = source;
     var busy = false;
+    HistoryDeletion? restored;
     String? error;
     return showModalBottomSheet<void>(
       context: context,
@@ -168,7 +175,11 @@ class WeekVolume extends StatelessWidget {
             if (!busy) Navigator.pop(context);
           }
 
-          Future<void> commit(List<TrainingSet> next) async {
+          Future<void> commit(
+            List<TrainingSet> next, {
+            HistoryDeletion? deletion,
+            HistoryDeletion? restore,
+          }) async {
             if (busy || save == null) return;
             update(() {
               busy = true;
@@ -176,6 +187,11 @@ class WeekVolume extends StatelessWidget {
             });
             try {
               snapshot = await save!(snapshot, next);
+              if (deletion != null) undo.remember(deletion, saved: snapshot);
+              if (restore != null) {
+                undo.forget(restore);
+                restored = restore;
+              }
               current = ReportHistory(
                 snapshot,
                 history.now,
@@ -273,12 +289,34 @@ class WeekVolume extends StatelessWidget {
                                     source: snapshot,
                                     amount: format,
                                     commit: commit,
+                                    restored: restored,
                                   ),
                                 ),
                               ],
                       ),
                     ),
                   ),
+                  if (day != null)
+                    ListenableBuilder(
+                      listenable: undo,
+                      builder: (_, _) {
+                        final entry = undo.latest(day);
+                        if (entry == null) return const SizedBox.shrink();
+                        return HistoryUndoBar(
+                          entry: entry,
+                          onUndo: busy
+                              ? null
+                              : () {
+                                  if (!busy && undo.latest(day) == entry) {
+                                    commit(
+                                      entry.restore(snapshot),
+                                      restore: entry,
+                                    );
+                                  }
+                                },
+                        );
+                      },
+                    ),
                 ],
               ),
             ),

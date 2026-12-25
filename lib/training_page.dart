@@ -303,11 +303,23 @@ class TrainingPageState extends State<TrainingPage>
     }
   }
 
-  Future<void> refreshAfterLock({bool resuming = false}) async {
+  Future<void> refreshAfterLock({
+    bool resuming = false,
+    bool afterEditor = false,
+  }) async {
     try {
       final before = sets;
       final next = await widget.log.read();
       if (mounted && !writing && identical(before, sets)) {
+        if (afterEditor) {
+          if (readFailed) setState(() => readFailed = false);
+          if (widget.onLeave != null &&
+              next.any((s) => s.workout == workoutId && s.finished != null)) {
+            widget.onHistory?.call(next);
+            leave(WorkoutTab.floor.index, finished: true);
+            return;
+          }
+        }
         if (resuming &&
             widget.onLeave != null &&
             ModalRoute.of(context)?.isCurrent == true) {
@@ -339,7 +351,14 @@ class TrainingPageState extends State<TrainingPage>
         readRest();
       }
     } catch (_) {
-      if (mounted) setState(() => error = '锁屏记录读取失败，请重新进入动作');
+      if (!mounted) return;
+      setState(() {
+        if (afterEditor) {
+          readFailed = true;
+        } else {
+          error = '锁屏记录读取失败，请重新进入动作';
+        }
+      });
     }
   }
 
@@ -613,7 +632,7 @@ class TrainingPageState extends State<TrainingPage>
               )?.name;
         if (next != null) select(next);
       }
-      await refreshAfterLock();
+      await refreshAfterLock(afterEditor: true);
       if (mounted) readRest();
     }
   }
@@ -857,7 +876,9 @@ class TrainingPageState extends State<TrainingPage>
             : readFailed
             ? Center(
                 child: TextButton(
-                  onPressed: load,
+                  onPressed: exercise == null
+                      ? load
+                      : () => refreshAfterLock(afterEditor: true),
                   child: const Text('读取记录失败，点此重试'),
                 ),
               )

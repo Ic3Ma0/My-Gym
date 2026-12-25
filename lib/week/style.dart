@@ -2,6 +2,8 @@ import 'report.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../brand_theme.dart';
+import '../floor_header_type.dart';
 import '../figure_picker.dart';
 import '../pose_demo.dart';
 
@@ -16,12 +18,15 @@ Widget reportCard(
   BuildContext context,
   Widget child, {
   VoidCallback? onTap,
+  bool overview = false,
   EdgeInsets padding = const EdgeInsets.all(14),
 }) {
   final c = Theme.of(context).colorScheme;
   final shape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(19),
-    side: BorderSide(color: c.outlineVariant.withValues(alpha: .65), width: .8),
+    borderRadius: BorderRadius.circular(overview ? 16 : 19),
+    side: overview
+        ? BorderSide.none
+        : BorderSide(color: c.outlineVariant.withValues(alpha: .65), width: .8),
   );
   final content = Padding(padding: padding, child: child);
   return Material(
@@ -115,14 +120,16 @@ Widget dayTile(
         excludeSemantics: true,
         onTap: enabled ? onTap : null,
         child: Material(
-          color: highlight
+          color: !calendar
+              ? Colors.transparent
+              : highlight
               ? gold(context).withValues(alpha: .12)
               : active
               ? c.onSurface.withValues(alpha: .14)
               : c.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(11),
-            side: highlight
+            side: calendar && highlight
                 ? BorderSide(color: gold(context), width: 1.5)
                 : BorderSide.none,
           ),
@@ -140,16 +147,55 @@ Widget dayTile(
                   if (!calendar)
                     scaled(
                       weekday(date),
-                      style: TextStyle(fontSize: 11, color: ink),
+                      style: TextStyle(
+                        fontFamily: brandFont,
+                        fontWeight: FontWeight.w500,
+                        fontSize: MediaQuery.sizeOf(context).width < 374
+                            ? 12
+                            : 14,
+                        color: enabled ? c.onSurfaceVariant : ink,
+                      ),
                     ),
-                  scaled(
-                    '${date.day}',
-                    style: TextStyle(
-                      fontSize: calendar ? 13 : 17,
-                      fontWeight: FontWeight.bold,
-                      color: ink,
+                  if (calendar)
+                    scaled(
+                      '${date.day}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: ink,
+                      ),
+                    )
+                  else
+                    Container(
+                      margin: const EdgeInsets.only(top: 3),
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: highlight
+                            ? c.onSurface
+                            : active
+                            ? c.selectedFill
+                            : null,
+                        shape: highlight ? BoxShape.circle : BoxShape.rectangle,
+                        borderRadius: highlight
+                            ? null
+                            : BorderRadius.circular(10),
+                      ),
+                      child: scaled(
+                        '${date.day}',
+                        style: TextStyle(
+                          fontFamily: brandFont,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: highlight
+                              ? c.surfaceContainer
+                              : active
+                              ? c.tertiary
+                              : ink,
+                        ),
+                      ),
                     ),
-                  ),
                   if (calendar)
                     Expanded(
                       child: Center(
@@ -173,7 +219,7 @@ Widget dayTile(
                             : Icon(
                                 Icons.circle,
                                 size: 5,
-                                color: active ? ink : Colors.transparent,
+                                color: active ? c.tertiary : Colors.transparent,
                               ),
                       ),
                     ),

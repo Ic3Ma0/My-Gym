@@ -8,6 +8,7 @@ import '../today_set_editor.dart';
 import '../training_log.dart';
 import '../workout.dart';
 import 'report.dart';
+import 'history_undo.dart';
 import 'style.dart';
 
 class HistoryDay extends StatefulWidget {
@@ -18,12 +19,15 @@ class HistoryDay extends StatefulWidget {
     required this.source,
     required this.amount,
     required this.commit,
+    this.restored,
   });
   final DateTime day;
   final ReportHistory history;
   final List<TrainingSet> source;
   final String Function(double) amount;
-  final Future<void> Function(List<TrainingSet>) commit;
+  final HistoryDeletion? restored;
+  final Future<void> Function(List<TrainingSet>, {HistoryDeletion? deletion})
+  commit;
   @override
   State<HistoryDay> createState() => _HistoryDayState();
 }
@@ -42,20 +46,22 @@ class _HistoryDayState extends State<HistoryDay> {
     return end.isBefore(widget.history.now) ? end : widget.history.now;
   }
 
-  void remove(List<TrainingSet> targets) {
-    // Remove the entire selection before moving metadata. An older note may
-    // otherwise replace a newer pending lock-screen set in the selection.
-    final selected = targets.toSet();
-    final next = widget.source.where((row) => !selected.contains(row)).toList();
-    final visit = workoutKey(targets.first);
-    final last = next.indexWhere((row) => workoutKey(row) == visit);
-    if (last >= 0) {
-      for (final row in targets) {
-        if (row.finished case final end?) next[last] = next[last].finish(end);
-        if (row.note.isNotEmpty) next[last] = next[last].noted(row.note);
-      }
+  @override
+  void didUpdateWidget(HistoryDay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final restored = widget.restored;
+    if (restored != null && restored != oldWidget.restored) {
+      expanded.add((restored.visit, restored.name));
     }
-    widget.commit(next);
+  }
+
+  void remove(List<TrainingSet> targets, [int? index]) {
+    final deletion = HistoryDeletion(widget.source, targets, index);
+    final active = Workout.active(widget.history.records, widget.history.now);
+    widget.commit(
+      deletion.apply(widget.source),
+      deletion: active?.id == deletion.visit ? null : deletion,
+    );
   }
 
   String value(TrainingSet s, bool weight) {
@@ -320,7 +326,7 @@ class _HistoryDayState extends State<HistoryDay> {
                   padding: const EdgeInsets.only(top: 6),
                   child: FloorSwipeRow(
                     copy: null,
-                    remove: () => remove([s]),
+                    remove: () => remove([s], i),
                     leaving: false,
                     entering: false,
                     child: ColoredBox(
