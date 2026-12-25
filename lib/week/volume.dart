@@ -184,7 +184,7 @@ class WeekVolume extends StatelessWidget {
             });
             try {
               snapshot = await save!(snapshot, next);
-              if (deletion != null) undo.remember(deletion);
+              if (deletion != null) undo.remember(deletion, saved: snapshot);
               if (restore != null) {
                 undo.forget(restore);
                 restored = restore;

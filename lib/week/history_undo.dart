@@ -29,14 +29,61 @@ class HistoryDeletion {
       final rank = ties[row.time];
       if (rank == null) continue;
       ties[row.time] = rank + 1;
-      if (selected.contains(row)) _removed.add((row, rank));
+      if (selected.contains(row)) {
+        _removed.add((row, rank));
+      } else if (_ordinary(row)) {
+        _survivors[row.time] = (_survivors[row.time] ?? 0) + 1;
+      }
     }
   }
 
   final String visit, name, label;
   final DateTime day;
   late final DateTime? _carrierTime;
+  bool _inheritedNote = false;
   final _removed = <(TrainingSet, int)>[];
+
+  final _survivors = <DateTime, int>{};
+
+  bool _ordinary(TrainingSet row) =>
+      row.eventId == null && row.exercise == name && workoutKey(row) == visit;
+
+  // A reopened sheet may already contain some or all of the deleted sets.
+  // Native IDs are unique. For ordinary sets reserve the surviving siblings
+  // first, then match restored occurrences, including edits to weight or reps.
+  Set<TrainingSet> _alreadyPresent(List<TrainingSet> current) {
+    final ids = {for (final s in current) ?s.eventId};
+    final found = <TrainingSet>{};
+    final groups = <DateTime, List<TrainingSet>>{};
+    for (final (row, _) in _removed) {
+      if (row.eventId == null) {
+        (groups[row.time] ??= []).add(row);
+      } else if (ids.contains(row.eventId)) {
+        found.add(row);
+      }
+    }
+    final existing = <DateTime, List<TrainingSet>>{};
+    for (final row in current) {
+      if (groups.containsKey(row.time) && _ordinary(row)) {
+        (existing[row.time] ??= []).add(row);
+      }
+    }
+    for (final MapEntry(key: time, value: present) in existing.entries) {
+      final candidates = groups[time]!;
+      var count = present.length - (_survivors[time] ?? 0);
+      if (count <= 0) continue;
+      for (final s in present) {
+        final i = candidates.indexWhere(
+          (r) => r.kg == s.kg && r.reps == s.reps,
+        );
+        if (i < 0) continue;
+        found.add(candidates.removeAt(i));
+        if (--count == 0) break;
+      }
+      found.addAll(candidates.take(count));
+    }
+    return found;
+  }
 
   List<TrainingSet> apply(List<TrainingSet> source) {
     final selected = _removed.map((e) => e.$1).toSet();
@@ -52,6 +99,7 @@ class HistoryDeletion {
   }
 
   List<TrainingSet> restore(List<TrainingSet> current) {
+    final present = _alreadyPresent(current);
     final next = [...current];
     bool newer(TrainingSet carrier, TrainingSet row) =>
         carrier.time != _carrierTime && carrier.time.isAfter(row.time);
@@ -59,12 +107,18 @@ class HistoryDeletion {
     // Replay in log order. A later date of this visit may have already
     // been restored separately, in which case it keeps the session metadata.
     for (final (original, rank) in _removed) {
+      if (present.contains(original)) continue;
       var row = original;
       if (row.note.isNotEmpty) {
         final i = next.indexWhere(
           (s) => workoutKey(s) == visit && s.note.isNotEmpty,
         );
-        if (i >= 0) {
+        if (i < 0 &&
+            (_carrierTime != null || _inheritedNote) &&
+            current.any((s) => workoutKey(s) == visit)) {
+          // This visit survived the deletion but its transferred note was cleared.
+          row = row.noted('');
+        } else if (i >= 0) {
           if (newer(next[i], row) || next[i].note != row.note) {
             row = row.noted('');
           } else {
@@ -98,21 +152,44 @@ class HistoryDeletion {
 /// The Week page owns the timers so closing and reopening a date within
 /// five seconds still works. Each deletion retains its own deadline.
 class HistoryUndo extends ChangeNotifier {
-  final _pending = <HistoryDeletion, Timer>{};
+  HistoryUndo({Duration Function()? elapsed})
+    : _elapsed = elapsed ?? _monotonic();
+  static Duration Function() _monotonic() {
+    final watch = Stopwatch()..start();
+    return () => watch.elapsed;
+  }
+
+  static const _window = Duration(seconds: 5);
+  final Duration Function() _elapsed;
+  final _pending = <HistoryDeletion, ({Timer timer, Duration deadline})>{};
   bool _disposed = false;
 
-  HistoryDeletion? latest(DateTime day) =>
-      _pending.keys.where((entry) => entry.day == day).lastOrNull;
+  HistoryDeletion? latest(DateTime day) {
+    // A stalled event loop can dispatch a tap before the expired timer.
+    final now = _elapsed();
+    return _pending.entries
+        .where((e) => e.key.day == day && now < e.value.deadline)
+        .lastOrNull
+        ?.key;
+  }
 
-  void remember(HistoryDeletion entry) {
+  void remember(HistoryDeletion entry, {List<TrainingSet> saved = const []}) {
     if (_disposed) return;
-    _pending[entry] = Timer(const Duration(seconds: 5), () => forget(entry));
+    // The log can transfer a note to an incoming set during the delete.
+    entry._inheritedNote = saved.any(
+      (s) => s.note.isNotEmpty && workoutKey(s) == entry.visit,
+    );
+    _pending[entry]?.timer.cancel();
+    _pending[entry] = (
+      deadline: _elapsed() + _window,
+      timer: Timer(_window, () => forget(entry)),
+    );
     notifyListeners();
   }
 
   void forget(HistoryDeletion entry) {
-    if (_pending.remove(entry) case final timer?) {
-      timer.cancel();
+    if (_pending.remove(entry) case final pending?) {
+      pending.timer.cancel();
       notifyListeners();
     }
   }
@@ -120,8 +197,8 @@ class HistoryUndo extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    for (final timer in _pending.values) {
-      timer.cancel();
+    for (final pending in _pending.values) {
+      pending.timer.cancel();
     }
     _pending.clear();
     super.dispose();

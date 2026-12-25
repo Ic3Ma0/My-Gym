@@ -371,4 +371,155 @@ void main() {
       [evening, original[1].noted('早'), old.noted('')].map((s) => s.toJson()),
     );
   });
+  for (final partial in ['all', 'native', 'ordinary']) {
+    test('外部写回 $partial 后重开，保留修改且重复撤销只补缺失组', () async {
+      final original = await log.read();
+      final deletion = HistoryDeletion(
+        original,
+        original.skip(1).toList(),
+        null,
+      );
+      final saved = await log.saveCorrection(
+        original,
+        deletion.apply(original),
+      );
+      final other = TrainingLog(directory: dir);
+      final extra = TrainingSet(bench, 72, 5, morning, workout: 'another');
+      await other.save([
+        evening,
+        if (partial != 'ordinary') original[1].corrected(66, 7).noted('改过'),
+        if (partial != 'native') old.corrected(52, 6).noted(''),
+        extra,
+      ]);
+      await expectLater(
+        log.saveCorrection(saved, deletion.restore(saved)),
+        throwsStateError,
+      );
+      for (var i = 0; i < 2; i++) {
+        final latest = await other.read();
+        await log.saveCorrection(latest, deletion.restore(latest));
+        final result = await TrainingLog(directory: dir).read();
+        expect(result, hasLength(4));
+        expect(
+          result.where((s) => s.eventId == 'native').single.kg,
+          partial == 'ordinary' ? 55 : 66,
+        );
+        expect(
+          result.singleWhere((s) => s.workout == 'am' && s.eventId == null).kg,
+          partial == 'native' ? 50 : 52,
+        );
+        expect(
+          result.singleWhere((s) => s.workout == 'another').toJson(),
+          extra.toJson(),
+        );
+        if (partial != 'ordinary') {
+          expect(result.where((s) => s.note == '改过'), hasLength(1));
+        }
+      }
+    });
+  }
+
+  test('普通组同一时间同重同次数，删除前存在的重复项不抵消撤销', () async {
+    final twin = old.noted('');
+    await log.save([evening, old, twin, TrainingSet.fromJson(twin.toJson())]);
+    final original = await log.read();
+    final deletion = HistoryDeletion(original, original.sublist(3), null);
+    final saved = await log.saveCorrection(original, deletion.apply(original));
+    expect(saved, hasLength(3));
+    await log.save([...saved, twin.corrected(51, 9)]);
+    final fresh = await log.read();
+    await log.saveCorrection(fresh, deletion.restore(fresh));
+    final rows = await TrainingLog(directory: dir).read();
+    expect(rows.map((s) => s.kg), [40, 55, 50, 51, 50]);
+    expect(
+      deletion.restore(rows).map((s) => s.toJson()),
+      rows.map((s) => s.toJson()),
+    );
+  });
+
+  for (final note in ['', '新备注']) {
+    test('删除后外部改备注为「$note」，重开后撤销尊重最新值', () async {
+      final initial = await log.saveNote('am', '早');
+      final deletion = HistoryDeletion(initial, [initial[1]], 1);
+      final saved = await log.saveCorrection(initial, deletion.apply(initial));
+      expect(saved.last.note, '早');
+      final other = TrainingLog(directory: dir);
+      await other.saveNote('am', note);
+      await expectLater(
+        log.saveCorrection(saved, deletion.restore(saved)),
+        throwsStateError,
+      );
+      final fresh = await other.read();
+      await log.saveCorrection(fresh, deletion.restore(fresh));
+      final rows = await other.read();
+      expect(rows.map((s) => s.note), ['晚', note, '']);
+      expect(rows.map((s) => s.kg), [40, 55, 50]);
+    });
+  }
+
+  test('撤销与同 ID 收件箱新版本冲突，旧内容不能覆盖新值', () async {
+    final original = await log.read();
+    event('conflict', 10, kg: 77);
+    final stale = TrainingSet(
+      bench,
+      65,
+      8,
+      morning,
+      workout: 'am',
+      eventId: 'conflict',
+    );
+    await expectLater(
+      log.saveCorrection(original, [stale, ...original]),
+      throwsStateError,
+    );
+    expect(
+      (await log.read()).singleWhere((s) => s.eventId == 'conflict').kg,
+      77,
+    );
+  });
+
+  test('事件循环未派发定时器时按实际耗时独立过期，跨日互不干扰', () {
+    var elapsed = Duration.zero;
+    final undo = HistoryUndo(elapsed: () => elapsed);
+    addTearDown(undo.dispose);
+    final a = HistoryDeletion([old], [old], 0);
+    final b = HistoryDeletion([evening], [evening], 0);
+    final tomorrow = TrainingSet(
+      bench,
+      10,
+      1,
+      morning.add(const Duration(days: 1)),
+    );
+    final c = HistoryDeletion([tomorrow], [tomorrow], 0);
+    undo.remember(a);
+    elapsed = const Duration(milliseconds: 1000);
+    undo.remember(c);
+    elapsed = const Duration(milliseconds: 4999);
+    expect(undo.latest(a.day), a);
+    undo.remember(b);
+    undo.forget(b);
+    expect(undo.latest(a.day), a);
+    elapsed = const Duration(milliseconds: 5000);
+    expect(undo.latest(a.day), isNull);
+    expect(undo.latest(c.day), c);
+    elapsed = const Duration(milliseconds: 6400);
+    expect(undo.latest(c.day), isNull);
+  });
+
+  test('删除期间到达的新组继承备注后被清空，撤销仍保留空值', () async {
+    final original = await log.read();
+    final deletion = HistoryDeletion(original, original.skip(1).toList(), null);
+    event('carrier', 10);
+    final saved = await log.saveCorrection(original, deletion.apply(original));
+    expect(saved.last.note, '早');
+    final undo = HistoryUndo();
+    addTearDown(undo.dispose);
+    undo.remember(deletion, saved: saved);
+    await TrainingLog(directory: dir).saveNote('am', '');
+    final fresh = await log.read();
+    await log.saveCorrection(fresh, undo.latest(deletion.day)!.restore(fresh));
+    final rows = await log.read();
+    expect(rows.map((s) => s.note), ['晚', '', '', '']);
+    expect(rows.last.toJson(), old.noted('').toJson());
+  });
 }
