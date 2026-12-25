@@ -111,27 +111,29 @@ void main() {
 
   for (final interrupted in [false, true]) {
     for (final dark in [false, true]) {
-      testWidgets('列表关闭后慢刷新拦截双区 回执异常=$interrupted 深色=$dark', (t) async {
+      testWidgets('列表关闭后慢刷新拦截整条 回执异常=$interrupted 深色=$dark', (t) async {
         final log = await launch(t, dark: dark);
         await tap(t, find.text('Floor'));
-        final left = t.getCenter(find.text('已练 2 组 · 2 个动作'));
-        final right = t.getCenter(finish);
-        await tap(t, finish);
+        final left = t.getCenter(find.byIcon(Icons.monitor_heart_outlined));
+        final right = t.getCenter(
+          find.descendant(of: bar, matching: find.byIcon(Icons.chevron_right)),
+        );
+        await tap(t, bar);
         if (interrupted) {
           log.interrupted = true;
-          await tap(t, confirm);
+          await tap(t, finish);
           expect(find.textContaining('未能结束'), findsOneWidget);
         } else {
           log.rows = [log.rows.first.finish(now), log.rows.last];
         }
         final read = log.delayNextRead();
         if (interrupted) {
-          await tap(t, find.byType(CloseButton));
+          await tap(t, find.byTooltip('关闭'));
         } else {
           await t.binding.handlePopRoute();
           await t.pumpAndSettle();
         }
-        expect(finish.hitTestable(), findsNothing);
+        expect(bar.hitTestable(), findsNothing);
         await checkBlocked(t, left, right);
         read.complete(log.rows);
         await t.pumpAndSettle();
@@ -145,15 +147,17 @@ void main() {
     }
   }
 
-  testWidgets('列表取消后延时读取失败，重试恢复两区与原草稿', (t) async {
+  testWidgets('列表取消后延时读取失败，重试恢复汇总与原草稿', (t) async {
     final log = await launch(t);
     await tap(t, find.text('Floor'));
     final home = t.state<NavigationHomeState>(find.byType(NavigationHome));
-    final left = t.getCenter(find.text('已练 2 组 · 2 个动作'));
-    final right = t.getCenter(finish);
-    await tap(t, finish);
+    final left = t.getCenter(find.byIcon(Icons.monitor_heart_outlined));
+    final right = t.getCenter(
+      find.descendant(of: bar, matching: find.byIcon(Icons.chevron_right)),
+    );
+    await tap(t, bar);
     final read = log.delayNextRead();
-    await tap(t, find.text('继续训练'));
+    await tap(t, find.byTooltip('关闭'));
     await checkBlocked(t, left, right);
     read.completeError(StateError('offline'));
     await t.pumpAndSettle();
@@ -167,9 +171,9 @@ void main() {
     await tap(t, bar);
     expect(find.byTooltip('训练$other'), findsOneWidget);
     await tap(t, find.byTooltip('关闭'));
-    await tap(t, finish);
-    expect(confirm, findsOneWidget);
-    await tap(t, find.text('继续训练'));
+    await tap(t, bar);
+    expect(finish, findsOneWidget);
+    await tap(t, find.byTooltip('关闭'));
     expect(home.draft?.kg, 70);
     expect((await log.todayPlan.layout(now)).order, [other, bench]);
     expect(log.writes, 0);
@@ -184,7 +188,6 @@ void main() {
     final first = log.delayNextRead();
     home.reloadHistory();
     await previous.open();
-    await previous.finish!();
     await t.pumpAndSettle();
     expect(find.byType(FloorEditor), findsNothing);
     final second = log.delayNextRead();
@@ -211,37 +214,45 @@ void main() {
         if (list) {
           await tap(t, find.text('Floor'));
           expect(home.draft?.kg, 70);
-          final buttons = find.descendant(
+          final button = find.descendant(
             of: bar,
             matching: find.byType(InkWell),
           );
-          expect(buttons, findsNWidgets(2));
-          final r = t.getRect(buttons.last);
-          expect(r.left, t.getRect(buttons.first).right);
+          expect(button, findsOneWidget);
+          final r = t.getRect(button);
           expect(
             r.bottom,
             lessThanOrEqualTo(t.getTopLeft(find.byType(WorkoutNavigation)).dy),
           );
-          await t.tapAt(r.centerLeft - const Offset(1, 0));
+          for (final point in [
+            r.centerLeft + const Offset(2, 0),
+            r.centerRight - const Offset(2, 0),
+          ]) {
+            expect(finish, findsNothing);
+            await t.tapAt(point);
+            await t.tapAt(point);
+            await t.pumpAndSettle();
+            expect(find.byType(FloorEditor), findsOneWidget);
+            expect(find.byTooltip('训练$other'), findsOneWidget);
+            expect(finish, findsOneWidget);
+            expect(confirm, findsNothing);
+            await t.binding.handlePopRoute();
+            await t.pumpAndSettle();
+            expect(home.draft?.kg, 70);
+            expect((await log.todayPlan.layout(now)).order, [other, bench]);
+            expect(log.writes, 0);
+          }
+          await t.drag(bar, const Offset(0, -85));
           await t.pumpAndSettle();
-          expect(find.byTooltip('训练$other'), findsOneWidget);
-          expect(find.widgetWithText(FilledButton, '结束训练'), findsOneWidget);
-          await tap(t, find.byTooltip('关闭'));
-          await t.tapAt(r.centerLeft + const Offset(1, 0));
-          await t.tapAt(r.center);
-          await t.pumpAndSettle();
-          expect(confirm, findsOneWidget);
-          await t.binding.handlePopRoute();
-          await t.pumpAndSettle();
-          expect(home.draft?.kg, 70);
-          expect((await log.todayPlan.layout(now)).order, [other, bench]);
-          expect(log.writes, 0);
+        } else {
+          expect(finish, findsNothing);
+          await tap(t, find.text('今日训练'));
         }
-        await tap(t, finish);
-        expect(find.text('1 组 · 1 个动作'), findsOneWidget);
+        expect(find.byTooltip('训练$other'), findsOneWidget);
+        expect(finish.hitTestable(), findsOneWidget);
         log.failures = dark ? -1 : 1;
-        await t.tap(confirm);
-        await t.tap(confirm);
+        await t.tap(finish);
+        await t.tap(finish);
         await t.pumpAndSettle();
         expect(log.writes, 1);
         expect(log.rows.first.finished, now);
@@ -288,13 +299,11 @@ void main() {
     expect(find.byType(WorkoutSummary), findsOneWidget);
     expect(log.writes, 1);
   });
-  testWidgets('预览返回刷新已结束的场次', (t) async {
+  testWidgets('汇总返回刷新已结束的场次', (t) async {
     final log = await launch(t);
-    await tap(t, finish);
+    await tap(t, find.text('今日训练'));
     log.rows = [log.rows.first.finish(now), log.rows.last];
-    await t.ensureVisible(find.text('继续训练'));
-    await t.pumpAndSettle();
-    await tap(t, find.text('继续训练'));
+    await tap(t, find.byTooltip('关闭'));
     expect(finish, findsNothing);
     expect(bar, findsOneWidget);
     expect(confirm, findsNothing);
@@ -302,7 +311,7 @@ void main() {
   });
   testWidgets('关闭后持续读取失败时先恢复数据，不丢未提交草稿', (t) async {
     final log = await launch(t);
-    await tap(t, finish);
+    await tap(t, find.text('今日训练'));
     log.unavailable = true;
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();

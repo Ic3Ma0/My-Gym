@@ -63,7 +63,7 @@ void main() {
       await start(t, dark: dark);
       final rect = t.getRect(entry);
       final main = t.getRect(find.byType(SetCompletionButton));
-      expect(rect.height, 51); // 5 px gap + 46 px split bar.
+      expect(rect.height, 48);
       expect(rect.left, main.left);
       expect(rect.right, main.right);
       expect(rect.top, main.bottom);
@@ -77,8 +77,9 @@ void main() {
       );
       await t.tapAt(rect.centerRight - const Offset(3, 0));
       await t.pumpAndSettle();
-      expect(panel, findsNothing);
+      expect(panel, findsOneWidget);
       expect(log.rows, isEmpty);
+      await tap(t, find.byTooltip('关闭'));
       await t.tapAt(rect.centerLeft + const Offset(3, 0));
       await t.pumpAndSettle();
       expect(panel, findsOneWidget);

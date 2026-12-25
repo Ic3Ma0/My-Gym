@@ -8,12 +8,9 @@ class TodayTrainingCard extends StatefulWidget {
     required this.today,
     required this.onOpen,
     this.onReduce,
-    this.onFinish,
-    this.fromList = false,
   });
   final TodayTraining today;
-  final bool fromList;
-  final Future<void> Function()? onOpen, onFinish;
+  final Future<void> Function()? onOpen;
   final VoidCallback? onReduce;
 
   @override
@@ -25,12 +22,11 @@ class _TodayTrainingCardState extends State<TodayTrainingCard> {
   double? startX;
   bool open = false;
 
-  Future<void> expand({bool finish = false}) async {
-    final action = finish ? widget.onFinish : widget.onOpen;
-    if (open || action == null) return;
+  Future<void> expand() async {
+    if (open || widget.onOpen == null) return;
     open = true;
     try {
-      await action();
+      await widget.onOpen!();
     } finally {
       open = false;
     }
@@ -67,79 +63,70 @@ class _TodayTrainingCardState extends State<TodayTrainingCard> {
   );
 
   Widget summary(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final today = widget.today;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.only(top: 5),
-      child: Material(
-        color: dark ? const Color(0xff36383d) : const Color(0xff1a1b1e),
-        borderRadius: BorderRadius.circular(13),
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          height: 46,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: widget.onOpen == null ? null : expand,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: DefaultTextStyle(
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                        child: Row(
-                          spacing: 10,
-                          children: [
-                            if (!widget.fromList) const Text('今日训练'),
-                            if (today.count > 0)
-                              Text(
-                                '${widget.fromList ? '已练 ' : ''}${today.count} 组 · ${today.actual.length} 个动作',
-                              ),
-                            const Icon(
-                              Icons.keyboard_arrow_up_rounded,
-                              size: 18,
-                              color: Colors.white,
+    final radius = BorderRadius.circular(12);
+    return InkWell(
+      onTap: widget.onOpen == null ? null : expand,
+      borderRadius: radius,
+      child: SizedBox(
+        height: 48,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 2),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: colors.surfaceContainer,
+              borderRadius: radius,
+              border: Border.all(color: colors.outlineVariant, width: .8),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.monitor_heart_outlined,
+                  size: 18,
+                  color: colors.tertiary,
+                ),
+                const SizedBox(width: 8),
+                const Expanded(
+                  flex: 2,
+                  child: FittedBox(
+                    alignment: Alignment.centerLeft,
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '今日训练',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 3,
+                  child: today.count == 0
+                      ? const SizedBox.shrink()
+                      : FittedBox(
+                          alignment: Alignment.centerRight,
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '${today.count} 组 · ${today.actual.length} 个动作',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: colors.onSurfaceVariant,
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
                 ),
-              ),
-              if (!widget.fromList || widget.onFinish != null)
-                InkWell(
-                  onTap: widget.onFinish == null
-                      ? null
-                      : () => expand(finish: true),
-                  child: Container(
-                    width: MediaQuery.sizeOf(context).width <= 360 ? 80 : 88,
-                    decoration: const BoxDecoration(
-                      border: Border(left: BorderSide(color: Colors.white24)),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 9),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '结束训练',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: widget.onFinish == null
-                              ? Colors.white54
-                              : const Color(0xffecd29c),
-                        ),
-                      ),
-                    ),
-                  ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.keyboard_arrow_up_rounded,
+                  size: 20,
+                  color: colors.onSurfaceVariant,
                 ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

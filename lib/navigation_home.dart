@@ -495,7 +495,6 @@ class NavigationHomeState extends State<NavigationHome>
     List<TrainingSet> rows,
     DateTime now, {
     String? onlyExercise,
-    bool finish = false,
   }) async {
     // track() invalidates the old callbacks before the next frame is built.
     if (!identical(rows, latest)) return;
@@ -504,7 +503,6 @@ class NavigationHomeState extends State<NavigationHome>
       context,
       FloorEditor(
         currentId: current?.id,
-        finishPreview: finish,
         currentTime: widget.currentTime,
         onlyExercise: onlyExercise,
         rows: rows,
@@ -1207,7 +1205,7 @@ class NavigationHomeState extends State<NavigationHome>
                 final today = TodayTraining(rows, now);
                 if (today.count == 0) return const SizedBox.shrink();
                 // FutureBuilder retains old data while a replacement read is
-                // pending. Keep the bar's footprint but block both tap zones.
+                // pending. Keep the bar's footprint but block stale taps.
                 final ready =
                     snapshot.connectionState == ConnectionState.done &&
                     identical(rows, latest);
@@ -1218,9 +1216,6 @@ class NavigationHomeState extends State<NavigationHome>
                     child: FloorProgressBar(
                       today: today,
                       open: () => openToday(context, rows, now),
-                      finish: Workout.active(rows, now) == null
-                          ? null
-                          : () => openToday(context, rows, now, finish: true),
                     ),
                   ),
                 );

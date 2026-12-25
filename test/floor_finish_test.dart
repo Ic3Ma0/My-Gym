@@ -24,7 +24,7 @@ void main() {
   const bench = '平板杠铃卧推', other = '上斜哑铃卧推';
   final now = DateTime(2026, 12, 24, 15);
   for (final dark in [false, true]) {
-    testWidgets('Floor A 双区、返回与连续确认 dark=$dark', (t) async {
+    testWidgets('记组整条汇总、返回与连续结束 dark=$dark', (t) async {
       final size = dark ? const Size(320, 568) : const Size(393, 852);
       await t.binding.setSurfaceSize(size);
       addTearDown(() => t.binding.setSurfaceSize(null));
@@ -74,12 +74,12 @@ void main() {
         of: strip,
         matching: find.byType(InkWell),
       );
-      expect(buttons, findsNWidgets(2));
-      final left = t.getRect(buttons.first), right = t.getRect(buttons.last);
-      expect(left.right, right.left);
-      expect(right.height, greaterThanOrEqualTo(44));
+      expect(buttons, findsOneWidget);
+      expect(find.byIcon(Icons.monitor_heart_outlined), findsOneWidget);
+      final rect = t.getRect(buttons);
+      expect(rect.height, 48);
       expect(
-        right.bottom,
+        rect.bottom,
         lessThanOrEqualTo(t.getTopLeft(find.byType(WorkoutNavigation)).dy),
       );
       expect(
@@ -93,43 +93,39 @@ void main() {
       await t.pumpAndSettle();
       final draft = find.bySemanticsLabel(RegExp('记下第 3 组 · 70 kg × 8 次'));
       expect(draft, findsOneWidget);
-      expect(t.getBottomLeft(draft).dy, lessThanOrEqualTo(left.top));
-      await t.tapAt(left.centerRight - const Offset(1, 0));
-      await t.pumpAndSettle();
-      expect(find.byTooltip('训练$other'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, '结束训练'), findsOneWidget);
-      expect(find.text('确认结束'), findsNothing);
-      await t.tap(find.byTooltip('关闭'));
-      await t.pumpAndSettle();
-      for (final action in ['继续训练', '返回', '箭头', '关闭', '确认结束']) {
-        await t.tapAt(right.centerLeft + const Offset(1, 0));
-        await t.tapAt(right.center);
-        await t.pumpAndSettle();
-        expect(find.byType(FloorEditor), findsOneWidget);
-        expect(find.text('本场成绩单'), findsOneWidget);
-        expect(
-          t.getTopLeft(find.byType(BackButton)).dy,
-          greaterThanOrEqualTo(safe.top),
-        );
-        expect(find.text('2 组 · 1 个动作'), findsOneWidget);
-        expect(find.text('确认结束').hitTestable(), findsOneWidget);
-        expect(
-          t.getBottomLeft(find.text('确认结束')).dy,
-          lessThanOrEqualTo(size.height - safe.bottom),
-        );
-        if (action == '返回') {
-          await t.binding.handlePopRoute();
-        } else if (action == '箭头') {
-          await t.tap(find.byType(BackButton));
-        } else if (action == '关闭') {
-          await t.tap(find.byType(CloseButton));
+      expect(t.getBottomLeft(draft).dy, lessThanOrEqualTo(rect.top));
+      for (final action in ['左端', '右端', '上滑']) {
+        expect(find.text('结束训练'), findsNothing);
+        if (action == '上滑') {
+          await t.drag(strip, const Offset(0, -80));
         } else {
-          final point = t.getCenter(find.text(action));
+          final point = action == '左端'
+              ? rect.centerLeft + const Offset(2, 0)
+              : rect.centerRight - const Offset(2, 0);
           await t.tapAt(point);
-          if (action == '确认结束') await t.tapAt(point);
+          await t.tapAt(point);
         }
         await t.pumpAndSettle();
-        if (action != '确认结束') {
+        expect(find.byType(FloorEditor), findsOneWidget);
+        expect(find.byTooltip('训练$other'), findsOneWidget);
+        expect(find.text('本场成绩单'), findsNothing);
+        expect(find.text('确认结束'), findsNothing);
+        final finish = find.widgetWithText(FilledButton, '结束训练');
+        expect(finish.hitTestable(), findsOneWidget);
+        expect(
+          t.getBottomLeft(finish).dy,
+          lessThanOrEqualTo(size.height - safe.bottom),
+        );
+        if (action == '左端') {
+          await t.binding.handlePopRoute();
+        } else if (action == '右端') {
+          await t.tap(find.byTooltip('关闭'));
+        } else {
+          await t.tap(finish);
+          await t.tap(finish);
+        }
+        await t.pumpAndSettle();
+        if (action != '上滑') {
           expect(log.writes, 0);
           expect(log.rows, rows);
           expect((await log.todayPlan.layout(now)).order, [other, bench]);
