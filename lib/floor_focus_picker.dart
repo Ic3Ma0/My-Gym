@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'brand_theme.dart' show brandFont;
 import 'floor_focus_icon.dart';
 import 'floor_header_type.dart';
 import 'workout.dart';
@@ -304,6 +305,11 @@ class _FocusButton extends StatelessWidget {
     final reduce = MediaQuery.disableAnimationsOf(context);
     // Only the page strip uses the overview palette. The sheet shows counts.
     final strip = count == null;
+    final label = switch (focus) {
+      TrainingFocus.core => '腹部',
+      TrainingFocus.triceps || TrainingFocus.biceps => focus.label,
+      _ => '${focus.label}部',
+    };
     final ink = active && !strip ? const Color(0xff38220d) : c.onSurface;
     final fill = strip ? c.selectedFill : const Color(0xfffff5df);
     final edge = strip ? focusBorder : const Color(0xffd5a32b);
@@ -342,16 +348,20 @@ class _FocusButton extends StatelessWidget {
                   painter: FloorFocusIcon(focus, ink, active),
                   size: const Size(36, 28.8),
                 ),
-                FloorHeaderText(
-                  switch (focus) {
-                    TrainingFocus.core => '腹部',
-                    TrainingFocus.triceps ||
-                    TrainingFocus.biceps => focus.label,
-                    _ => '${focus.label}部',
-                  },
-                  14,
-                  color: ink,
-                ),
+                if (strip)
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: brandFont,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      height: 1.25,
+                      color: ink,
+                      fontFamilyFallback: const ['PingFang SC', 'sans-serif'],
+                    ),
+                  )
+                else
+                  FloorHeaderText(label, 14, color: ink),
                 if (count case final sets?)
                   Text(
                     '$sets 组',

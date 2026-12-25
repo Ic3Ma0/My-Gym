@@ -49,6 +49,7 @@ void main() {
             expect(t.takeException(), isNull);
           }
 
+          late Size dateSize;
           for (final (page, title) in [
             ('Floor', '今日训练'),
             ('Progress', '训练进展'),
@@ -57,6 +58,17 @@ void main() {
           ]) {
             await tap(find.text(page));
             expect(t.getRect(logo), mark);
+            if (page == 'Floor' || page == 'Home') {
+              final date = find.text('12月2日');
+              final box = t.getRect(date);
+              if (page == 'Floor') dateSize = box.size;
+              expect(box.size, dateSize);
+              final row = t.widget<Row>(
+                find.ancestor(of: date, matching: find.byType(Row)).first,
+              );
+              expect(row.spacing, width == 320 ? 3 : 4);
+              expect(box.overlaps(t.getRect(find.text(title))), isFalse);
+            }
             final label = find.text(title);
             expect(t.widget<Text>(label).strutStyle?.forceStrutHeight, isTrue);
             final text = t.getRect(label);

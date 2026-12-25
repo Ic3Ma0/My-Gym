@@ -19,11 +19,14 @@ void main() {
     final monthStyle = t.widget<Text>(date).style!;
     final weekStyle = t.widget<Text>(week).style!;
     expect(monthStyle.fontFamily, brandFont);
-    expect(monthStyle.fontSize, 16);
-    expect(monthStyle.fontWeight, FontWeight.w600);
+    expect(
+      monthStyle.fontSize,
+      MediaQuery.sizeOf(t.element(header)).width < 374 ? 13 : 15,
+    );
+    expect(monthStyle.fontWeight, FontWeight.w400);
     expect(monthStyle.color, colors.onSurface);
-    expect(weekStyle.fontSize, 15);
-    expect(weekStyle.fontWeight, FontWeight.w500);
+    expect(weekStyle.fontSize, monthStyle.fontSize);
+    expect(weekStyle.fontWeight, FontWeight.w400);
     expect(weekStyle.color, colors.onSurfaceVariant);
     final dot = find.descendant(
       of: find.ancestor(of: date, matching: find.byType(Row)).first,
@@ -74,6 +77,9 @@ void main() {
     final date = find.text('12月23日');
     final week = find.text('周三');
     checkDate(t);
+    final focusStyle = t.widget<Text>(find.text('胸部')).style!;
+    expect(focusStyle.fontSize, 14);
+    expect(focusStyle.fontWeight, FontWeight.w500);
     // Android must render solid glyphs independently of the rounded outline.
     for (final label in [
       title,

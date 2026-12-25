@@ -77,6 +77,14 @@ class HeaderDate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
+    final compact = MediaQuery.sizeOf(context).width < 374;
+    final style = TextStyle(
+      fontFamily: brandFont,
+      fontSize: compact ? 13 : 15,
+      fontWeight: FontWeight.w400,
+      color: c.onSurface,
+      height: 1.25,
+    );
     final weekday = '周${"一二三四五六日"[date.weekday - 1]}';
     return Semantics(
       container: true,
@@ -86,18 +94,9 @@ class HeaderDate extends StatelessWidget {
         fit: BoxFit.scaleDown,
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          spacing: 6,
+          spacing: compact ? 3 : 4,
           children: [
-            Text(
-              '${date.month}月${date.day}日',
-              style: TextStyle(
-                fontFamily: brandFont,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: c.onSurface,
-                height: 1.25,
-              ),
-            ),
+            Text('${date.month}月${date.day}日', style: style),
             SizedBox.square(
               dimension: 4,
               child: DecoratedBox(
@@ -107,16 +106,7 @@ class HeaderDate extends StatelessWidget {
                 ),
               ),
             ),
-            Text(
-              weekday,
-              style: TextStyle(
-                fontFamily: brandFont,
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                color: c.onSurfaceVariant,
-                height: 1.25,
-              ),
-            ),
+            Text(weekday, style: style.copyWith(color: c.onSurfaceVariant)),
           ],
         ),
       ),

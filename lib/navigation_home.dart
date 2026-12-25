@@ -1032,14 +1032,7 @@ class NavigationHomeState extends State<NavigationHome>
                                   ),
                           )
                         : tab == WorkoutTab.home
-                        ? Row(
-                            children: [
-                              Expanded(child: PageHeading(title)),
-                              const SizedBox(width: 8),
-                              HomeDate(now),
-                              ProfileButton(openProfile),
-                            ],
-                          )
+                        ? _HomeHeader(title, now, openProfile)
                         : PageHeading(title);
                     if (tab == WorkoutTab.home &&
                         !snapshot.hasError &&
@@ -1172,19 +1165,52 @@ class NavigationHomeState extends State<NavigationHome>
   }
 }
 
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader(this.title, this.now, this.openProfile);
+  final String title;
+  final DateTime now;
+  final VoidCallback openProfile;
+
+  @override
+  Widget build(BuildContext context) {
+    final heading = PageHeading(title);
+    final date = HomeDate(now);
+    final settings = ProfileButton(openProfile);
+    if (MediaQuery.textScalerOf(context).scale(14) > 14) {
+      return HeaderWrap(
+        children: [
+          heading,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: date),
+              settings,
+            ],
+          ),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: heading),
+        const SizedBox(width: 8),
+        date,
+        settings,
+      ],
+    );
+  }
+}
+
 class HomeDate extends StatelessWidget {
   const HomeDate(this.date, {super.key});
 
   final DateTime date;
 
   @override
-  Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: MediaQuery.sizeOf(context).width < 374 ? 92 : 121,
-        maxHeight: 42,
-      ),
-      child: HeaderDate(date),
-    );
-  }
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(
+      maxWidth: 8 * MediaQuery.textScalerOf(context).scale(15),
+    ),
+    child: HeaderDate(date),
+  );
 }

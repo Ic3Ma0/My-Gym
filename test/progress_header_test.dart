@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/brand_theme.dart';
 import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/floor_header_type.dart';
+import 'package:forty_five_lb/floor_header.dart';
 import 'package:forty_five_lb/main.dart';
 import 'package:forty_five_lb/training_history.dart';
 import 'package:forty_five_lb/training_log.dart';
@@ -60,8 +61,11 @@ void main() {
           }
 
           await tap(find.text('Floor'));
-          final logo = find.byWidgetPredicate(
-            (w) => w is Image && w.image == brandLogo && w.color == null,
+          final logo = find.descendant(
+            of: find.byType(PageHeading),
+            matching: find.byWidgetPredicate(
+              (w) => w is Image && w.image == brandLogo && w.color == null,
+            ),
           );
           final floorLogo = t.getRect(logo);
           final floorTitle = t.getRect(find.text('今日训练'));
