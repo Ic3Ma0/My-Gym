@@ -122,7 +122,9 @@ void main() {
   }
 
   Future<void> tap(WidgetTester t, String text) async {
-    final target = find.text(text);
+    final target = text == '结束训练'
+        ? find.widgetWithText(FilledButton, text)
+        : find.text(text);
     await t.ensureVisible(target);
     await t.pumpAndSettle();
     await t.tap(target);

@@ -159,7 +159,7 @@ void main() {
     }
     await swipe(t, 200);
     await tap(t, find.text('已练 1 组 · 1 个动作'));
-    await tap(t, find.text('结束训练'));
+    await tap(t, find.widgetWithText(FilledButton, '结束训练'));
     await tap(t, find.text('完成'));
     await swipe(t, -200);
     expect(find.byType(TrainingPage), findsNothing);

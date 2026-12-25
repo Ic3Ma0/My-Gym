@@ -34,6 +34,7 @@ import 'training_effects.dart';
 import 'training_log.dart';
 import 'training_overview.dart';
 import 'training_page.dart';
+import 'week/history_undo.dart';
 import 'week_view.dart';
 import 'workout.dart';
 import 'workout_navigation.dart';
@@ -70,11 +71,13 @@ class NavigationHomeState extends State<NavigationHome>
   DemoFigure? editedFigure;
   WorkoutTab tab = WorkoutTab.home;
   bool weekFromHome = false;
+  final weekUndo = HistoryUndo();
   final floorScroll = ScrollController(keepScrollOffset: false);
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     refreshTimer?.cancel();
+    weekUndo.dispose();
     floorScroll.dispose();
     super.dispose();
   }
@@ -492,12 +495,16 @@ class NavigationHomeState extends State<NavigationHome>
     List<TrainingSet> rows,
     DateTime now, {
     String? onlyExercise,
+    bool finish = false,
   }) async {
+    // track() invalidates the old callbacks before the next frame is built.
+    if (!identical(rows, latest)) return;
     final current = draft?.valid(rows, now) == true ? draft : null;
     final finished = await showFloorEditor(
       context,
       FloorEditor(
         currentId: current?.id,
+        finishPreview: finish,
         currentTime: widget.currentTime,
         onlyExercise: onlyExercise,
         rows: rows,
@@ -1143,6 +1150,7 @@ class NavigationHomeState extends State<NavigationHome>
                         else if (tab == WorkoutTab.week)
                           WeekView(
                             save: saveWeek,
+                            undo: weekUndo,
                             showHomeDuration: weekFromHome,
                             viewportHeight: viewportHeight,
                             rows: rows,
@@ -1198,9 +1206,23 @@ class NavigationHomeState extends State<NavigationHome>
                 if (rows == null) return const SizedBox.shrink();
                 final today = TodayTraining(rows, now);
                 if (today.count == 0) return const SizedBox.shrink();
-                return FloorProgressBar(
-                  today: today,
-                  open: () => openToday(context, rows, now),
+                // FutureBuilder retains old data while a replacement read is
+                // pending. Keep the bar's footprint but block both tap zones.
+                final ready =
+                    snapshot.connectionState == ConnectionState.done &&
+                    identical(rows, latest);
+                return AbsorbPointer(
+                  absorbing: !ready,
+                  child: Opacity(
+                    opacity: ready ? 1 : .5,
+                    child: FloorProgressBar(
+                      today: today,
+                      open: () => openToday(context, rows, now),
+                      finish: Workout.active(rows, now) == null
+                          ? null
+                          : () => openToday(context, rows, now, finish: true),
+                    ),
+                  ),
                 );
               },
             ),

@@ -223,15 +223,14 @@ class TrainingLog {
     List<TrainingSet> next,
   ) async {
     final known = original.map((s) => s.eventId).whereType<String>().toSet();
-    var incoming = await _checkedIncoming(original, known);
-    final removed = known.difference(
-      next.map((s) => s.eventId).whereType<String>().toSet(),
-    );
+    final proposed = next.map((s) => s.eventId).whereType<String>().toSet();
+    var incoming = await _checkedIncoming(original, known, proposed);
+    final removed = known.difference(proposed);
     if (removed.isNotEmpty) {
       await stageEventRemoval(original, removed);
       // The native inbox does not take the Dart writer lock. Revalidate the
       // staged snapshot and include events that arrived during staging.
-      incoming = await _checkedIncoming(original, known);
+      incoming = await _checkedIncoming(original, known, proposed);
     }
     final merged = [...next];
     final seen = {...known, for (final row in next) ?row.eventId};
@@ -300,12 +299,17 @@ class TrainingLog {
   Future<List<TrainingSet>> _checkedIncoming(
     List<TrainingSet> original,
     Set<String> known,
+    Set<String> proposed,
   ) async {
     final latest = await read();
     final incoming = latest
         .where((s) => s.eventId != null && !known.contains(s.eventId))
         .toList();
     if (incoming.isNotEmpty) {
+      // An undo must not replace a concurrent version of the same event.
+      if (incoming.any((row) => proposed.contains(row.eventId))) {
+        throw StateError('记录已更新，请重新打开');
+      }
       // Only inbox events may be left out of the replacement file. A native
       // event already saved by another screen invalidates this snapshot.
       final file = await _file();

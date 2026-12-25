@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'week/report.dart';
+import 'week/history_undo.dart';
 import 'week/volume.dart';
 import 'week/style.dart';
 import 'week/muscles.dart';
@@ -19,6 +20,7 @@ class WeekView extends StatefulWidget {
     this.viewportHeight,
     this.showHomeDuration = false,
     this.save,
+    this.undo,
     required this.rows,
     required this.data,
     required this.figure,
@@ -28,6 +30,7 @@ class WeekView extends StatefulWidget {
   final double? viewportHeight;
   final bool showHomeDuration;
   final SaveHistory? save;
+  final HistoryUndo? undo;
   final List<TrainingSet> rows;
   final TrainingOverview data;
   final DemoFigure figure;
@@ -39,6 +42,7 @@ class WeekView extends StatefulWidget {
 
 class _WeekViewState extends State<WeekView>
     with SingleTickerProviderStateMixin {
+  HistoryUndo? _localUndo;
   int weeksAgo = 0;
   late final offset = AnimationController(
     vsync: this,
@@ -49,6 +53,7 @@ class _WeekViewState extends State<WeekView>
 
   @override
   void dispose() {
+    _localUndo?.dispose();
     offset.dispose();
     super.dispose();
   }
@@ -156,6 +161,7 @@ class _WeekViewState extends State<WeekView>
     final month = index == 0 ? h.today : end;
     final c = Theme.of(context).colorScheme;
     final volume = WeekVolume(
+      undo: widget.undo ?? (_localUndo ??= HistoryUndo()),
       history: h,
       start: start,
       source: widget.rows,

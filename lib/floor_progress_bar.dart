@@ -10,60 +10,35 @@ import 'floor_set_card.dart';
 import 'floor_set_editor.dart';
 import 'floor_swipe_row.dart';
 import 'floor_theme.dart';
+import 'home_metrics.dart';
 import 'pose_demo.dart';
 import 'rest_notification.dart';
 import 'today_set_editor.dart';
 import 'today_training_plan.dart';
+import 'today_training_card.dart';
 import 'training_log.dart';
 import 'training_overview.dart';
 import 'workout.dart';
 
 class FloorProgressBar extends StatelessWidget {
-  const FloorProgressBar({super.key, required this.today, required this.open});
+  const FloorProgressBar({
+    super.key,
+    required this.today,
+    required this.open,
+    this.finish,
+  });
   final TodayTraining today;
-  final VoidCallback open;
+  final Future<void> Function() open;
+  final Future<void> Function()? finish;
+
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 5, 16, 0),
-    child: Material(
-      color: const Color(0xff202124),
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: open,
-        child: Container(
-          height: 46,
-          padding: const EdgeInsets.symmetric(horizontal: 13),
-          child: Row(
-            spacing: 6,
-            children: [
-              const Icon(
-                Icons.monitor_heart_outlined,
-                size: 16,
-                color: Color(0xffebcb89),
-              ),
-              Expanded(
-                child: FittedBox(
-                  alignment: Alignment.centerLeft,
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '已练 ${today.count} 组 · ${today.actual.length} 个动作',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-              const Icon(
-                Icons.chevron_right,
-                size: 16,
-                color: Color(0xffebcb89),
-              ),
-            ],
-          ),
-        ),
-      ),
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: TodayTrainingCard(
+      today: today,
+      fromList: true,
+      onOpen: open,
+      onFinish: finish,
     ),
   );
 }
@@ -128,7 +103,7 @@ Future<bool> showFloorEditor(BuildContext context, FloorEditor editor) async {
     context: context,
     isScrollControlled: true,
     enableDrag: false,
-    useSafeArea: editor.onlyExercise != null,
+    useSafeArea: editor.onlyExercise != null || editor.finishPreview,
     backgroundColor: Colors.transparent,
     showDragHandle: false,
     sheetAnimationStyle: GymDesign.sheetMotion(context),
@@ -172,11 +147,13 @@ class FloorEditor extends StatefulWidget {
     this.current,
     this.currentId,
     this.onlyExercise,
+    this.finishPreview = false,
     this.insight,
   });
   final ValueChanged<String> onSelect;
   final TodayTrainingPlan store;
   final void Function(DateTime, TodayArrangement)? onPlanned;
+  final bool finishPreview;
   final String? current, currentId, insight, onlyExercise;
   final List<TrainingSet> rows;
   final DateTime now;
@@ -701,6 +678,44 @@ class _FloorEditorState extends State<FloorEditor> {
     return visit?.id == sessionId ? visit : null;
   }
 
+  Future<List<TrainingSet>> finishVisit(List<TrainingSet> latest) async {
+    // Retrying after an interrupted acknowledgement must never write twice.
+    if (latest.any((s) => workoutKey(s) == sessionId && s.finished != null)) {
+      return latest;
+    }
+    final time = widget.currentTime();
+    final visit = Workout.active(latest, time);
+    if (visit == null ||
+        visit.id != sessionId ||
+        trainingDay(time) != today.day ||
+        trainingDay(visit.sets.last.time) != today.day) {
+      throw StateError('场次已变化');
+    }
+    final last = latest.firstWhere((r) => workoutKey(r) == sessionId);
+    final ranks = {
+      if (order.isNotEmpty)
+        for (final (i, name) in cards.indexed) name: i,
+    };
+    TrainingSet finalize(TrainingSet row) {
+      if (workoutKey(row) != sessionId) return row;
+      final rank = ranks[row.exercise];
+      final saved = rank == null ? row : row.ranked(rank);
+      return identical(row, last) ? saved.finish(time) : saved;
+    }
+
+    final committed = await widget.log.saveCorrection(
+      latest,
+      latest.map(finalize).toList(),
+    );
+    // A successful read must still verify persistence. If that read alone
+    // fails, use the committed snapshot including any merged inbox rows.
+    try {
+      return await widget.log.read();
+    } catch (_) {
+      return committed;
+    }
+  }
+
   Future<void> close({bool finish = false, String? select}) async {
     if (closing || savingPlan) return;
     FocusScope.of(context).unfocus();
@@ -741,28 +756,7 @@ class _FloorEditorState extends State<FloorEditor> {
     }
     try {
       final latest = await widget.log.read();
-      final time = widget.currentTime();
-      final visit = Workout.active(latest, time);
-      if (visit == null ||
-          visit.id != sessionId ||
-          trainingDay(time) != today.day ||
-          trainingDay(visit.sets.last.time) != today.day) {
-        throw StateError('场次已变化');
-      }
-      final last = latest.firstWhere((r) => workoutKey(r) == sessionId);
-      final ranks = {
-        if (order.isNotEmpty)
-          for (final (i, name) in cards.indexed) name: i,
-      };
-      TrainingSet finalize(TrainingSet row) {
-        if (workoutKey(row) != sessionId) return row;
-        final rank = ranks[row.exercise];
-        final saved = rank == null ? row : row.ranked(rank);
-        return identical(row, last) ? saved.finish(time) : saved;
-      }
-
-      await widget.log.saveCorrection(latest, latest.map(finalize).toList());
-      final saved = await widget.log.read();
+      final saved = await finishVisit(latest);
       final ended = Workout.group(saved).firstWhere((w) => w.id == sessionId);
       if (!ended.finished) throw StateError('结束状态未保存');
       if (!RestNotification.enabled) {
@@ -790,6 +784,7 @@ class _FloorEditorState extends State<FloorEditor> {
   Widget panel(BuildContext context, double w) {
     final c = context.floorColors;
     final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final visit = widget.finishPreview ? active : null;
     return PopScope(
       canPop:
           restorePlan == null &&
@@ -814,11 +809,126 @@ class _FloorEditorState extends State<FloorEditor> {
               ),
               child: widget.onlyExercise != null
                   ? exercisePanel(widget.onlyExercise!, w)
+                  : visit != null
+                  ? preview(visit)
                   : todayPanel(w, inset),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget preview(Workout visit) {
+    final options = widget.options;
+    final counts = visit.counts;
+    final metrics = HomeMetrics([visit], visit.sets.first.time, now);
+    return Column(
+      children: [
+        Row(
+          children: [
+            BackButton(onPressed: () => close()),
+            const Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '本场成绩单',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+            CloseButton(onPressed: () => close()),
+          ],
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
+            children: [
+              Text(
+                '${visit.sets.length} 组 · ${counts.length} 个动作',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${metrics.timing.summary} · ${metrics.volumeText(options)} ${options.unit}',
+              ),
+              for (final name in {
+                ...cards.where(counts.containsKey),
+                ...counts.keys,
+              }) ...[
+                const Divider(height: 28),
+                Row(
+                  spacing: 12,
+                  children: [
+                    if (exerciseThumbnail(name, widget.figure)
+                        case final asset?)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: ColoredBox(
+                          color: const Color(0xffeeeeed),
+                          child: Image.asset(
+                            asset,
+                            width: 44,
+                            height: 44,
+                            excludeFromSemantics: true,
+                          ),
+                        ),
+                      ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 6,
+                        children: [
+                          Text(
+                            '$name · ${counts[name]} 组',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          Wrap(
+                            spacing: 16,
+                            runSpacing: 4,
+                            children: [
+                              for (final row in visit.sets.where(
+                                (s) => s.exercise == name,
+                              ))
+                                Text(
+                                  '${options.weight(row.kg)} ${options.unit} × ${row.reps} 次',
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (error != null || planError)
+          Text(
+            error ?? '今日安排读取失败，请返回重试',
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        Row(
+          spacing: 10,
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: closing || savingPlan ? null : () => close(),
+                child: const FittedBox(child: Text('继续训练')),
+              ),
+            ),
+            Expanded(
+              child: FilledButton(
+                onPressed: closing || planning || planError
+                    ? null
+                    : () => close(finish: true),
+                child: const FittedBox(child: Text('确认结束')),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
