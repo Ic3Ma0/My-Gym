@@ -494,6 +494,8 @@ class NavigationHomeState extends State<NavigationHome>
     String? onlyExercise,
     bool finish = false,
   }) async {
+    // track() invalidates the old callbacks before the next frame is built.
+    if (!identical(rows, latest)) return;
     final current = draft?.valid(rows, now) == true ? draft : null;
     final finished = await showFloorEditor(
       context,
@@ -1200,12 +1202,23 @@ class NavigationHomeState extends State<NavigationHome>
                 if (rows == null) return const SizedBox.shrink();
                 final today = TodayTraining(rows, now);
                 if (today.count == 0) return const SizedBox.shrink();
-                return FloorProgressBar(
-                  today: today,
-                  open: () => openToday(context, rows, now),
-                  finish: Workout.active(rows, now) == null
-                      ? null
-                      : () => openToday(context, rows, now, finish: true),
+                // FutureBuilder retains old data while a replacement read is
+                // pending. Keep the bar's footprint but block both tap zones.
+                final ready =
+                    snapshot.connectionState == ConnectionState.done &&
+                    identical(rows, latest);
+                return AbsorbPointer(
+                  absorbing: !ready,
+                  child: Opacity(
+                    opacity: ready ? 1 : .5,
+                    child: FloorProgressBar(
+                      today: today,
+                      open: () => openToday(context, rows, now),
+                      finish: Workout.active(rows, now) == null
+                          ? null
+                          : () => openToday(context, rows, now, finish: true),
+                    ),
+                  ),
                 );
               },
             ),

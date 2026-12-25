@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:forty_five_lb/design_system.dart';
@@ -12,10 +14,16 @@ import 'memory_training_stores.dart';
 
 class _Log extends MemoryLog {
   int writes = 0, failures = 0;
+  Completer<List<TrainingSet>>? pending;
+  Completer<List<TrainingSet>> delayNextRead() =>
+      pending = Completer<List<TrainingSet>>();
   bool unavailable = false;
   bool interrupted = false, blocked = false;
   @override
   Future<List<TrainingSet>> read() async {
+    final delay = pending;
+    pending = null;
+    if (delay != null) return delay.future;
     if (unavailable) throw StateError('offline');
     if (writes > 0 && failures != 0) {
       failures--;
@@ -91,6 +99,109 @@ void main() {
     await tap(t, find.byTooltip('增加重量'));
     return log;
   }
+
+  Future<void> checkBlocked(WidgetTester t, Offset left, Offset right) async {
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tapAt(left);
+    await t.pump();
+    await t.tapAt(right);
+    await t.pump();
+    expect(find.byType(FloorEditor), findsNothing);
+  }
+
+  for (final interrupted in [false, true]) {
+    for (final dark in [false, true]) {
+      testWidgets('列表关闭后慢刷新拦截双区 回执异常=$interrupted 深色=$dark', (t) async {
+        final log = await launch(t, dark: dark);
+        await tap(t, find.text('Floor'));
+        final left = t.getCenter(find.text('已练 2 组 · 2 个动作'));
+        final right = t.getCenter(finish);
+        await tap(t, finish);
+        if (interrupted) {
+          log.interrupted = true;
+          await tap(t, confirm);
+          expect(find.textContaining('未能结束'), findsOneWidget);
+        } else {
+          log.rows = [log.rows.first.finish(now), log.rows.last];
+        }
+        final read = log.delayNextRead();
+        if (interrupted) {
+          await tap(t, find.byType(CloseButton));
+        } else {
+          await t.binding.handlePopRoute();
+          await t.pumpAndSettle();
+        }
+        expect(finish.hitTestable(), findsNothing);
+        await checkBlocked(t, left, right);
+        read.complete(log.rows);
+        await t.pumpAndSettle();
+        expect(confirm, findsNothing);
+        expect(finish, findsNothing);
+        expect(log.writes, interrupted ? 1 : 0);
+        await tap(t, bar);
+        expect(find.byTooltip('训练$other'), findsOneWidget);
+        expect(finish, findsNothing);
+      });
+    }
+  }
+
+  testWidgets('列表取消后延时读取失败，重试恢复两区与原草稿', (t) async {
+    final log = await launch(t);
+    await tap(t, find.text('Floor'));
+    final home = t.state<NavigationHomeState>(find.byType(NavigationHome));
+    final left = t.getCenter(find.text('已练 2 组 · 2 个动作'));
+    final right = t.getCenter(finish);
+    await tap(t, finish);
+    final read = log.delayNextRead();
+    await tap(t, find.text('继续训练'));
+    await checkBlocked(t, left, right);
+    read.completeError(StateError('offline'));
+    await t.pumpAndSettle();
+    expect(bar, findsNothing);
+    final retry = log.delayNextRead();
+    await t.tap(find.text('训练记录读取失败，点此重试'));
+    await t.pump();
+    await checkBlocked(t, left, right);
+    retry.complete(log.rows);
+    await t.pumpAndSettle();
+    await tap(t, bar);
+    expect(find.byTooltip('训练$other'), findsOneWidget);
+    await tap(t, find.byTooltip('关闭'));
+    await tap(t, finish);
+    expect(confirm, findsOneWidget);
+    await tap(t, find.text('继续训练'));
+    expect(home.draft?.kg, 70);
+    expect((await log.todayPlan.layout(now)).order, [other, bench]);
+    expect(log.writes, 0);
+  });
+
+  testWidgets('刷新同步作废旧点击，较早请求晚到不恢复已结束场次', (t) async {
+    final log = await launch(t);
+    await tap(t, find.text('Floor'));
+    final home = t.state<NavigationHomeState>(find.byType(NavigationHome));
+    final previous = t.widget<FloorProgressBar>(bar);
+    final oldRows = log.rows;
+    final first = log.delayNextRead();
+    home.reloadHistory();
+    await previous.open();
+    await previous.finish!();
+    await t.pumpAndSettle();
+    expect(find.byType(FloorEditor), findsNothing);
+    final second = log.delayNextRead();
+    home.reloadHistory();
+    await t.pump();
+    log.rows = [oldRows.first.finish(now), oldRows.last];
+    second.complete(log.rows);
+    await t.pumpAndSettle();
+    expect(finish, findsNothing);
+    first.complete(oldRows);
+    await t.pumpAndSettle();
+    expect(home.latest, same(log.rows));
+    expect(finish, findsNothing);
+    await tap(t, bar);
+    expect(finish, findsNothing);
+    expect(log.writes, 0);
+  });
 
   for (final list in [false, true]) {
     for (final dark in [false, true]) {
