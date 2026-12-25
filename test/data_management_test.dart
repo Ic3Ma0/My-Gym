@@ -33,16 +33,14 @@ void main() {
     );
     final bridge = t.binding.defaultBinaryMessenger;
     var cancel = true;
+    List<int>? exported;
     bridge.setMockMethodCallHandler(workoutChannel, (call) async {
       if (call.method == 'openData') {
-        return cancel ? null : utf8.encode(data.encode());
+        return cancel ? null : exported ?? utf8.encode(data.encode());
       }
       if (call.method == 'saveData') {
         expect(call.arguments['type'], 'json');
-        expect(
-          GymBackup.decode(utf8.decode(call.arguments['bytes'])).rows,
-          hasLength(1),
-        );
+        exported = call.arguments['bytes'] as List<int>;
         return true;
       }
       return null;
@@ -133,6 +131,46 @@ void main() {
     expect(await t.runAsync(log.read), hasLength(1));
     await tap('导出完整备份');
     await waitFor(find.text('已导出 1 组训练记录'));
+    expect(GymBackup.decode(utf8.decode(exported!)).rows, hasLength(1));
+
+    // Exercise the real export and restore isolates. Only the file picker
+    // is mocked, handing the exact saved bytes back to openData.
+    await t.runAsync(() async {
+      await log.save([
+        TrainingSet('高位下拉', 55, 8, date, workout: 'am', note: 'memo'),
+      ]);
+      final lock = File('${dir.path}/lock-sets/later.json');
+      await lock.parent.create();
+      await lock.writeAsString(
+        jsonEncode(
+          TrainingSet(
+            '高位下拉',
+            65,
+            8,
+            date.add(const Duration(hours: 1)),
+            workout: 'am',
+            eventId: 'later',
+          ),
+        ),
+      );
+    });
+    await tap('导出完整备份');
+    await waitFor(find.text('已导出 2 组训练记录'));
+    final sets = jsonDecode(utf8.decode(exported!))['data']['sets'];
+    expect(sets[0]['note'], 'memo');
+    expect(sets[1].containsKey('note'), isFalse);
+    await t.runAsync(() async {
+      await log.save(await log.read());
+      await log.save([]);
+    });
+    await tap('导入备份');
+    await waitFor(find.text('导入预览'));
+    await tap('完整恢复…');
+    await animate();
+    await tap('确认覆盖');
+    await waitFor(find.text('已恢复 2 组'));
+    final rows = await t.runAsync(log.read);
+    expect(rows!.map((s) => (s.kg, s.note)), [(65, 'memo'), (55, '')]);
     await t.pageBack();
     await animate();
     expect(find.text('女性形象'), findsOneWidget);

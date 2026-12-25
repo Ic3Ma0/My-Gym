@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
-import 'package:flutter/foundation.dart' show mergeSort;
+import 'package:flutter/foundation.dart' show mergeSort, setEquals;
 
 import 'exercise_catalog.dart';
 import 'figure_picker.dart';
@@ -39,6 +39,10 @@ class GymBackup {
   final bool collapsed;
   // Payloads keyed by machine name. Never use an imported filename for I/O.
   final Map<String, String> photos;
+
+  // Local preview metadata only. A native retry can be invisible in rows
+  // when its ID has already been saved to the log.
+  Set<String> _inbox = const {};
 
   Json get _payload => {
     'sets': rows.map((s) => s.toJson()).toList(),
@@ -152,9 +156,35 @@ class GymBackup {
       );
       // Reject missing, unknown or silently defaulted fields, even with a valid digest.
       _check(jsonEncode(result._payload) == jsonEncode(data));
+      // Only after verifying the original bytes and exact schema. Old v1
+      // exports placed notes before reading pending lock-screen events.
+      _placePendingNotes(rows);
       return result;
     } catch (_) {
       throw const FormatException('备份损坏或版本不兼容');
+    }
+  }
+
+  static void _placePendingNotes(List<TrainingSet> rows) {
+    // Log reads are stable, newest first. A displaced session note is
+    // unambiguous only if every set ahead of it could be an inbox event.
+    final latest = <String, int>{};
+    final persisted = <String>{};
+    for (final (i, row) in rows.indexed) {
+      _check(i == 0 || !row.time.isAfter(rows[i - 1].time));
+      final id = row.workout;
+      if (id == null) continue;
+      final last = latest.putIfAbsent(id, () => i);
+      if (row.note.isNotEmpty && last != i) {
+        _check(
+          rows[last].note.isEmpty &&
+              !persisted.contains(id) &&
+              rows[last].time.isAfter(row.time),
+        );
+        rows[last] = rows[last].noted(row.note);
+        rows[i] = row.noted('');
+      }
+      if (row.eventId == null) persisted.add(id);
     }
   }
 
@@ -299,6 +329,7 @@ class BackupStore {
     }
     // Resolve any interrupted removal before exporting the public plan schema.
     await log.todayPlan.layout(DateTime.now());
+    final inbox = await _inboxFiles();
     final rows = await log.read();
     // Do not silently discard fields written by a newer app.
     final stored = jsonDecode(await read(_history, '[]')) as List;
@@ -332,7 +363,7 @@ class BackupStore {
       await read(_bench, '0') == '1',
       photos,
     );
-    return GymBackup.decode(backup.encode());
+    return GymBackup.decode(backup.encode()).._inbox = inbox;
   }
 
   Future<GymBackup> previous() async =>
@@ -371,6 +402,16 @@ class BackupStore {
     await journal.delete();
   }
 
+  Future<Set<String>> _inboxFiles() async {
+    final inbox = Directory('${root.path}/lock-sets');
+    if (!await inbox.exists()) return {};
+    return {
+      await for (final item in inbox.list(followLinks: false))
+        if (item is File && item.path.endsWith('.json'))
+          'lock-sets/${item.uri.pathSegments.last}',
+    };
+  }
+
   Future<void> apply(BackupPreview preview, {required bool restore}) =>
       log.withBackupLock(() async {
         if (await _file(_journal).exists()) throw StateError('请重启以恢复上次操作');
@@ -378,11 +419,15 @@ class BackupStore {
           (restore ? preview.incoming : preview.merged).encode(),
         );
         final current = await snapshot();
+        final inbox = current._inbox;
         if (Workout.active(current.rows, DateTime.now()) != null) {
           throw StateError('请先结束当前训练');
         }
         final before = current.encode();
-        if (before != preview.local.encode()) throw StateError('本机数据已变化，请重新预览');
+        if (before != preview.local.encode() ||
+            !setEquals(inbox, preview.local._inbox)) {
+          throw StateError('本机数据已变化，请重新预览');
+        }
         if (before == next.encode()) return;
         final present = <String>[];
         for (final name in _files) {
@@ -405,22 +450,10 @@ class BackupStore {
         }
         // Retire only events that were visible in the confirmed snapshot.
         // Native writers may append unrelated events throughout this operation.
-        final events = <String>[];
-        final inbox = Directory('${root.path}/lock-sets');
-        if (await inbox.exists()) {
-          final known = current.rows
-              .map((s) => s.eventId)
-              .whereType<String>()
-              .toSet();
-          await for (final item in inbox.list(followLinks: false)) {
-            final basename = item.uri.pathSegments.last;
-            if (item is File &&
-                basename.endsWith('.json') &&
-                known.contains(basename.substring(0, basename.length - 5))) {
-              events.add('lock-sets/$basename');
-            }
-          }
-        }
+        final events = {
+          for (final row in current.rows)
+            if (row.eventId case final id?) 'lock-sets/$id.json',
+        }.intersection(inbox);
         await _atomic(
           'restore.manifest',
           utf8.encode(jsonEncode([...present, ...events])),
@@ -448,7 +481,10 @@ class BackupStore {
               await _atomic(e.key, utf8.encode(e.value));
             }
           }
-          if ((await snapshot()).encode() != next.encode()) {
+          // A new event sharing an incoming ID is hidden by log deduplication.
+          // Check filenames too, without retiring anything that arrived later.
+          if ((await snapshot()).encode() != next.encode() ||
+              !setEquals(await _inboxFiles(), inbox.difference(events))) {
             throw StateError('锁屏记录发生变化，请重新预览');
           }
           await _file(_journal).rename(_file(_previous).path);
