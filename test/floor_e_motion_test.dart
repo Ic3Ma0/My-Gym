@@ -139,7 +139,7 @@ void main() {
       await press(find.byTooltip('训练$name'));
       await press(find.text('今日训练'));
       expect(find.bySemanticsLabel('$name，今日已练 3 组，待练 1 组'), findsOneWidget);
-      await press(find.text('结束训练'));
+      await press(finish);
       expect(find.text('训练完成'), findsOneWidget);
       expect(log.rows.where((r) => r.finished != null), hasLength(1));
       await press(find.text('完成'));

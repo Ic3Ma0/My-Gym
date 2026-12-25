@@ -542,11 +542,16 @@ class TrainingPageState extends State<TrainingPage>
     readRest();
   }
 
-  Future<void> openToday(String name, String? insight) async {
+  Future<void> openToday(
+    String name,
+    String? insight, {
+    bool finish = false,
+  }) async {
     String? successor;
     final finished = await showFloorEditor(
       context,
       FloorEditor(
+        finishPreview: finish,
         rows: sets,
         now: widget.currentTime(),
         log: widget.log,
@@ -595,7 +600,7 @@ class TrainingPageState extends State<TrainingPage>
         });
         await load();
       }
-    } else {
+    } else if (!finish) {
       if (exercise == name &&
           arrangement.removed.contains(name) &&
           !sets.any(
@@ -708,11 +713,15 @@ class TrainingPageState extends State<TrainingPage>
       syncHint();
     }
 
+    final now = widget.currentTime();
     return QuickSetPanel(
       feedback: feedback,
       bodyweight: entry?.equipment == '自重',
       today: TodayTrainingCard(
-        today: TodayTraining(sets, widget.currentTime()),
+        today: TodayTraining(sets, now),
+        onFinish: !writing && Workout.active(sets, now)?.id == workoutId
+            ? () => openToday(name, insight, finish: true)
+            : null,
         onReduce: goal > 1 && goal > current.length && !writing
             ? () => adjust(goal - 1)
             : null,
