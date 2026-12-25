@@ -29,7 +29,7 @@ class HistoryDay extends StatefulWidget {
 }
 
 class _HistoryDayState extends State<HistoryDay> {
-  final collapsed = <(String, String)>{};
+  final expanded = <(String, String)>{};
   GymOptions get options => widget.history.options;
   bool get compact => MediaQuery.sizeOf(context).width <= 360;
   ColorScheme get colors => Theme.of(context).colorScheme;
@@ -233,7 +233,7 @@ class _HistoryDayState extends State<HistoryDay> {
 
   Widget exercise(String visit, String name, List<TrainingSet> sets) {
     final id = (visit, name);
-    final open = sets.length == 1 || !collapsed.contains(id);
+    final open = expanded.contains(id);
     final peak = max(1, sets.map((s) => s.reps).reduce(max));
     return Padding(
       key: ValueKey(id),
@@ -249,15 +249,13 @@ class _HistoryDayState extends State<HistoryDay> {
               child: Material(
                 color: colors.surfaceContainer,
                 child: InkWell(
-                  onTap: () => sets.length == 1
-                      ? edit(sets.first, 0, true)
-                      : setState(() {
-                          if (open) {
-                            collapsed.add(id);
-                          } else {
-                            collapsed.remove(id);
-                          }
-                        }),
+                  onTap: () => setState(() {
+                    if (open) {
+                      expanded.remove(id);
+                    } else {
+                      expanded.add(id);
+                    }
+                  }),
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 68),
                     padding: EdgeInsets.symmetric(
@@ -302,13 +300,12 @@ class _HistoryDayState extends State<HistoryDay> {
                           '${sets.length} 组',
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
-                        if (sets.length > 1)
-                          Icon(
-                            open
-                                ? Icons.keyboard_arrow_up
-                                : Icons.keyboard_arrow_down,
-                            size: 18,
-                          ),
+                        Icon(
+                          open
+                              ? Icons.keyboard_arrow_up
+                              : Icons.keyboard_arrow_down,
+                          size: 18,
+                        ),
                       ],
                     ),
                   ),
