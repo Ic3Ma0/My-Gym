@@ -41,7 +41,15 @@ with tempfile.TemporaryDirectory() as temp:
 
 # Strip trailing blanks in Three's embedded GLSL before checking in the bundle.
 engine = out/'engine.js'
-engine.write_text('\n'.join(line.rstrip(' \t') for line in engine.read_text().split('\n')))
+bundle = '\n'.join(line.rstrip(' \t') for line in engine.read_text().split('\n'))
+# Three 0.170.0 generateUUID: keep its version/variant masks and formatting.
+# Fail if a new bundler or upstream version changes the pinned initializer.
+uuid_words = ('let i=Math.random()*4294967295|0,t=Math.random()*4294967295|0,'
+              'e=Math.random()*4294967295|0,n=Math.random()*4294967295|0;')
+if bundle.count(uuid_words) != 1:
+    raise ValueError('Expected exactly one Three.js UUID initializer')
+engine.write_text(bundle.replace(
+    uuid_words, 'let [i,t,e,n]=crypto.getRandomValues(new Uint32Array(4));'))
 
 def compact(h,raw):
     # Keep the original correct-form buffers byte-for-byte, omit wrong forms.
