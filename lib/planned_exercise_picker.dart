@@ -142,7 +142,7 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
         filter(
           '器械',
           equipment,
-          widget.choices.map((e) => e.equipment),
+          widget.choices.expand((e) => e.equipmentSet),
           (v) => equipment = v,
         ),
       ],
@@ -152,7 +152,9 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
   Widget row(Exercise e) {
     final locked = widget.logged.contains(e.name);
     final chosen = locked || selected.contains(e.name);
-    final asset = exerciseThumbnail(e.name, widget.figure);
+    final asset = e.stableId == null
+        ? null
+        : exerciseThumbnail(e.name, widget.figure);
     final fallback = Icon(
       Icons.fitness_center_rounded,
       size: 24,

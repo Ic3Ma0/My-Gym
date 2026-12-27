@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'exercise_motion.dart';
+import 'motion_clips.dart';
+import 'bench_motion.dart';
 import 'bench_preferences.dart';
 import 'brand_theme.dart';
 import 'exercise_catalog.dart';
@@ -23,6 +26,7 @@ import 'today_training_plan.dart';
 import 'training_log.dart';
 import 'workout.dart';
 import 'workout_navigation.dart';
+import 'week/history_undo.dart';
 
 class TrainingPage extends StatefulWidget {
   const TrainingPage({
@@ -37,6 +41,7 @@ class TrainingPage extends StatefulWidget {
     this.onChooseNext,
     this.onHistory,
     this.plan,
+    this.historyUndo,
     this.showNavigation = false,
     this.options = const GymOptions(),
   });
@@ -52,6 +57,7 @@ class TrainingPage extends StatefulWidget {
   final String initialExercise;
   final TrainingLog log;
   final TodayTrainingPlan? plan;
+  final HistoryUndo? historyUndo;
   @override
   State<TrainingPage> createState() => TrainingPageState();
 }
@@ -264,42 +270,103 @@ class TrainingPageState extends State<TrainingPage>
   }
 
   bool wasPaused = false;
+  bool _offered = false;
+  bool _readingLock = false;
+
+  // Android's shade only takes window focus. A later pause must not
+  // overwrite an already advanced native set with this page's old draft.
+  void _offerSet() {
+    if (!options.lockLog ||
+        exercise == null ||
+        (Platform.isAndroid &&
+            (_offered ||
+                _readingLock ||
+                writing ||
+                loading ||
+                readFailed ||
+                error != null ||
+                workoutId == null)) ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    if (options.unitFor(exercise!) != '次') {
+      clearLockSet().catchError((_) {});
+      return;
+    }
+    final last = sets.where((r) => r.workout == workoutId).firstOrNull;
+    if (Platform.isAndroid && last?.finished != null) return;
+    final anchor = last?.time ?? DateTime.tryParse(workoutId!);
+    _offered = Platform.isAndroid;
+
+    workoutChannel
+        .invokeMethod('lock', {
+          if (RestNotification.enabled) ...{
+            'restSeconds': options.rest,
+            if (Platform.isAndroid) ...{
+              'limit': sessionGoals[exercise] ?? 3,
+              'anchor': anchor?.millisecondsSinceEpoch,
+            },
+            'completed': sets
+                .where((r) => r.exercise == exercise && r.workout == workoutId)
+                .length,
+            'afterGoal': hint(exercise!, afterGoal: true),
+          },
+          'exercise': exercise,
+          if (selectedEntry?.expanded == true)
+            'exerciseId': selectedEntry!.stableId,
+          'kg': kg,
+          'reps': reps,
+          'targetSets': goals[exercise] ?? 3,
+          'workout': workoutId,
+          'label':
+              '${perDumbbell(exercise!) ? '单只 ' : ''}${options.weight(kg)} ${options.unit} × $reps 次',
+        })
+        .catchError((_) => null);
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) wasPaused = true;
     if (state == AppLifecycleState.resumed) {
       setState(scheduleMidnight);
-      if (wasPaused || options.lockLog) refreshAfterLock(resuming: wasPaused);
+      final paused = wasPaused;
       wasPaused = false;
+      if (_offered) {
+        _offered = false;
+        _readOfferedSet(paused);
+      } else if (paused || options.lockLog) {
+        refreshAfterLock(resuming: paused);
+      }
+      if (!Platform.isAndroid && options.lockLog && exercise != null) {
+        clearLockSet().catchError((_) {});
+      }
       readRest();
       loadPlan();
+    } else if (state == AppLifecycleState.paused ||
+        (Platform.isAndroid && state == AppLifecycleState.inactive)) {
+      _offerSet();
     }
-    if (!options.lockLog || exercise == null) return;
-    if (state == AppLifecycleState.paused &&
-        ModalRoute.of(context)?.isCurrent == true) {
-      workoutChannel
-          .invokeMethod('lock', {
-            if (RestNotification.enabled) ...{
-              'restSeconds': options.rest,
-              'completed': sets
-                  .where(
-                    (r) => r.exercise == exercise && r.workout == workoutId,
-                  )
-                  .length,
-              'afterGoal': hint(exercise!, afterGoal: true),
-            },
-            'exercise': exercise,
-            'kg': kg,
-            'reps': reps,
-            'targetSets': goals[exercise] ?? 3,
-            'workout': workoutId,
-            'label':
-                '${perDumbbell(exercise!) ? '单只 ' : ''}${options.weight(kg)} ${options.unit} × $reps 次',
-          })
-          .catchError((_) => null);
-    } else if (state == AppLifecycleState.resumed) {
-      clearLockSet().catchError((_) {});
+  }
+
+  Future<void> _readOfferedSet(bool paused) async {
+    _readingLock = true;
+    try {
+      // The receiver and clear run on the same main looper. Read only
+      // after the old token can no longer append to the inbox.
+      await clearLockSet().catchError((_) {});
+      if (mounted) await refreshAfterLock(resuming: paused);
+    } finally {
+      _readingLock = false;
+      _offerIfHidden();
+    }
+  }
+
+  void _offerIfHidden() {
+    if (!mounted || !Platform.isAndroid) return;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      _offerSet();
     }
   }
 
@@ -374,7 +441,9 @@ class TrainingPageState extends State<TrainingPage>
   Map<String, int> get sessionGoals => {...goals, ...extraTargets};
   Exercise? get selectedEntry => options.custom.containsKey(exercise)
       ? Exercise(exercise!, options.custom[exercise]!.region, '自定义')
-      : catalog.where((e) => e.name == exercise).firstOrNull;
+      : exercise == null
+      ? null
+      : catalogEntry(exercise!);
   // Only undo successful saves made in this page, newest first.
   final _saved = <TrainingSet>[];
   TrainingSet? get undoTarget => _saved.lastOrNull;
@@ -458,14 +527,19 @@ class TrainingPageState extends State<TrainingPage>
       kg = same ? last!.kg : advice.kg;
       reps = !same && last != null && kg != last.kg
           ? options.goal.low
-          : last?.reps ?? options.goal.low;
+          : last?.reps ??
+                (options.unitFor(name) == '秒'
+                    ? 30
+                    : options.unitFor(name) == '次'
+                    ? options.goal.low
+                    : 1);
       error = null;
     });
     syncHint();
   }
 
   Future<void> persist(List<TrainingSet> next, TrainingSet? nextUndo) async {
-    if (writing) return;
+    if (writing || _readingLock || _offered) return;
     setState(() {
       writing = true;
       error = null;
@@ -537,6 +611,7 @@ class TrainingPageState extends State<TrainingPage>
       if (mounted) setState(() => error = '未能保存更改，请重试。');
     } finally {
       if (mounted) setState(() => writing = false);
+      _offerIfHidden();
     }
   }
 
@@ -566,6 +641,7 @@ class TrainingPageState extends State<TrainingPage>
     final finished = await showFloorEditor(
       context,
       FloorEditor(
+        undo: widget.historyUndo,
         rows: sets,
         now: widget.currentTime(),
         log: widget.log,
@@ -665,6 +741,9 @@ class TrainingPageState extends State<TrainingPage>
       reps,
       now,
       workout: workoutId,
+      exerciseId: selectedEntry?.expanded == true
+          ? selectedEntry!.stableId
+          : null,
       targetSets: goals[exercise!] ?? 3,
     );
     persist([s, ...sets], s);
@@ -694,7 +773,9 @@ class TrainingPageState extends State<TrainingPage>
     final goal = extraTargets[name] ?? goals[name] ?? 3;
     String? insight;
     final personalBest = best;
-    if (personalBest != null && saved != null) {
+    if (entry?.unit != null && entry!.unit != '次') {
+      insight = previous == null ? null : '上次末组 ${previous.sets.last.summary}';
+    } else if (personalBest != null && saved != null) {
       insight =
           '第 ${personalBest.visit} 次练这个动作，创下个人重量新高！\n'
           '${options.weight(personalBest.previous)} → ${options.weight(saved.kg)} ${options.unit}';
@@ -737,7 +818,11 @@ class TrainingPageState extends State<TrainingPage>
             : null,
         onOpen: writing ? null : () => openToday(name, insight),
       ),
-      bench: !exerciseMotions.containsKey(name)
+      bench:
+          entry?.equipment == '自定义' ||
+              !motionClips.containsKey(name) &&
+                  !exerciseMotions.containsKey(name) &&
+                  motionClip(name, figure) == null
           ? null
           : BenchPreferences(directory: widget.log.directory),
       figure: figure,

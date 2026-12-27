@@ -7,10 +7,7 @@
         <TextView android:id="@+id/rest_title" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end"
             android:textColor="#F1F3F6" android:textSize="15sp" android:textStyle="bold" />
-        <TextView android:id="@+id/rest_paused" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:textColor="#F1F3F6"
-            android:textSize="16sp" android:textStyle="bold" />
-        <Chronometer android:id="@+id/rest_clock" android:layout_width="wrap_content"
+        <TextView android:id="@+id/rest_clock" android:layout_width="wrap_content"
             android:layout_height="wrap_content" android:textColor="#F1F3F6"
             android:textSize="16sp" android:textStyle="bold" />
     </LinearLayout>
@@ -67,9 +64,8 @@
     </ViewFlipper>
     <ImageView android:id="@+id/rest_still" android:layout_width="match_parent"
         android:layout_height="48dp" android:scaleType="fitXY" />
-    <TextView android:id="@+id/rest_detail" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:textSize="14sp" android:textColor="#D1D2D6"
-        android:maxLines="1" android:ellipsize="end" />
+    <include layout="@layout/next_set" android:layout_width="match_parent"
+        android:layout_height="48dp" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
         android:orientation="horizontal">
         <TextView android:id="@+id/rest_minus" android:layout_width="0dp"

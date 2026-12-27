@@ -32,12 +32,14 @@ class HomeMetrics {
     ].join(' ');
   }
 
-  String volumeText(GymOptions options) {
-    final parts = options.weight(volume).split('.');
-    parts[0] = parts[0].replaceAllMapped(
-      RegExp(r'\d(?=(\d{3})+$)'),
-      (m) => '${m[0]},',
-    );
-    return parts.join('.');
-  }
+  String volumeText(GymOptions options) => formattedVolume(volume, options);
+}
+
+String formattedVolume(double volume, GymOptions options) {
+  final parts = options.weight(volume).split('.');
+  parts[0] = parts[0].replaceAllMapped(
+    RegExp(r'\d(?=(\d{3})+$)'),
+    (m) => '${m[0]},',
+  );
+  return parts.join('.');
 }

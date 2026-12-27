@@ -39,7 +39,12 @@ class ReportCard extends StatelessWidget {
     final gain = reports.where((r) => (r.change ?? 0) > 0).firstOrNull;
     final lift = record ?? gain;
     final volume = loadVolume(sets);
-    final value = volume > 0 ? options.weight(volume) : '${totalReps(sets)}';
+    final showSets = sets.any((s) => s.measured);
+    final value = volume > 0
+        ? options.weight(volume)
+        : showSets
+        ? '${sets.length}'
+        : '${totalReps(sets)}';
     final elapsed = timing.duration;
     final time = elapsed == Duration.zero
         ? '—'
@@ -49,8 +54,9 @@ class ReportCard extends StatelessWidget {
             if (elapsed.inHours > 0) '${elapsed.inHours}h',
             '${elapsed.inMinutes % 60}m',
           ].join(' ');
+    final peakSet = record?.sets.firstWhere((s) => s.kg == record.peak);
     final detail = record != null
-        ? '${options.weight(record.peak)} ${options.unit}${perDumbbell(record.name) ? "/只" : ""} × ${record.sets.firstWhere((s) => s.kg == record.peak).reps}'
+        ? '${options.weight(record.peak)} ${options.unit}${perDumbbell(record.name) ? "/只" : ""} × ${peakSet!.reps}${peakSet.measured ? ' ${peakSet.unit}' : ''}'
         : gain != null
         ? '${totalReps(gain.working(gain.previous))} → ${totalReps(gain.working(gain.sets))} 次'
         : '';
@@ -104,7 +110,11 @@ class ReportCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              volume > 0 ? "总训练量" : "总次数",
+                              volume > 0
+                                  ? "总训练量"
+                                  : showSets
+                                  ? "总组数"
+                                  : "总次数",
                               style: TextStyle(
                                 color: (export ? gold : scheme.tertiary),
                                 fontWeight: FontWeight.w600,
@@ -129,7 +139,11 @@ class ReportCard extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    volume > 0 ? options.unit : '次',
+                                    volume > 0
+                                        ? options.unit
+                                        : showSets
+                                        ? '组'
+                                        : '次',
                                     style: TextStyle(
                                       color: scheme.onSurfaceVariant,
                                       fontSize: 16,

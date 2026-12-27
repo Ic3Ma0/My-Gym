@@ -1,0 +1,6 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/set_log" android:layout_width="wrap_content"
+    android:layout_height="48dp" android:gravity="center" android:maxLines="1"
+    android:paddingStart="12dp" android:paddingEnd="12dp"
+    android:textStyle="bold" android:textColor="#EDC982" android:textSize="15dp"
+    android:text="@string/next_set" android:background="?android:attr/selectableItemBackground" />

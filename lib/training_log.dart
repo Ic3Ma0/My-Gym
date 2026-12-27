@@ -69,12 +69,21 @@ class TrainingSet {
 
   String get weight =>
       kg == kg.truncateToDouble() ? kg.toInt().toString() : kg.toString();
-  String get summary => '$weight kg × $reps 次';
+  // Only explicit IDs carry measurement semantics. Old personal names stay reps.
+  String get unit =>
+      exerciseId == null ? '次' : exerciseById(exerciseId!)?.unit ?? '次';
+  bool get supportsLoad =>
+      exerciseId == null || (exerciseById(exerciseId!)?.supportsLoad ?? true);
+  bool get measured => unit != '次';
+  String get summary =>
+      measured && kg == 0 ? '$reps $unit' : '$weight kg × $reps $unit';
+  String result(String weight, String weightUnit) =>
+      measured && kg == 0 ? '$reps $unit' : '$weight $weightUnit × $reps $unit';
 
   Map<String, Object> toJson() => {
     'exercise': exercise,
     'kg': kg,
-    'reps': reps,
+    if (measured) ...{'quantity': reps, 'measure': unit} else 'reps': reps,
     'time': time.toUtc().toIso8601String(),
     'workout': ?workout,
     if (finished != null) 'finished': finished!.toUtc().toIso8601String(),
@@ -85,20 +94,35 @@ class TrainingSet {
     if (supplemental) 'supplemental': true,
     if (note.isNotEmpty) 'note': note,
   };
-  factory TrainingSet.fromJson(Map<String, dynamic> data) => TrainingSet(
-    data['exercise'] as String,
-    (data['kg'] as num).toDouble(),
-    data['reps'] as int,
-    DateTime.parse(data['time'] as String).toLocal(),
-    workout: data['workout'],
-    finished: DateTime.tryParse(data['finished'] ?? '')?.toLocal(),
-    targetSets: data['targetSets'],
-    exerciseRank: data['exerciseRank'],
-    eventId: data['eventId'],
-    exerciseId: data['exerciseId'],
-    supplemental: data['supplemental'] == true,
-    note: data['note'] as String? ?? '',
-  );
+  factory TrainingSet.fromJson(Map<String, dynamic> data) {
+    final id = data['exerciseId'] as String?;
+    final expected = id == null ? null : exerciseById(id);
+    if (data.containsKey('measure') || data.containsKey('quantity')) {
+      if (expected == null ||
+          expected.unit == '次' ||
+          expected.unit != data['measure'] ||
+          expected.name != sourceName(data['exercise'] as String) ||
+          data.containsKey('reps')) {
+        throw const FormatException('动作与记录单位不匹配');
+      }
+    } else if (expected != null && expected.unit != '次') {
+      throw const FormatException('缺少记录单位');
+    }
+    return TrainingSet(
+      data['exercise'] as String,
+      (data['kg'] as num).toDouble(),
+      (data['quantity'] ?? data['reps']) as int,
+      DateTime.parse(data['time'] as String).toLocal(),
+      workout: data['workout'],
+      finished: DateTime.tryParse(data['finished'] ?? '')?.toLocal(),
+      targetSets: data['targetSets'],
+      exerciseRank: data['exerciseRank'],
+      eventId: data['eventId'],
+      exerciseId: data['exerciseId'],
+      supplemental: data['supplemental'] == true,
+      note: data['note'] as String? ?? '',
+    );
+  }
 }
 
 class TrainingLog {

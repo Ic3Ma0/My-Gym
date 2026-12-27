@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'bench_motion/wheel.dart';
+import 'exercise_catalog.dart';
 import 'floor_theme.dart';
 import 'set_value_stepper.dart';
 import 'workout.dart';
@@ -10,6 +11,8 @@ class FloorControls extends StatelessWidget {
     super.key,
     required this.kg,
     required this.reps,
+    this.unit = '次',
+    this.supportsLoad = true,
     required this.step,
     required this.options,
     required this.bodyweight,
@@ -20,8 +23,9 @@ class FloorControls extends StatelessWidget {
   });
   final double kg, step;
   final int reps;
+  final String unit;
   final GymOptions options;
-  final bool bodyweight;
+  final bool bodyweight, supportsLoad;
   final String weightTitle;
   final ValueChanged<double>? onWeight;
   final ValueChanged<int>? onReps;
@@ -53,39 +57,41 @@ class FloorControls extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        column(
-          '$weightTitle ${options.unit}',
-          BenchWheel(
-            key: const ValueKey('weight'),
-            label: weightTitle,
-            value: kg,
-            min: 0,
-            step: step,
-            format: (n) => bodyweight && n == 0 ? '自重' : options.weight(n),
-            onChanged: onWeight,
-            onCenter: onWeightTap,
-            paired: true,
+        if (supportsLoad) ...[
+          column(
+            '$weightTitle ${options.unit}',
+            BenchWheel(
+              key: const ValueKey('weight'),
+              label: weightTitle,
+              value: kg,
+              min: 0,
+              step: step,
+              format: (n) => bodyweight && n == 0 ? '自重' : options.weight(n),
+              onChanged: onWeight,
+              onCenter: onWeightTap,
+              paired: true,
+            ),
           ),
-        ),
-        Container(
-          width: 1,
-          height: 56,
-          margin: const EdgeInsets.symmetric(horizontal: 6),
-          color: context.floorColors.outlineVariant,
-        ),
+          Container(
+            width: 1,
+            height: 56,
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            color: context.floorColors.outlineVariant,
+          ),
+        ],
         column(
-          '次数',
+          measureLabel(unit),
           BenchWheel(
             key: const ValueKey('reps'),
-            label: '次数',
+            label: measureLabel(unit),
             value: reps.toDouble(),
             min: 1,
             format: count,
             onChanged: onReps == null ? null : update,
             paired: true,
             onCenter: () => SetValueStepper(
-              label: '次数',
-              unit: '次',
+              label: measureLabel(unit),
+              unit: unit,
               value: reps.toDouble(),
               minimum: 1,
               step: 1,

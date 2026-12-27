@@ -11,6 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WorkoutActions.clear(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // Flutter's first frame already contains the logo and owns the fade.
             splashScreen.setOnExitAnimationListener { it.remove() }
@@ -55,6 +56,7 @@ class MainActivity : FlutterActivity() {
                     return@setMethodCallHandler result.success(id)
                 }
                 "start" -> {
+                    WorkoutActions.clear(this, refresh = false)
                     RestActions.start(this, org.json.JSONObject(call.arguments as Map<*, *>))
                 }
                 "control" -> RestActions.control(this, org.json.JSONObject(call.arguments as Map<*, *>))

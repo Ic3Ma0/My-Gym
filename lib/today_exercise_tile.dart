@@ -124,7 +124,7 @@ class TodayExerciseTile extends StatelessWidget {
       button: true,
       enabled: edit != null,
       onTap: edit,
-      label: '$name，$session，第$number组，$weight × ${row.reps} 次',
+      label: '$name，$session，第$number组，$weight × ${row.reps} ${row.unit}',
       hint: '修改或删除',
       excludeSemantics: true,
       child: InkWell(
@@ -139,7 +139,7 @@ class TodayExerciseTile extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                '${row.reps}',
+                row.measured ? '${row.reps} ${row.unit}' : '${row.reps}',
                 style: const TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w600,

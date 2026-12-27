@@ -54,7 +54,7 @@ void main() {
       }
 
       void home() {
-        expect(find.text('1 h 12 m').hitTestable(), findsOneWidget);
+        expect(find.text('1 小时 13 分').hitTestable(), findsOneWidget);
         expect(find.textContaining('16s'), findsNothing);
       }
 
@@ -70,7 +70,8 @@ void main() {
       expect(find.text('第 2 场 · 23s'), findsOneWidget);
       await tap('完成');
       home();
-      await tap('1 h 12 m');
+      await tap('近 6 周');
+      await tap('查看一周训练');
       expect(find.text('一周训练'), findsOneWidget);
       const total = '近 7 天时长（估算） 1h 12m 16s';
       expect(find.text(total).hitTestable(), findsOneWidget);

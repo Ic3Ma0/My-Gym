@@ -85,7 +85,7 @@ void main() {
     expect(exerciseChoices([]).any((e) => e.name == legacyBench), isFalse);
     expect(
       all.where((e) => matchesExercise(e, '卧推', '胸部', '哑铃')).map((e) => e.name),
-      ['平板哑铃卧推', '上斜哑铃卧推'],
+      ['平板哑铃卧推', '上斜哑铃卧推', '下斜哑铃卧推', '对握哑铃卧推', '单臂哑铃卧推'],
     );
     expect(all.any((e) => matchesExercise(e, '器械推胸', '胸部', '固定器械')), isTrue);
     expect(exerciseName(' 杠铃平板卧推 '), '平板杠铃卧推');

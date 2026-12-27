@@ -124,6 +124,17 @@ class GymOptions {
         Exercise(entry.key, entry.value.region, '自定义'),
     ],
   );
+  Exercise? entry(String name) => custom.containsKey(name)
+      ? Exercise(name, custom[name]!.region, '自定义')
+      : catalogEntry(name);
+  // Only an explicit saved ID can override an existing personal name.
+  Exercise recordedEntry(TrainingSet row) =>
+      (row.exerciseId == null ? null : exerciseById(row.exerciseId!)) ??
+      entry(row.exercise) ??
+      (row.exercise == legacyBench
+          ? const Exercise(legacyBench, '胸部', '未分类')
+          : Exercise(row.exercise, '未分类', '未分类'));
+  String unitFor(String name) => entry(name)?.unit ?? '次';
   double stepFor(String name) => steps[name] ?? 5;
 }
 
@@ -253,11 +264,12 @@ LoadAdvice adviceForVisits(
   GymOptions options, {
   int goalSets = 3,
 }) {
+  if (options.unitFor(name) != '次') {
+    return LoadAdvice(visits.firstOrNull?.sets.last.kg ?? 0, '沿用上次', false);
+  }
   if (visits.isEmpty) {
     final initial =
-        options.custom[name]?.kg ??
-        catalog.where((e) => e.name == name).firstOrNull?.presetKg ??
-        0;
+        options.custom[name]?.kg ?? catalogEntry(name)?.presetKg ?? 0;
     return LoadAdvice(
       options.experience == '刚开始' && !options.custom.containsKey(name)
           ? 0

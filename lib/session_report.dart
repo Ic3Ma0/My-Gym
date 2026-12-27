@@ -5,9 +5,13 @@ int totalReps(Iterable<TrainingSet> sets) =>
     sets.fold(0, (sum, s) => sum + s.reps);
 
 int? repChange(List<TrainingSet> before, List<TrainingSet> after) {
-  if (before.isEmpty || after.isEmpty || before.last.kg != after.last.kg) {
+  if (before.isEmpty ||
+      after.isEmpty ||
+      before.last.unit != after.last.unit ||
+      before.last.kg != after.last.kg) {
     return null;
   }
+  if (after.last.measured) return after.last.reps - before.last.reps;
   final kg = after.last.kg;
   final old = before.where((s) => s.kg == kg);
   final current = after.where((s) => s.kg == kg);
@@ -26,6 +30,12 @@ String setLine(List<TrainingSet> sets, GymOptions options) {
       reps.add(sets[i++].reps);
     }
     final load = kg == 0 ? '无负重' : '${options.weight(kg)} ${options.unit}';
+    if (sets.first.measured) {
+      groups.add(
+        '${kg == 0 ? "" : "$load × "}${reps.join(" / ")} ${sets.first.unit}',
+      );
+      continue;
+    }
     groups.add('$load × ${reps.join(' / ')}');
   }
   return groups.join('  ·  ');
@@ -37,7 +47,7 @@ class LiftReport {
   final bool best;
   final LoadAdvice? next;
   String get name => sets.first.exercise;
-  int? get change => repChange(previous, sets);
+  int? get change => sets.last.measured ? null : repChange(previous, sets);
   double get peak => sets.map((s) => s.kg).reduce((a, b) => a > b ? a : b);
   List<TrainingSet> working(List<TrainingSet> rows) =>
       rows.where((s) => s.kg == sets.last.kg).toList();
@@ -68,7 +78,9 @@ class LiftReport {
           current,
           last?.sets ?? [],
           best,
-          single ? loadAdvice(name, [...past, ...current], options) : null,
+          single && !current.last.measured
+              ? loadAdvice(name, [...past, ...current], options)
+              : null,
         ),
       );
     }
@@ -76,8 +88,9 @@ class LiftReport {
   }
 }
 
-double loadVolume(Iterable<TrainingSet> sets) =>
-    sets.fold<double>(0, (sum, s) => sum + s.kg * s.reps);
+double loadVolume(Iterable<TrainingSet> sets) => sets
+    .where((s) => !s.measured)
+    .fold<double>(0, (sum, s) => sum + s.kg * s.reps);
 
 String sessionTarget(
   List<TrainingSet> last,

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'bench_motion.dart';
 import 'exercise_catalog.dart';
 import 'exercise_motion.dart';
+import 'motion_clips.dart';
 import 'figure_picker.dart';
 import 'floor_theme.dart';
 import 'pose_demo.dart';
@@ -68,8 +69,10 @@ class _ExerciseGuideState extends State<ExerciseGuide> {
   Widget build(BuildContext context) {
     final e = widget.exercise;
     final interactive =
+        motionClip(e.name, widget.figure) != null ||
+        motionClips.containsKey(e.name) ||
         exerciseMotions.containsKey(e.name) &&
-        (widget.figure == DemoFigure.male || benchAngle(e.name) != null);
+            (widget.figure == DemoFigure.male || benchAngle(e.name) != null);
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('动作指导')),
@@ -92,7 +95,15 @@ class _ExerciseGuideState extends State<ExerciseGuide> {
             if (!state.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
-            final guide = state.requireData[e.name];
+            final guide =
+                state.requireData[e.name] ??
+                (e.expanded
+                    ? GuideText(
+                        e.details!.primaryMuscle,
+                        const [],
+                        e.aliases.first,
+                      )
+                    : null);
             if (guide == null) return const Center(child: Text('这个动作暂时没有指导。'));
             return Align(
               alignment: Alignment.topCenter,
@@ -142,7 +153,22 @@ class _ExerciseGuideState extends State<ExerciseGuide> {
                         ),
                     ] else if (poseDemos[e.name] case final demo?)
                       PoseDemo(demo: demo, figure: widget.figure),
-                    if (interactive || !poseDemos.containsKey(e.name)) ...[
+                    if (e.expanded) ...[
+                      if (!interactive) const Text('当前形象暂无演示，仍可正常记录。'),
+                      const SizedBox(height: 16),
+                      Text('记录方式', style: theme.textTheme.titleLarge),
+                      Text(
+                        '${e.supportsLoad ? "重量 × " : ""}${measureLabel(e.unit)}',
+                      ),
+                      if (e.details!.secondaryMuscles.isNotEmpty)
+                        Text('协同肌群 · ${e.details!.secondaryMuscles.join("、")}'),
+                      if (e.details!.additionalEquipment.isNotEmpty)
+                        Text(
+                          '还需 · ${e.details!.additionalEquipment.join("、")}',
+                        ),
+                      Text(e.aliases[1], style: theme.textTheme.bodySmall),
+                    ] else if (interactive ||
+                        !poseDemos.containsKey(e.name)) ...[
                       if (interactive) const SizedBox(height: 16),
                       Text('动作步骤', style: theme.textTheme.titleLarge),
                       for (final (index, step) in guide.steps.indexed)

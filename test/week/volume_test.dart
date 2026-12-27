@@ -76,6 +76,8 @@ void main() {
       row(21, 100, 10),
     ]);
     expect(find.text('12,760'), findsOneWidget);
+    expect(find.text('12/30–1/2'), findsOneWidget);
+    expect(find.text('12/23–26'), findsOneWidget);
     expect(find.text('较上周同期 -26.5%'), findsOneWidget);
     expect(find.text('约10'), findsNothing);
     expect(find.text('小时'), findsNothing);
@@ -117,7 +119,7 @@ void main() {
 
   testWidgets('磅按合计换算，零负重保留组数，零基数及空周不显示百分比', (t) async {
     await mount(t, [row(2, 10, 3), row(26, 0, 8)], pounds: true);
-    expect(find.text('本周容量 · lb'), findsOneWidget);
+    expect(find.text('自然周容量 · lb'), findsOneWidget);
     expect(find.text('66.1'), findsOneWidget);
     expect(find.text('上周同期容量为 0'), findsOneWidget);
     expect(find.textContaining('%'), findsNothing);

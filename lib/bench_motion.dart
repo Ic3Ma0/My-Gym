@@ -5,12 +5,27 @@ import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'bench_motion/controls.dart';
+import 'brand_theme.dart' show gold;
 import 'exercise_motion.dart';
 import 'figure_picker.dart';
 import 'floor_theme.dart';
+import 'motion_clips.dart';
+import 'expanded_motion.dart';
+import 'exercise_catalog.dart';
 import 'pose_demo.dart';
 
 int? benchAngle(String name) => exerciseMotions[name]?.demoAngle;
+
+String? motionClip(String name, DemoFigure figure) {
+  final extra = expandedMotion[sourceName(name)];
+  if (extra != null) {
+    final available = figure == DemoFigure.male ? extra.$2 : extra.$3;
+    return available ? extra.$1 : null;
+  }
+  final excluded = motionExceptions[name];
+  if (excluded == 'both' || excluded == figure.name) return null;
+  return motionClips[name];
+}
 
 class BenchMotion extends StatefulWidget {
   const BenchMotion({
@@ -40,22 +55,30 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
   bool covered = false;
   bool get running => !covered && playing == true;
   bool slow = false;
+  bool legacy = false;
+  String? get clip => legacy ? null : motionClip(widget.name, widget.figure);
+  bool get hasLegacy =>
+      exerciseMotions.containsKey(widget.name) &&
+      widget.figure == DemoFigure.male;
   MotionSpec get motion => exerciseMotions[widget.name]!;
-  double get initialYaw => switch (motion.family) {
-    'pull' || 'row' => 2.28,
-    'rdl' => 1.02,
-    _ => .56,
-  };
+  double get initialYaw => clip != null
+      ? 0
+      : switch (exerciseMotions[widget.name]?.family) {
+          'pull' || 'row' => 2.28,
+          'rdl' => 1.02,
+          _ => .56,
+        };
   late double degrees = (benchAngle(widget.name) ?? 0).toDouble();
   Color? surface;
   bool light = false;
   bool reducedMotion = false;
   late double yaw = initialYaw;
-  double pitch = .30, zoom = 1, startZoom = 1;
+  double get initialPitch => clip != null ? 0 : .30;
+  late double pitch = initialPitch;
+  double zoom = 1, startZoom = 1;
   int pointers = 0;
   bool get supported =>
-      exerciseMotions.containsKey(widget.name) &&
-      widget.figure == DemoFigure.male &&
+      (clip != null || hasLegacy) &&
       WebViewPlatform.instance != null &&
       !failed;
   @override
@@ -128,7 +151,14 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
   void fallback() {
     if (!mounted) return;
     release();
-    setState(() => failed = true);
+    if (clip != null && hasLegacy) {
+      legacy = true;
+      yaw = initialYaw;
+      pitch = initialPitch;
+      if (active) load();
+    } else {
+      setState(() => failed = true);
+    }
   }
 
   Future<void> load() async {
@@ -149,6 +179,12 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
               fallback();
             case 'load':
               try {
+                if (clip case final id?) {
+                  await w.runJavaScript(
+                    "startMotion('$id','${widget.figure.name}',$degrees,$running,${gold.toARGB32() & 0xffffff})",
+                  );
+                  return;
+                }
                 // WKWebView restricts local file reads to the HTML directory.
                 // Share Home's trusted bundled mesh without duplicating its bytes.
                 final mesh = await rootBundle.loadString(
@@ -170,7 +206,11 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
         },
       );
       if (web != w) return;
-      await w.loadFlutterAsset('assets/bench-motion/index.html');
+      await w.loadFlutterAsset(
+        clip != null
+            ? 'assets/motion-b/index.html'
+            : 'assets/bench-motion/index.html',
+      );
     } catch (_) {
       if (web == instance && active) fallback();
     }
@@ -191,9 +231,19 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
   @override
   void didUpdateWidget(BenchMotion oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.name != widget.name || oldWidget.figure != widget.figure) {
+      release();
+      failed = legacy = false;
+      degrees = (benchAngle(widget.name) ?? 0).toDouble();
+      yaw = initialYaw;
+      pitch = initialPitch;
+      zoom = 1;
+      slow = false;
+      if (active && supported) load();
+    }
     if (oldWidget.fullscreen && !widget.fullscreen) {
       yaw = initialYaw;
-      pitch = .30;
+      pitch = initialPitch;
       zoom = 1;
       send();
     }
@@ -204,7 +254,7 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
       degrees = (benchAngle(widget.name) ?? 0).toDouble();
       yaw = initialYaw;
       slow = false;
-      pitch = .30;
+      pitch = initialPitch;
       zoom = 1;
     });
     send();
@@ -213,6 +263,15 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (!supported) {
+      if (!poseDemos.containsKey(widget.name)) {
+        final asset = exerciseThumbnail(widget.name, widget.figure);
+        return SizedBox(
+          height: widget.canvasHeight ?? 200,
+          child: asset == null
+              ? const Center(child: Text('当前形象暂无演示'))
+              : Image.asset(asset, fit: BoxFit.contain),
+        );
+      }
       return PoseDemo(
         demo: poseDemos[widget.name]!,
         figure: widget.figure,
@@ -267,7 +326,7 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
                 } else {
                   yaw -= e.focalPointDelta.dx * .012;
                   pitch = (pitch + e.focalPointDelta.dy * .01).clamp(
-                    widget.fullscreen ? -1.45 : .03,
+                    widget.fullscreen || clip != null ? -1.45 : .03,
                     1.45,
                   );
                 }

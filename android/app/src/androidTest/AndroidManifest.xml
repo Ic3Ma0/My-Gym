@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <instrumentation android:name="review.RestDeliveryTest" android:targetPackage="app.fortyfivelb.forty_five_lb"/>
+  <instrumentation android:name="review.NextSetTest" android:targetPackage="app.fortyfivelb.forty_five_lb"/>
+</manifest>

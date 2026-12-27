@@ -1,9 +1,8 @@
-import 'package:flutter/rendering.dart' show RenderBaseline;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/floor_progress_bar.dart';
-import 'package:forty_five_lb/home_muscles.dart';
+import 'package:forty_five_lb/home_trend.dart';
 import 'package:forty_five_lb/home_overview.dart';
 import 'package:forty_five_lb/main.dart';
 import 'package:forty_five_lb/muscle_map.dart';
@@ -76,7 +75,7 @@ void main() {
       (320.0, 640.0, 24.0, 16.0),
       (320.0, 568.0, 20.0, 16.0),
     ]) {
-      testWidgets('Home 安全区和目标布局 $width × $height $mode', (t) async {
+      testWidgets('Home 安全区和总览布局 $width × $height $mode', (t) async {
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = Size(width, height);
         t.view.padding = FakeViewPadding(top: top, bottom: bottom);
@@ -105,37 +104,22 @@ void main() {
         for (final item in [find.byType(HomeDate), find.text('My Gym')]) {
           expect(t.getCenter(item).dy, closeTo(gear.center.dy, .01));
         }
-        final values = t
-            .renderObjectList<RenderBaseline>(find.byType(Baseline))
-            .map((b) => b.localToGlobal(Offset(0, b.baseline)).dy)
-            .toList();
-        expect(values, hasLength(3));
-        expect(values, everyElement(closeTo(values.first, .01)));
-        final map = t.getRect(find.byType(BodyMap));
-        expect(map.center.dx, closeTo(width / 2, .01));
-        expect(map.bottom, lessThan(t.getTopLeft(find.text('下次目标')).dy));
+        expect(find.byType(BodyMap), findsNothing);
+        expect(find.text('下次目标'), findsNothing);
         final button = t.getRect(find.widgetWithText(FilledButton, '开始训练'));
         expect(button.bottom, lessThanOrEqualTo(height - bottom - 60));
         expect(find.text('开始训练').hitTestable(), findsOneWidget);
         if (empty) {
-          expect(find.text('还没有训练记录'), findsOneWidget);
-          expect(find.byType(LinearProgressIndicator), findsNothing);
+          expect(find.text('从第一个动作开始'), findsOneWidget);
+          expect(find.text('累计训练'), findsNothing);
         } else {
-          expect(find.text('1 h 5 m'), findsOneWidget);
-          expect(find.text('5 kg'), findsOneWidget);
-          expect(find.text('24 / 36 次'), findsOneWidget);
-          final progress = find.byType(LinearProgressIndicator);
-          expect(t.widget<LinearProgressIndicator>(progress).value, 2 / 3);
-          final track = t.getRect(progress);
-          expect(track.width, greaterThan(width * .8));
-          expect(
-            track.top,
-            greaterThan(t.getBottomLeft(find.text('24 / 36 次')).dy),
-          );
-          expect(track.bottom, lessThan(button.top));
-          await tap(t, '下次目标');
-          expect(find.text('24/36 次'), findsOneWidget);
-          await t.tap(find.byType(CloseButton));
+          expect(find.text('1 小时 5 分'), findsOneWidget);
+          expect(find.text('120 kg'), findsWidgets);
+          expect(find.text('1 天'), findsOneWidget);
+          expect(find.byType(HomeTrend), findsNothing);
+          await tap(t, '全部记录');
+          expect(find.text('训练月历'), findsOneWidget);
+          await t.pageBack();
           await t.pumpAndSettle();
           expect(find.text('开始训练').hitTestable(), findsOneWidget);
         }
@@ -144,9 +128,7 @@ void main() {
   }
 
   for (final active in [false, true]) {
-    testWidgets('常规屏${active ? "继续" : "开始"}训练紧邻底栏，单个正面人物居中等比放大且日历独立留白', (
-      t,
-    ) async {
+    testWidgets('常规屏${active ? "继续" : "开始"}训练紧邻底栏，保留日历和首组引导', (t) async {
       await t.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => t.binding.setSurfaceSize(null));
       final now = DateTime.now();
@@ -165,32 +147,14 @@ void main() {
       final button = t.getRect(find.widgetWithText(FilledButton, action));
       final bar = t.getRect(find.byType(NavigationBar));
       expect(bar.top - button.bottom, inInclusiveRange(12, 28));
-      final map = t.getRect(find.byType(BodyMap));
-      expect(map.height, inInclusiveRange(active ? 325 : 365, 405));
-      final figures = find.descendant(
-        of: find.byType(BodyMap),
-        matching: find.byType(AspectRatio),
-      );
-      expect(figures, findsOneWidget);
-      expect(t.widget<BodyMap>(find.byType(BodyMap)).frontOnly, isTrue);
-      expect(t.getSize(figures).aspectRatio, closeTo(.412, .001));
+      expect(find.byType(BodyMap), findsNothing);
+      final title = find.text(active ? '今日训练' : '从第一个动作开始');
       expect(
-        t.getCenter(figures).dx,
-        closeTo(t.getCenter(find.byType(HomeMuscles)).dx, 1),
+        t.getTopLeft(title).dy,
+        greaterThan(t.getBottomLeft(find.text('今天')).dy),
       );
-      expect(find.bySemanticsLabel('展开全身肌群图').hitTestable(), findsOneWidget);
-      final today = t.getRect(find.text('今天'));
-      expect(
-        map.top - t.getBottomLeft(find.text('My Gym')).dy,
-        greaterThan(40),
-      );
-      expect(today.top, greaterThan(t.getBottomLeft(find.text('容量')).dy));
-      expect(map.top, greaterThan(today.bottom));
-      expect(button.top, greaterThan(map.bottom));
-      final target = t.getRect(find.text('下次目标'));
-      expect(map.center.dx, closeTo(195, .01));
-      expect(target.top, greaterThan(map.bottom));
-      expect(target.bottom, lessThan(button.top));
+      expect(button.top, greaterThan(t.getBottomLeft(title).dy));
+      expect(find.text('累计训练'), active ? findsOneWidget : findsNothing);
       expect(find.text('今天').hitTestable(), findsOneWidget);
     });
   }
@@ -313,13 +277,8 @@ void main() {
       expect(label.fontFamily, 'Manrope');
       expect(label.fontWeight, FontWeight.w700);
     }
-    final count = (t.widget<Text>(find.text('0 次训练')).textSpan! as TextSpan)
-        .children!
-        .first
-        .style!;
-    expect(count.fontFamily, 'Barlow');
-    expect(count.fontWeight, FontWeight.w800);
-    expect(find.text('还没有训练记录'), findsOneWidget);
+    expect(find.text('从第一个动作开始'), findsOneWidget);
+    expect(find.text('累计训练'), findsNothing);
     expect(find.text('从第一组开始'), findsNothing);
     expect(find.textContaining('天有记录'), findsNothing);
     expect(find.text('最近突破'), findsNothing);
@@ -353,6 +312,66 @@ void main() {
     await tap(t, 'Home');
     expect(find.text('开始训练'), findsOneWidget);
     expect(gym.options.floorSelection, isEmpty);
+  });
+
+  testWidgets('首次开始、首组、继续加组和返回 Home 即时刷新', (t) async {
+    final log = await launch(
+      t,
+      MemoryGym()..options = const GymOptions(rest: 0),
+      [],
+    );
+    await tap(t, '开始训练');
+    await tap(t, '胸部');
+    await tap(t, '应用选择（1）');
+    await tap(t, '平板杠铃卧推');
+    for (final i in [1, 2]) {
+      await t.tap(find.bySemanticsLabel(RegExp('记下第 $i 组')));
+      await t.pumpAndSettle();
+      await tap(t, 'Home');
+      expect(log.rows, hasLength(i));
+      expect(find.text('今日训练'), findsOneWidget);
+      expect(find.textContaining('已完成 $i 组'), findsOneWidget);
+      expect(find.text('1 天'), findsOneWidget);
+      expect(find.text('${20 * 8 * i} kg'), findsOneWidget);
+      expect(find.byType(HomeTrend), findsNothing);
+      if (i == 1) await tap(t, '进行中');
+    }
+  });
+
+  testWidgets('已有待练安排从首页开始后仍能打开，不计入累计', (t) async {
+    final log = await launch(t, MemoryGym(), []);
+    final now = DateTime.now();
+    await log.todayPlan.save(trainingDay(now), {'平板哑铃卧推'});
+    await tap(t, '开始训练');
+    await tap(t, '胸部');
+    await tap(t, '应用选择（1）');
+    await tap(t, '平板杠铃卧推');
+    await tap(t, '今日训练');
+    expect(find.bySemanticsLabel(RegExp('平板哑铃卧推，今日已练 0 组')), findsOneWidget);
+    expect(log.rows, isEmpty);
+    expect((await log.todayPlan.layout(now)).names, {'平板哑铃卧推'});
+  });
+
+  testWidgets('训练中每组更新七天、环比和累计，返回后仍保留本场', (t) async {
+    final now = DateTime.now();
+    final log = await launch(
+      t,
+      MemoryGym()..options = const GymOptions(rest: 0),
+      [
+        TrainingSet('平板杠铃卧推', 20, 8, now, workout: now.toIso8601String()),
+        TrainingSet('平板杠铃卧推', 20, 8, now.subtract(const Duration(days: 8))),
+      ],
+    );
+    expect(find.text('较前 7 天持平'), findsOneWidget);
+    await tap(t, '继续训练');
+    await t.tap(find.bySemanticsLabel(RegExp('记下第 2 组')));
+    await t.pumpAndSettle();
+    await tap(t, 'Home');
+    expect(log.rows, hasLength(3));
+    expect(find.text('320 kg'), findsOneWidget);
+    expect(find.text('480 kg'), findsOneWidget);
+    expect(find.text('较前 7 天 ↑ 100.0%'), findsOneWidget);
+    expect(find.text('继续训练'), findsOneWidget);
   });
 
   testWidgets('历史主练部位可选，取消不保存，确认后进入 Floor', (t) async {
@@ -394,7 +413,7 @@ void main() {
     });
   }
 
-  testWidgets('磅制重量、肌群及继续训练均来自记录，速记和首页可切换各页', (t) async {
+  testWidgets('磅制重量、趋势及继续训练均来自记录，速记和首页可切换各页', (t) async {
     await t.binding.setSurfaceSize(const Size(320, 667));
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.runAsync(() async {
@@ -408,17 +427,16 @@ void main() {
       TrainingSet('高位下拉', 25, 9, now, workout: now.toUtc().toIso8601String()),
       TrainingSet('高位下拉', 20, 8, now.subtract(const Duration(days: 10))),
     ]);
-    expect(find.text('训练中 · 1 组'), findsOneWidget);
+    expect(find.text('较前 7 天 ↑ 40.6%'), findsOneWidget);
     expect(find.textContaining('上次 ·'), findsNothing);
     expect(find.textContaining('天前'), findsNothing);
-    expect(find.text('高位下拉  ·  55.1 lb × 9 次'), findsOneWidget);
+    expect(find.text('496 lb'), findsOneWidget);
     expect(find.text('最近突破'), findsNothing);
     expect(find.text('近 7 天 · 1 次'), findsNothing);
     expect(find.text('下一个目标'), findsNothing);
     expect(find.text('训练中，结束后更新目标。'), findsNothing);
-    final map = t.widget<BodyMap>(find.byType(BodyMap));
-    expect(map.figure, DemoFigure.female);
-    expect(map.counts, {Muscle.back: 1, Muscle.biceps: .5});
+    expect(find.byType(HomeTrend), findsOneWidget);
+    expect(find.text('848.8 lb'), findsOneWidget);
     expect(find.textContaining('继续 ·'), findsNothing);
     await tap(t, '继续训练');
     expect(
@@ -443,7 +461,9 @@ void main() {
     await t.binding.setSurfaceSize(null);
     await t.pumpAndSettle();
     await tap(t, 'Home');
-    await tap(t, '近 7 天');
+    await tap(t, '近 6 周');
+    expect(find.text('352.7 lb'), findsOneWidget);
+    await tap(t, '查看一周训练');
     expect(find.text('一周训练'), findsOneWidget);
     await tap(t, 'Home');
     await tap(t, 'Progress');
@@ -527,7 +547,7 @@ void main() {
     expect(find.textContaining('上次'), findsNothing);
     expect(find.textContaining('天前'), findsNothing);
     expect(find.textContaining('二头'), findsNothing);
-    expect(find.bySemanticsLabel(RegExp('训练部位：.*二头')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('截止的 7 天，320 kg')), findsOneWidget);
     final gear = find.byTooltip('个人中心');
     expect(find.byIcon(Icons.person_outline_rounded), findsNothing);
     expect(find.byIcon(Icons.settings_outlined), findsOneWidget);

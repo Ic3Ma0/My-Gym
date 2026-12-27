@@ -74,12 +74,12 @@ class DayFocus {
       label = '';
       return;
     }
-    for (final c in muscleContributions(sets, options)) {
-      if (!c.primary) continue;
-      final focus = c.muscle.floorFocus;
-      groups[c.set.exercise] = focus;
+    for (final row in sets) {
+      final focus = exerciseFocus(options.recordedEntry(row));
+      if (focus == null) continue;
+      groups[row.exercise] = focus;
       weights[focus] = (weights[focus] ?? 0) + 1;
-      names[c.set.exercise] = (names[c.set.exercise] ?? 0) + 1;
+      names[row.exercise] = (names[row.exercise] ?? 0) + 1;
     }
     for (final name in names.keys) {
       final score = weights[groups[name]]!;
@@ -100,18 +100,29 @@ class DayFocus {
 
 class WeekMuscles {
   WeekMuscles(List<TrainingSet> rows, GymOptions options) {
+    for (final row in rows) {
+      final focus = exerciseFocus(options.recordedEntry(row));
+      if (focus == null) continue;
+      final group = groups[focus]!;
+      group.primary++;
+      group.days.add(trainingDay(row.time));
+      (group.exercises[row.exercise] ??= []).add((set: row, primary: true));
+    }
     for (final c in muscleContributions(rows, options)) {
       final n = c.primary ? 1.0 : .5;
       final m = c.muscle;
       counts[m] = (counts[m] ?? 0) + n;
       final group = groups[m.floorFocus]!;
-      if (c.primary) {
-        group.primary++;
-      } else {
-        group.secondary += .5;
+      if (c.primary ||
+          exerciseFocus(options.recordedEntry(c.set)) == m.floorFocus) {
+        continue;
       }
+      group.secondary += .5;
       group.days.add(trainingDay(c.set.time));
-      (group.exercises[c.set.exercise] ??= []).add(c);
+      (group.exercises[c.set.exercise] ??= []).add((
+        set: c.set,
+        primary: false,
+      ));
     }
   }
   final counts = <Muscle, double>{};
@@ -130,8 +141,7 @@ class RegionStats {
   double secondary = 0;
   double get total => primary + secondary;
   final days = <DateTime>{};
-  final exercises =
-      <String, List<({TrainingSet set, Muscle muscle, bool primary})>>{};
+  final exercises = <String, List<({TrainingSet set, bool primary})>>{};
 }
 
 extension Minutes on ReportHistory {

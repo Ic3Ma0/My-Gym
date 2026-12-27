@@ -70,10 +70,33 @@ class WeekVolume extends StatelessWidget {
       height: 1.35,
       color: c.onSurfaceVariant,
     );
+    String period(int offset) {
+      final first = shiftDay(start, offset);
+      final last = shiftDay(past.last, offset);
+      if (first == last) return shortDate(first);
+      return '${shortDate(first)}–${first.month == last.month ? last.day : shortDate(last)}';
+    }
+
+    final compact = MediaQuery.sizeOf(context).width <= 360;
+    Widget dated(String label, int offset) {
+      final parts = [
+        Text(label, style: caption),
+        Text(period(offset), style: caption),
+      ];
+      if (compact || MediaQuery.textScalerOf(context).scale(12) > 14) {
+        return Wrap(spacing: 6, children: parts);
+      }
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(spacing: 6, children: parts),
+      );
+    }
+
     final metrics = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('本周容量 · ${history.options.unit}', style: caption),
+        dated('自然周容量 · ${history.options.unit}', 0),
         scaled(
           format(value),
           alignment: Alignment.centerLeft,
@@ -84,7 +107,7 @@ class WeekVolume extends StatelessWidget {
             height: 1.12,
           ),
         ),
-        scaled(comparison, style: caption, alignment: Alignment.centerLeft),
+        dated(comparison, -7),
       ],
     );
     final chart = ExcludeSemantics(
@@ -108,7 +131,6 @@ class WeekVolume extends StatelessWidget {
         ],
       ),
     );
-    final compact = MediaQuery.sizeOf(context).width <= 360;
     final action = Text(
       '按天看 ›',
       style: TextStyle(
@@ -297,25 +319,16 @@ class WeekVolume extends StatelessWidget {
                     ),
                   ),
                   if (day != null)
-                    ListenableBuilder(
-                      listenable: undo,
-                      builder: (_, _) {
-                        final entry = undo.latest(day);
-                        if (entry == null) return const SizedBox.shrink();
-                        return HistoryUndoBar(
-                          entry: entry,
-                          onUndo: busy
-                              ? null
-                              : () {
-                                  if (!busy && undo.latest(day) == entry) {
-                                    commit(
-                                      entry.restore(snapshot),
-                                      restore: entry,
-                                    );
-                                  }
-                                },
-                        );
-                      },
+                    HistoryUndoSlot(
+                      undo: undo,
+                      day: day,
+                      onUndo: busy
+                          ? null
+                          : (entry) {
+                              if (!busy) {
+                                commit(entry.restore(snapshot), restore: entry);
+                              }
+                            },
                     ),
                 ],
               ),

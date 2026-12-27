@@ -2,6 +2,11 @@ package app.fortyfivelb.forty_five_lb
 
 // JVM smoke test. Run main with the debug classes and android.jar on the classpath.
 fun main() {
+    check(!RestReminder.timely(999, 1000))
+    check(RestReminder.timely(1000, 1000))
+    check(RestReminder.timely(3000, 1000))
+    check(!RestReminder.timely(3001, 1000))
+    check(!RestReminder.timely(7000, 1000))
     // A late tick must jump directly to the elapsed second, even after sleep.
     for ((left, elapsed) in listOf(90_000L to 0, 66_000L to 24, 44_999L to 45,
         30_000L to 60, 0L to 90, -2_300L to 90)) {

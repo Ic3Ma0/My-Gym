@@ -66,7 +66,7 @@ class _FloorSetsState extends State<FloorSets> {
 
   String result(TrainingSet set) {
     final options = widget.data.options;
-    return '${options.weight(set.kg)} ${options.unit} × ${set.reps} 次';
+    return set.result(options.weight(set.kg), options.unit);
   }
 
   Widget overview(String name, List<TrainingSet> sets, bool compact) {

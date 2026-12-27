@@ -19,10 +19,10 @@ Future<void> showTrainingDay(
   final byName = <String, List<TrainingSet>>{
     for (final name in displayExercises(sets)) name: [],
   };
-  var peak = 1;
+  final peaks = <String, int>{};
   for (final set in sets) {
     byName[set.exercise]!.add(set);
-    peak = max(peak, set.reps);
+    peaks[set.unit] = max(peaks[set.unit] ?? 1, set.reps);
   }
   void summary(List<Workout> selected) {
     Navigator.push(
@@ -52,7 +52,7 @@ Future<void> showTrainingDay(
               _Action(
                 sets: entry.value,
                 h: h,
-                peak: peak,
+                peak: peaks[entry.value.first.unit]!,
                 best: h.bests[day]?.containsKey(entry.key) ?? false,
                 visits: visits,
               ),
@@ -108,6 +108,7 @@ class _ActionState extends State<_Action> {
     final options = widget.h.options;
     final weights = sets.map((s) => s.kg).toSet();
     final mixed = weights.length > 1;
+    final hideWeight = sets.first.measured && weights.every((w) => w == 0);
     final name = sets.first.exercise;
     final changes = [
       for (final (i, s) in sets.indexed)
@@ -122,7 +123,10 @@ class _ActionState extends State<_Action> {
     final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
     Widget bars() => LayoutBuilder(
       builder: (_, box) {
-        final width = max(box.maxWidth, sets.length * (mixed ? 29.0 : 24.0));
+        final width = max(
+          box.maxWidth,
+          sets.length * (sets.first.measured ? 62.0 : 35.0),
+        );
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: SizedBox(
@@ -134,14 +138,14 @@ class _ActionState extends State<_Action> {
                   Expanded(
                     child: Semantics(
                       label:
-                          '第 ${i + 1} 组，${options.weight(s.kg)} ${options.unit} × ${s.reps} 次',
+                          '第 ${i + 1} 组，${s.result(options.weight(s.kg), options.unit)}',
                       excludeSemantics: true,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 1),
                         child: Column(
                           children: [
                             scaled(
-                              '${s.reps}',
+                              '${s.reps} ${s.unit}',
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
@@ -178,7 +182,11 @@ class _ActionState extends State<_Action> {
     );
     return LayoutBuilder(
       builder: (_, box) {
-        final below = sets.length >= 5 || box.maxWidth < 270 || scale > 1.35;
+        final below =
+            sets.first.measured ||
+            sets.length >= 5 ||
+            box.maxWidth < 270 ||
+            scale > 1.35;
         return Column(
           children: [
             Semantics(
@@ -210,7 +218,9 @@ class _ActionState extends State<_Action> {
                                   spacing: 6,
                                   children: [
                                     Text(
-                                      '$prefix$range ${options.unit}',
+                                      hideWeight
+                                          ? '${sets.length} 组'
+                                          : '$prefix$range ${options.unit}',
                                       style: TextStyle(
                                         fontSize: 13,
                                         color: c.onSurfaceVariant,
@@ -231,11 +241,7 @@ class _ActionState extends State<_Action> {
                             ),
                           ),
                           if (!below)
-                            SizedBox(
-                              width:
-                                  sets.length * min(box.maxWidth * .11, 36.0),
-                              child: bars(),
-                            ),
+                            SizedBox(width: sets.length * 35.0, child: bars()),
                         ],
                       ),
                       if (below) ...[const SizedBox(height: 12), bars()],
@@ -263,7 +269,7 @@ class _ActionState extends State<_Action> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: scaled(
-                          '${options.weight(s.kg)} ${options.unit} × ${s.reps} 次',
+                          s.result(options.weight(s.kg), options.unit),
                           alignment: Alignment.centerRight,
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'exercise_catalog.dart';
 import 'design_system.dart';
 import 'exercise_library.dart';
 import 'figure_picker.dart';
@@ -17,6 +18,7 @@ import 'today_training_plan.dart';
 import 'training_log.dart';
 import 'training_overview.dart';
 import 'workout.dart';
+import 'week/history_undo.dart';
 
 class FloorProgressBar extends StatefulWidget {
   const FloorProgressBar({super.key, required this.today, required this.open});
@@ -195,11 +197,13 @@ class FloorEditor extends StatefulWidget {
     required this.onSelect,
     required this.store,
     this.onPlanned,
+    this.undo,
     this.current,
     this.currentId,
     this.onlyExercise,
     this.insight,
   });
+  final HistoryUndo? undo;
   final ValueChanged<String> onSelect;
   final TodayTrainingPlan store;
   final void Function(DateTime, TodayArrangement)? onPlanned;
@@ -226,6 +230,8 @@ class _Line {
 }
 
 class _FloorEditorState extends State<FloorEditor> {
+  HistoryUndo? localUndo;
+  HistoryUndo get undo => widget.undo ?? (localUndo ??= HistoryUndo());
   final scroll = ScrollController();
   late List<TrainingSet> rows = widget.rows;
   late Map<String, List<_Line>> groups = groupRows();
@@ -497,11 +503,17 @@ class _FloorEditorState extends State<FloorEditor> {
   @override
   void dispose() {
     exitTimer?.cancel();
+    localUndo?.dispose();
     scroll.dispose();
     super.dispose();
   }
 
-  void commit(List<TrainingSet> next, {List<TrainingSet> removed = const []}) {
+  void commit(
+    List<TrainingSet> next, {
+    List<TrainingSet> removed = const [],
+    HistoryDeletion? deletion,
+    HistoryDeletion? restore,
+  }) {
     final original = rows, version = revision;
     setState(() {
       rows = next;
@@ -530,12 +542,44 @@ class _FloorEditorState extends State<FloorEditor> {
         }
         return;
       }
+      if (deletion != null) undo.remember(deletion, saved: saved);
+      if (restore != null) undo.forget(restore);
       if (removed.isNotEmpty) await cancelRemovedRest(removed);
       if (mounted) {
         widget.onSaved(saved);
         setState(() => writes--);
       }
     });
+  }
+
+  Widget undoSlot() => HistoryUndoSlot(
+    undo: undo,
+    day: today.day,
+    onUndo: editsLocked || writes > 0
+        ? null
+        : (entry) {
+            if (editsLocked || writes > 0 || undo.latest(today.day) != entry) {
+              return;
+            }
+            exitTimer?.cancel();
+            exiting = null;
+            commit(entry.restore(rows), restore: entry);
+            groups = groupRows();
+            expanded.add(entry.name);
+          },
+  );
+
+  // A day card may contain several visits. Never infer a visit from the
+  // exercise name alone, or change the current workout's plan on restore.
+  void removeFinished(String name, String id) {
+    if (editsLocked || writes > 0 || id == sessionId) return;
+    final targets = today.actual[name]
+        ?.where((r) => workoutKey(r) == id)
+        .toList();
+    if (targets == null || targets.isEmpty) return;
+    final deletion = HistoryDeletion(rows, targets, null);
+    commit(deletion.apply(rows), deletion: deletion, removed: targets);
+    groups = groupRows();
   }
 
   // Keep the visual order stable while the exiting row still occupies space.
@@ -555,6 +599,9 @@ class _FloorEditorState extends State<FloorEditor> {
         (reps ?? row.reps) == row.reps) {
       return;
     }
+    final deletion = remove && workoutKey(row) != sessionId
+        ? HistoryDeletion(rows, [row], today.actual[row.exercise]!.indexOf(row))
+        : null;
     final next = copy
         ? copyFloorSet(rows, row, now)
         : (remove
@@ -587,8 +634,9 @@ class _FloorEditorState extends State<FloorEditor> {
         item.row = actual[entry.key]![i];
       }
     }
-    commit(next, removed: remove ? [row] : const []);
+    commit(next, removed: remove ? [row] : const [], deletion: deletion);
     if (remove &&
+        deletion == null &&
         widget.onlyExercise != null &&
         !actual.containsKey(row.exercise)) {
       // Wait for the final deletion. A failed write keeps the restored rows open.
@@ -968,6 +1016,7 @@ class _FloorEditorState extends State<FloorEditor> {
             ],
           ),
         ),
+        undoSlot(),
         if (inset == 0) ...[
           const Divider(height: 12),
           SizedBox(
@@ -1017,10 +1066,53 @@ class _FloorEditorState extends State<FloorEditor> {
     final earlier = Workout.group(
       live.map((l) => l.row).where((r) => workoutKey(r) != sessionId),
     );
+    VoidCallback? remove;
+    if (!editsLocked && writes == 0 && !planning && !planError) {
+      if (done > 0 || current || plan.contains(name)) {
+        remove = () => removeGroup(name);
+      } else if (earlier.length == 1 && active == null) {
+        remove = () => removeFinished(name, earlier.single.id);
+      }
+    }
+    final headers = <TrainingSet, Widget>{};
+    if (earlier.length + (done > 0 ? 1 : 0) > 1) {
+      for (final visit in earlier) {
+        headers[visit.sets.first] = FloorSwipeHeader(
+          key: ValueKey(visit.id),
+          leaving: false,
+          remove: editsLocked || writes > 0
+              ? null
+              : () => removeFinished(name, visit.id),
+          child: Container(
+            color: Colors.transparent,
+            alignment: Alignment.centerLeft,
+            constraints: const BoxConstraints(minHeight: 40),
+            child: visitCount(
+              visit.sets.length,
+              visit.sets.last.targetSets ?? 3,
+              prefix: '${HistoryDeletion.clockLabel(visit.start)} · ',
+            ),
+          ),
+        );
+      }
+      // The active visit may have trained this lift only before midnight.
+      final first = live
+          .where((l) => workoutKey(l.row) == sessionId)
+          .firstOrNull;
+      if (first != null) {
+        headers[first.row] = visitCount(done, target, prefix: '本场 ');
+      }
+    }
     return FloorExtent(
       key: ValueKey(name),
       leaving: leaving,
-      onRemoved: dismissing ? null : () => setState(() => groups.remove(name)),
+      onRemoved: dismissing
+          ? null
+          : () {
+              if (identical(groups[name], lines)) {
+                setState(() => groups.remove(name));
+              }
+            },
       child: FloorSetCard(
         leaving: dismissing,
         sortIndex: sortIndex,
@@ -1037,14 +1129,7 @@ class _FloorEditorState extends State<FloorEditor> {
             if (!expanded.remove(name)) expanded.add(name);
           });
         },
-        remove:
-            !closing &&
-                writes == 0 &&
-                !planning &&
-                !planError &&
-                (done > 0 || current || plan.contains(name))
-            ? () => removeGroup(name)
-            : null,
+        remove: remove,
         supplement: () => supplement(name),
         add: waiting
             ? () => supplement(name)
@@ -1052,24 +1137,7 @@ class _FloorEditorState extends State<FloorEditor> {
             ? null
             : () => change(live.last, copy: true),
         child: Column(
-          children: [
-            if (earlier.length + (done > 0 ? 1 : 0) > 1)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Wrap(
-                  spacing: 12,
-                  children: [
-                    if (done > 0) visitCount(done, target, prefix: '本场 '),
-                    for (final visit in earlier)
-                      visitCount(
-                        visit.sets.length,
-                        visit.sets.last.targetSets ?? 3,
-                      ),
-                  ],
-                ),
-              ),
-            ...setRows(name, lines, live, w),
-          ],
+          children: setRows(name, lines, live, w, headers: headers),
         ),
       ),
     );
@@ -1144,6 +1212,7 @@ class _FloorEditorState extends State<FloorEditor> {
             ),
           ),
         ),
+        undoSlot(),
       ],
     );
   }
@@ -1152,16 +1221,20 @@ class _FloorEditorState extends State<FloorEditor> {
     String name,
     List<_Line> lines,
     List<_Line> live,
-    double w,
-  ) => [
-    for (final line in lines)
+    double w, {
+    Map<TrainingSet, Widget> headers = const {},
+  }) => [
+    for (final line in lines) ...[
+      if (!line.leaving && headers[line.row] != null) headers[line.row]!,
       FloorExtent(
         key: line.key,
         entering: line.entering,
         leaving: line.collapse,
         onRemoved: () => setState(() {
           lines.remove(line);
-          if (lines.isEmpty) groups.remove(name);
+          if (lines.isEmpty && identical(groups[name], lines)) {
+            groups.remove(name);
+          }
         }),
         child: Padding(
           padding: const EdgeInsets.only(top: 6),
@@ -1178,6 +1251,7 @@ class _FloorEditorState extends State<FloorEditor> {
           ),
         ),
       ),
+    ],
   ];
 
   Widget visitCount(int count, int target, {String prefix = ''}) {
@@ -1214,11 +1288,11 @@ class _FloorEditorState extends State<FloorEditor> {
                 ),
               ),
             ),
-            for (final kg in [true, false])
+            for (final kg in [if (row.supportsLoad) true, false])
               Expanded(
                 child: _Nudge(
                   value: kg ? weight : row.reps.toString(),
-                  unit: kg ? options.unit : '次',
+                  unit: kg ? options.unit : row.unit,
                   width: (w * .09).clamp(28.0, 44.0),
                   invalid: () => setState(() => error = '输入无效，已保留原值'),
                   update: (value) => kg
@@ -1266,7 +1340,7 @@ class _NudgeState extends State<_Nudge> {
   final focus = FocusNode();
   final input = TextEditingController();
   bool editing = false;
-  bool get weight => widget.unit != '次';
+  bool get weight => widget.unit == 'kg' || widget.unit == 'lb';
   @override
   void initState() {
     super.initState();
@@ -1304,7 +1378,8 @@ class _NudgeState extends State<_Nudge> {
     height: 46,
     child: IconButton(
       padding: EdgeInsets.zero,
-      tooltip: '${sign > 0 ? "增加" : "减少"}${weight ? "重量" : "次数"}',
+      tooltip:
+          '${sign > 0 ? "增加" : "减少"}${weight ? "重量" : measureLabel(widget.unit)}',
       icon: Icon(sign > 0 ? Icons.add : Icons.remove, size: 17),
       onPressed: () {
         final next = double.parse(widget.value) + sign * (weight ? 0.5 : 1);

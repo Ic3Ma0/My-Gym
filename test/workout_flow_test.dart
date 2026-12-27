@@ -188,7 +188,13 @@ void main() {
     await open(t, log, _Plan({a}));
     await tap(t, '今日训练');
     expect(find.textContaining('本场 1/2 组'), findsOneWidget);
-    expect(find.text('2 组完成 · 加练 1 组'), findsOneWidget);
+    final hour = now.hour.toString().padLeft(2, '0');
+    final minute = now.minute.toString().padLeft(2, '0');
+    final prior = find.descendant(
+      of: find.byKey(const ValueKey('prior')),
+      matching: find.text('$hour:$minute · 2 组完成 · 加练 1 组'),
+    );
+    expect(prior, findsOneWidget);
     expect(find.textContaining('加练 2 组'), findsNothing);
     expect(find.text('1 个动作', findRichText: true), findsOneWidget);
     expect(
@@ -205,6 +211,7 @@ void main() {
     await deleteLatestSetAndClose(t);
     await tap(t, '今日训练');
     expect(find.text('本场 1/2 组'), findsOneWidget);
+    expect(prior, findsOneWidget);
     expect(find.byTooltip('删除引体向上第4组'), findsOneWidget);
     expect(restHint(log.rows, 'v', a, {}, [a], now), '接下来 · 引体向上 · 第2组');
   });

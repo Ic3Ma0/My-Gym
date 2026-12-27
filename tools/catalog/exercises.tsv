@@ -1,0 +1,681 @@
+id	name	equipment	additional	unit	aliases
+bodyweight-squat	徒手深蹲	沿用原目录		次	-
+barbell-squat	杠铃深蹲	沿用原目录		次	-
+pause-squat	暂停杠铃深蹲	杠铃	杠铃架	次	停顿深蹲
+front-squat	杠铃前蹲	杠铃	杠铃架	次	前置深蹲
+barbell-banded-back-squat	弹力带杠铃后蹲	弹力带	杠铃架|杠铃	次	-
+barbell-box-squats	杠铃箱式深蹲	杠铃	跳箱|杠铃架	次	-
+bodyweight-box-squat	徒手箱式深蹲	跳箱		次	-
+barbell-hack-squat	杠铃哈克深蹲	杠铃		次	-
+barbell-thruster	杠铃深蹲推举	杠铃		次	-
+belt-squat	腰带深蹲	腰带深蹲机		次	-
+bodyweight-squat-to-stand	徒手深蹲伸腿起身	自重		次	-
+dumbbell-squat	哑铃深蹲	哑铃		次	-
+dumbbell-sumo-squat	哑铃相扑深蹲	哑铃		次	-
+dumbbell-front-squat	哑铃前蹲	哑铃		次	-
+dumbbell-front-squat-tempo	节奏哑铃前蹲	哑铃		次	-
+heel-elevated-dumbbell-front-squat	脚跟垫高哑铃前蹲	哑铃	垫高台	次	-
+dumbbell-goblet-squat	哑铃高脚杯深蹲	哑铃		次	-
+kettlebell-goblet-squat	壶铃高脚杯深蹲	沿用原目录		次	-
+goblet-squat-prying-hold	壶铃高脚杯深蹲开髋保持	壶铃		秒	-
+prying-goblet-squat	壶铃高脚杯深蹲动态开髋	壶铃		次	-
+dumbbell-overhead-squat	哑铃过顶深蹲	哑铃		次	-
+kettlebell-thruster	壶铃深蹲推举	壶铃		次	-
+dumbbell-thruster	哑铃深蹲推举	哑铃		次	-
+band-squat	弹力带深蹲	弹力带		次	-
+zercher-squat	泽奇深蹲	杠铃	杠铃架	次	-
+smith-machine-squat	史密斯深蹲	沿用原目录		次	-
+smith-machine-front-squat	史密斯前蹲	史密斯机		次	-
+squat-to-calf-raise	深蹲接提踵	自重		次	-
+wall-sit	靠墙静蹲	自重		秒	靠墙蹲
+alternating-barbell-forward-lunges	杠铃交替前弓步	杠铃	杠铃架	次	-
+forward-lunge	徒手前弓步	自重		次	-
+dumbbell-alternating-forward-lunge	哑铃弓步蹲	沿用原目录		次	哑铃交替前弓步
+dumbbell-goblet-forward-lunge	哑铃高脚杯前弓步	哑铃		次	-
+plate-forward-lunge	杠铃片前弓步	杠铃片		次	-
+barbell-reverse-lunge	杠铃后撤弓步	杠铃	杠铃架	次	-
+bodyweight-reverse-lunge	徒手后撤弓步	自重		次	-
+bodyweight-alternating-reverse-lunges	徒手交替后撤弓步	自重		次	-
+dumbbell-reverse-lunge	哑铃后撤弓步	哑铃		次	-
+dumbbell-goblet-reverse-lunge	哑铃高脚杯后撤弓步	哑铃		次	-
+bodyweight-deficit-reverse-lunge	垫高后撤弓步	自重	垫高台	次	-
+dumbbell-goblet-alternating-curtsy-lunge	哑铃高脚杯交替交叉蹲	哑铃		次	-
+kettlebell-alternating-curtsy-lunge	壶铃交替交叉蹲	壶铃		次	-
+walking-lunge	徒手行走弓步	自重		次	-
+barbell-walking-lunge	杠铃行走弓步	杠铃	杠铃架	次	-
+dumbbell-walking-lunges	哑铃行走弓步	哑铃		次	-
+kettlebell-walking-lunges	壶铃行走弓步	壶铃		次	-
+walking-lunge-with-twist	药球行走弓步转体	药球		次	-
+barbell-split-squat	杠铃分腿蹲	杠铃	杠铃架	次	-
+dumbbell-goblet-split-squat	哑铃高脚杯分腿蹲	哑铃		次	-
+split-squat-isometric-hold	分腿蹲静力保持	自重		秒	-
+front-foot-elevated-split-squat	哑铃前脚垫高分腿蹲	哑铃	垫高台	次	-
+barbell-bulgarian-split-squat	杠铃保加利亚分腿蹲	杠铃	杠铃架|训练凳	次	-
+bulgarian-split-squat	徒手保加利亚分腿蹲	自重	训练凳	次	保加利亚蹲
+dumbbell-bulgarian-split-squat	哑铃保加利亚分腿蹲	哑铃	训练凳	次	-
+dumbbell-goblet-bulgarian-split-squat	哑铃高脚杯保加利亚分腿蹲	哑铃	训练凳	次	-
+kettlebell-assisted-bulgarian-split-squat	壶铃辅助保加利亚分腿蹲	壶铃	训练凳	次	-
+smith-machine-bulgarian-split-squat	史密斯保加利亚分腿蹲	史密斯机	训练凳	次	-
+bodyweight-step-up	徒手登阶	跳箱		次	-
+dumbbell-step-up-low	哑铃低台登阶	哑铃	跳箱	次	-
+dumbbell-step-up-high	哑铃高台登阶	哑铃	跳箱	次	-
+step-up-with-knee-drive	登阶提膝	跳箱		次	-
+barbell-step-up-knee-drive	杠铃登阶提膝	杠铃	跳箱|杠铃架	次	-
+barbell-front-rack-step-up-knee-drive	杠铃前架登阶提膝	杠铃	跳箱|杠铃架	次	-
+pistol-squat	手枪深蹲	自重		次	手枪蹲
+assisted-pistol-squat	辅助手枪深蹲	自重	支撑架	次	-
+single-leg-barbell-squat-low-box	杠铃单腿低箱蹲	杠铃	跳箱|杠铃架	次	-
+single-leg-step-down	单腿下台阶	跳箱		次	-
+bodyweight-alternating-lateral-lunge	徒手交替侧弓步	自重		次	-
+dumbbell-lateral-lunge	哑铃侧弓步	哑铃		次	-
+cossack-squat	哥萨克深蹲	自重		次	-
+dumbbell-cossack-squat	哑铃哥萨克深蹲	哑铃		次	-
+machine-leg-press	器械腿举	沿用原目录		次	-
+machine-45-degree-single-leg-press	45度单腿腿举	腿举机		次	-
+machine-horizontal-leg-press	水平腿举	腿举机		次	-
+single-leg-press	水平单腿腿举	腿举机		次	-
+calf-press	腿举机提踵	腿举机		次	-
+machine-hack-squat	哈克深蹲	沿用原目录		次	-
+reverse-hack-squat	反向哈克深蹲	哈克深蹲机		次	-
+pendulum-squat-v-squat	钟摆深蹲	沿用原目录		次	V型深蹲
+sissy-squat	西斯深蹲	西斯深蹲架		次	-
+machine-goblet-sissy-squat	器械高脚杯西斯深蹲	哑铃	西斯深蹲架	次	-
+machine-leg-extension	坐姿腿屈伸	沿用原目录		次	-
+machine-plate-loaded-leg-extension	挂片式腿屈伸	挂片腿屈伸机		次	-
+seated-leg-curl	坐姿腿弯举	沿用原目录		次	-
+lying-leg-curl	俯卧腿弯举	沿用原目录		次	-
+hamstring-curl	站姿单腿弯举	站姿腿弯举机		次	-
+dumbbell-leg-curl	哑铃腿弯举	哑铃		次	-
+band-leg-curl	弹力带腿弯举	弹力带		次	-
+cable-single-leg-laying-leg-curl	绳索俯卧单腿弯举	绳索		次	-
+nordic-hamstring-curl	北欧腿弯举	北欧挺架		次	北欧弯举
+eccentric-nordic-assisted	辅助离心北欧腿弯举	北欧挺架		次	-
+towel-slide-leg-curl	毛巾滑动腿弯举	毛巾		次	-
+dumbbell-curl	哑铃弯举	沿用原目录		次	-
+barbell-deadlift	杠铃硬拉	杠铃		次	传统硬拉|常规硬拉|硬拉
+barbell-rack-pull	杠铃架上拉	杠铃	杠铃架|杠铃	次	-
+snatch-grip-deadlift	抓举握距硬拉	杠铃		次	-
+deficit-deadlift	垫高杠铃硬拉	杠铃	垫高台	次	-
+sumo-deadlift	相扑硬拉	杠铃		次	-
+barbell-romanian-deadlift	杠铃罗马尼亚硬拉	沿用原目录		次	RDL
+barbell-stiff-leg-deadlifts	杠铃直腿硬拉	杠铃		次	-
+hip-hinge-speed-romanian-deadlift	快速罗马尼亚硬拉	杠铃		次	-
+deficit-barbell-romanian-deadlift	垫高杠铃罗马尼亚硬拉	杠铃	垫高台	次	-
+smith-machine-sumo-romanian-deadlift	史密斯相扑罗马尼亚硬拉	史密斯机		次	-
+dumbbell-stiff-leg-deadlift	哑铃直腿硬拉	哑铃		次	-
+deficit-dumbbell-romanian-deadlift	垫高哑铃罗马尼亚硬拉	哑铃	垫高台	次	-
+kettlebell-romanian-deadlift	壶铃罗马尼亚硬拉	壶铃		次	-
+dumbbell-deadlift	哑铃硬拉	哑铃		次	-
+bodyweight-deadlift	徒手硬拉	自重		次	-
+dumbbell-cross-body-romanian-deadlift	哑铃交叉罗马尼亚硬拉	哑铃		次	-
+kickstand-dumbbell-romanian-deadlift	哑铃错步罗马尼亚硬拉	哑铃		次	-
+single-legged-romanian-deadlifts	单腿罗马尼亚硬拉	自重		次	-
+single-leg-dumbbell-romanian-deadlift	哑铃单腿罗马尼亚硬拉	哑铃		次	-
+single-leg-dumbbell-romanian-deadlift-deficit	垫高哑铃单腿罗马尼亚硬拉	哑铃	垫高台	次	-
+barbell-spinal-jefferson-curl	杠铃杰斐逊卷曲	杠铃	垫高台	次	-
+bodyweight-spinal-jefferson-curl	徒手杰斐逊卷曲	自重	垫高台	次	-
+dumbbell-spinal-jefferson-curl	哑铃杰斐逊卷曲	哑铃	垫高台	次	-
+kettlebell-spinal-jefferson-curl	壶铃杰斐逊卷曲	壶铃	垫高台	次	-
+good-mornings	杠铃早安式	杠铃	杠铃架	次	早安体前屈
+dumbbell-good-morning	哑铃早安式	哑铃		次	-
+band-good-morning	弹力带早安式	弹力带		次	-
+band-romanian-deadlift	弹力带罗马尼亚硬拉	弹力带		次	-
+hip-hinge-drill	髋铰链练习	自重		次	-
+romanian-deadlift-hamstring-sweeps	直腿扫地拉伸	自重		次	-
+kettlebell-sumo-deadlift	壶铃相扑硬拉	壶铃		次	-
+kettlebell-swing	壶铃摆动	壶铃		次	-
+trap-bar-deadlift	六角杠硬拉	沿用原目录		次	-
+dumbbell-farmer-carry	哑铃农夫行走	哑铃		米	农夫走
+kettlebell-farmers-carry	壶铃农夫行走	壶铃		米	-
+trap-bar-carry	六角杠农夫行走	六角杠		米	-
+dumbbell-suitcase-carry	哑铃单侧提重行走	哑铃		米	-
+kettlebell-suitcase-carry	壶铃单侧提重行走	壶铃		米	-
+cable-pull-through	绳索胯下拉	绳索		次	-
+band-pull-through	弹力带胯下拉	弹力带		次	-
+lever-romanian-deadlift-plate-loaded	挂片器械罗马尼亚硬拉	挂片式硬拉机		次	-
+glute-bridge	徒手臀桥	自重		次	臀桥
+barbell-glute-bridge	杠铃臀桥	杠铃		次	-
+band-glute-bridge	弹力带臀桥	弹力带		次	-
+frog-pump	蛙式臀桥	自重		次	-
+single-leg-glute-bridge	单腿臀桥	自重		次	-
+barbell-hip-thrust	杠铃臀推	沿用原目录		次	-
+b-stance-hip-thrust	杠铃错步臀推	杠铃	训练凳	次	-
+single-leg-hip-thrust	单腿臀推	训练凳	训练凳	次	-
+dumbbell-single-leg-hip-thrust	哑铃单腿臀推	哑铃	训练凳	次	-
+kettlebell-hip-thrust	壶铃臀推	壶铃	训练凳	次	-
+dumbbell-heels-elevated-hip-thrust	哑铃脚跟垫高臀推	哑铃	训练凳	次	-
+dumbbell-figure-four-heels-elevated-hip-thrust	哑铃翘腿脚跟垫高臀推	哑铃	训练凳	次	-
+dumbbell-feet-elevated-glute-bridge	哑铃双脚垫高臀桥	哑铃	训练凳	次	-
+machine-hip-thrust	器械臀推	沿用原目录		次	-
+single-leg-slider-leg-curl	滑盘单腿弯举	滑盘		次	-
+stability-ball-leg-curl	健身球腿弯举	健身球		次	-
+machine-45-degree-back-extension	45度器械背伸	罗马椅		次	-
+back-extension	背伸	罗马椅		次	-
+b-stance-back-extension	错步背伸	罗马椅		次	-
+dumbbell-back-extension	哑铃背伸	哑铃	罗马椅	次	-
+machine-back-extension	坐姿背伸	沿用原目录		次	-
+reverse-hyperextension	反向挺身	反向挺身机		次	-
+roman-chair-45-degree-side-bend	45度罗马椅侧屈	罗马椅		次	-
+supermans	超人式	自重		次	-
+dumbbell-superman	哑铃超人式	哑铃		次	-
+banded-clamshell	弹力带蚌式开合	弹力带		次	-
+bodyweight-hip-abduction	徒手髋外展	自重		次	-
+band-hip-abduction	弹力带髋外展	弹力带		次	-
+cable-hip-abduction	无支撑绳索髋外展	绳索		次	-
+standing-cable-hip-abduction	扶架站姿绳索髋外展	绳索		次	-
+cable-kickback	绳索后踢腿	绳索		次	-
+cable-bench-straight-leg-kickback	凳上绳索直腿后踢	绳索	训练凳	次	-
+glute-kickback-machine	器械后踢腿	沿用原目录		次	-
+fire-hydrants	四足跪姿侧抬腿	自重		次	-
+quadruped-bent-knee-hip-extension	四足跪姿屈膝后踢	自重		次	-
+hip-circles	髋关节绕环	自重		次	-
+machine-hip-abduction	坐姿髋外展	沿用原目录		次	-
+machine-hip-adduction	坐姿髋内收	髋内收机		次	-
+slider-adductor-slide	滑盘髋内收	滑盘		次	-
+banded-monster-walk	弹力带怪兽走	弹力带		次	-
+kettlebell-calf-raise	壶铃提踵	壶铃		次	-
+single-leg-standing-calf-raise	单腿站姿提踵	自重		次	-
+dumbbell-single-leg-calf-raise	哑铃单腿提踵	哑铃		次	-
+eccentric-calf-lowers	离心落踵	自重	垫高台	次	-
+standing-calf-raise-machine	站姿提踵	沿用原目录		次	-
+standing-calf-raise-machine-shrug	站姿提踵机耸肩	站姿提踵机		次	-
+smith-machine-calf-raise	史密斯提踵	史密斯机		次	-
+bent-knee-soleus-raise	屈膝提踵	自重		次	-
+bodyweight-donkey-calf-raise	徒手驴式提踵	自重		次	-
+machine-seated-calf-raise	坐姿提踵	沿用原目录		次	-
+seated-calf-raise	哑铃坐姿提踵	哑铃	训练凳	次	-
+tibialis-raise	胫骨前肌抬脚尖	自重		次	-
+dumbbell-tibialis-raise	哑铃抬脚尖	哑铃		次	-
+banded-eccentric-tibialis-raise	弹力带离心抬脚尖	弹力带		次	-
+barbell-bench-press	平板杠铃卧推	沿用原目录		次	-
+wide-grip-barbell-bench-press	宽握杠铃卧推	杠铃	杠铃架|训练凳	次	-
+barbell-close-grip-bench-press	窄握杠铃卧推	杠铃	杠铃架|训练凳	次	杠铃窄握卧推
+reverse-grip-barbell-bench-press	反握杠铃卧推	杠铃	杠铃架|训练凳	次	-
+barbell-incline-bench-press	上斜杠铃卧推	沿用原目录		次	-
+barbell-high-incline-bench-press	高上斜杠铃卧推	杠铃	杠铃架|训练凳	次	-
+decline-barbell-bench-press	下斜杠铃卧推	杠铃	杠铃架|训练凳	次	-
+smith-machine-bench-press	史密斯平板卧推	史密斯机	训练凳	次	-
+smith-machine-close-grip-bench-press	史密斯窄握卧推	史密斯机	训练凳	次	-
+smith-machine-incline-bench-press	史密斯上斜卧推	史密斯机	训练凳	次	-
+smith-machine-decline-bench-press	史密斯下斜卧推	史密斯机	训练凳	次	-
+jm-press	JM推举	杠铃	杠铃架|训练凳	次	-
+barbell-floor-press	杠铃地板卧推	杠铃		次	-
+dumbbell-bench-press	平板哑铃卧推	沿用原目录		次	-
+dumbbell-incline-bench-press	上斜哑铃卧推	沿用原目录		次	-
+dumbbell-decline-bench-press	下斜哑铃卧推	哑铃	训练凳	次	-
+neutral-grip-dumbbell-bench-press	对握哑铃卧推	哑铃	训练凳	次	-
+dumbbell-neutral-high-incline-bench-press	高上斜对握哑铃卧推	哑铃	训练凳	次	-
+floor-press	哑铃地板卧推	哑铃		次	-
+dumbbell-single-arm-chest-press	单臂哑铃卧推	哑铃	训练凳	次	-
+kettlebell-bench-press	壶铃卧推	壶铃	训练凳	次	-
+kettlebell-incline-bench-press	上斜壶铃卧推	壶铃	训练凳	次	-
+kettlebell-floor-press	壶铃地板卧推	壶铃		次	-
+dumbbell-chest-fly	平板哑铃飞鸟	哑铃	训练凳	次	-
+dumbbell-incline-chest-fly	上斜哑铃飞鸟	哑铃	训练凳	次	-
+dumbbell-decline-chest-fly	下斜哑铃飞鸟	哑铃	训练凳	次	-
+incline-dumbbell-fly-with-twist	上斜哑铃旋转飞鸟	哑铃	训练凳	次	-
+cable-bench-chest-fly	绳索仰卧飞鸟	绳索	训练凳	次	-
+cable-bench-press	绳索平板卧推	绳索	训练凳	次	-
+cable-incline-bench-press	绳索上斜卧推	绳索	训练凳	次	-
+cable-decline-bench-press	绳索下斜卧推	绳索	训练凳	次	-
+barbell-pullover	杠铃仰卧上拉	杠铃	训练凳	次	-
+dumbbell-pullover	哑铃仰卧上拉	哑铃	训练凳	次	-
+front-raise-and-pullover	杠铃前平举接仰卧上拉	杠铃	训练凳	次	-
+band-pullover	弹力带仰卧上拉	弹力带	训练凳	次	-
+barbell-skullcrusher	杠铃仰卧臂屈伸	杠铃	训练凳	次	-
+ez-bar-skullcrusher	曲杆仰卧臂屈伸	曲杆杠铃	训练凳	次	-
+dumbbell-skullcrusher	哑铃仰卧臂屈伸	哑铃	训练凳	次	-
+dumbbell-decline-skullcrusher	哑铃下斜臂屈伸	哑铃	训练凳	次	-
+tate-press	泰特推举	哑铃	训练凳	次	-
+push-up	俯卧撑	沿用原目录		次	-
+wide-push-up	宽距俯卧撑	自重		次	-
+bodyweight-knee-push-ups	跪姿俯卧撑	自重		次	-
+diamond-push-ups	钻石俯卧撑	自重		次	钻石撑
+incline-push-up	扶凳上斜俯卧撑	训练凳		次	-
+bodyweight-elevated-push-up	扶箱上斜俯卧撑	跳箱		次	-
+close-grip-incline-push-up	窄距上斜俯卧撑	训练凳		次	-
+wide-incline-push-up	宽距上斜俯卧撑	训练凳		次	-
+decline-push-up	下斜俯卧撑	训练凳		次	-
+stability-ball-feet-elevated-push-up	健身球垫脚俯卧撑	健身球		次	-
+dumbbell-close-grip-push-up	哑铃窄距俯卧撑	哑铃		次	-
+plyometric-kettlebell-push-up	壶铃爆发俯卧撑	壶铃		次	-
+reverse-grip-incline-push-up	反握上斜俯卧撑	训练凳		次	-
+archer-push-up	弓箭手俯卧撑	自重		次	-
+push-up-plus	俯卧撑加肩胛前伸	自重		次	-
+plyometric-push-up-test	爆发俯卧撑测试	自重		次	-
+incline-push-up-depth-jump	上斜跳深俯卧撑	跳箱		次	-
+pike-push-up	折刀俯卧撑	自重		次	-
+parallel-bar-dips	双杠臂屈伸	双杠		次	双杠屈伸
+parallel-bar-support-hold	双杠静力支撑	双杠		秒	-
+bench-dips	凳上反向臂屈伸	训练凳		次	-
+machine-dips	坐姿器械臂屈伸	沿用原目录		次	-
+machine-chest-press	坐姿器械推胸	沿用原目录		次	-
+incline-machine-chest-press	上斜器械推胸	沿用原目录		次	-
+decline-machine-chest-press	下斜器械推胸	下斜推胸机		次	-
+lever-incline-single-arm-chest-press	杠杆上斜单臂推胸	上斜推胸机		次	-
+lever-lying-chest-press-plate-loaded	挂片式仰卧推胸	挂片卧推机		次	-
+machine-pec-fly	蝴蝶机夹胸	沿用原目录		次	-
+reverse-pec-deck	器械反向飞鸟	沿用原目录		次	-
+cable-pec-fly	绳索夹胸	沿用原目录		次	-
+cable-high-to-low-fly	高位绳索夹胸	绳索		次	-
+cable-low-to-high-fly	低位绳索夹胸	绳索		次	-
+single-arm-cable-fly	单臂绳索夹胸	绳索		次	-
+cable-chest-press	绳索推胸	绳索		次	-
+cable-standing-single-arm-chest-press	站姿单臂绳索推胸	绳索		次	-
+barbell-overhead-press	站姿杠铃推举	沿用原目录		次	-
+seated-barbell-military-press	坐姿杠铃推举	杠铃	杠铃架|训练凳	次	-
+z-press	坐地杠铃推举	杠铃		次	Z推举
+smith-machine-seated-overhead-press	史密斯坐姿推举	史密斯机	训练凳	次	-
+behind-the-neck-press	杠铃颈后推举	杠铃	杠铃架	次	-
+bradford-press	布拉德福德推举	杠铃	杠铃架	次	-
+standing-dumbbell-overhead-press	站姿哑铃推举	哑铃		次	-
+dumbbell-seated-overhead-press	坐姿哑铃推举	沿用原目录		次	-
+standing-neutral-grip-dumbbell-overhead-press	站姿对握哑铃推举	哑铃		次	-
+single-arm-dumbbell-overhead-press	单臂哑铃推举	哑铃		次	-
+dumbbell-single-arm-neutral-overhead-press	单臂中立握哑铃推举	哑铃		次	-
+standing-alternating-dumbbell-overhead-press	站姿交替哑铃推举	哑铃		次	-
+two-arm-kettlebell-military-press	双壶铃推举	壶铃		次	-
+kettlebell-seated-overhead-press	坐姿壶铃推举	壶铃	训练凳	次	-
+single-arm-kettlebell-military-press-to-side	单臂壶铃侧向推举	壶铃		次	-
+arnold-press	阿诺德推举	哑铃		次	-
+dumbbell-push-press	哑铃借力推举	哑铃		次	-
+kettlebell-push-press	壶铃借力推举	壶铃		次	-
+selectorized-overhead-press-machine	器械推肩	沿用原目录		次	-
+machine-plate-loaded-front-military-press	挂片式颈前推举	挂片推肩机		次	-
+cable-overhead-press	绳索推举	绳索		次	-
+band-overhead-press	弹力带推举	弹力带		次	-
+dumbbell-lateral-raise	哑铃侧平举	沿用原目录		次	-
+dumbbell-seated-lateral-raises	坐姿哑铃侧平举	哑铃	训练凳	次	-
+dumbbell-seated-full-lateral-raise	坐姿哑铃全程侧举	哑铃	训练凳	次	-
+band-lateral-raise	弹力带侧平举	弹力带		次	-
+band-single-arm-lateral-raise	单臂弹力带侧平举	弹力带		次	-
+cable-low-single-arm-lateral-raise	低位单臂绳索侧平举	绳索		次	-
+leaning-single-arm-dumbbell-lateral-raise	倾身单臂哑铃侧平举	哑铃		次	-
+leaning-cable-lateral-raise	倾身绳索侧平举	绳索		次	-
+machine-lateral-raise	器械侧平举	侧平举机		次	-
+lying-single-arm-lateral-raise	侧卧单臂侧平举	哑铃		次	-
+dumbbell-lying-single-arm-rear-lateral-raise	侧卧单臂哑铃后束飞鸟	哑铃		次	-
+single-arm-incline-lateral-raise	上斜单臂侧平举	哑铃	训练凳	次	-
+dumbbell-front-raise	哑铃前平举	哑铃		次	-
+barbell-front-raise	杠铃前平举	杠铃		次	-
+kettlebell-front-raise	壶铃前平举	壶铃		次	-
+plate-front-raise	杠铃片前平举	杠铃片		次	-
+lateral-raise-to-front-raise	侧平举转前平举	哑铃		次	-
+cable-front-raise	绳索前平举	绳索		次	-
+dumbbell-incline-front-raise	上斜哑铃前平举	哑铃	训练凳	次	-
+dumbbell-laying-reverse-fly	俯卧哑铃反向飞鸟	哑铃	训练凳	次	-
+dumbbell-rear-delt-fly	俯身哑铃反向飞鸟	哑铃		次	-
+dumbbell-seated-rear-delt-fly	坐姿哑铃反向飞鸟	哑铃	训练凳	次	-
+cable-crossover-rear-delt-fly	绳索交叉反向飞鸟	绳索		次	-
+prone-y-t-raises	俯卧YT举	训练凳		次	-
+anti-gravity-press	俯卧抗重力推举	杠铃	训练凳	次	-
+barbell-upright-row	杠铃直立划船	杠铃		次	-
+ez-bar-upright-row	曲杆直立划船	曲杆杠铃		次	-
+dumbbell-upright-row	哑铃直立划船	哑铃		次	-
+dumbbell-single-arm-upright-row	单臂哑铃直立划船	哑铃		次	-
+cable-upright-row	绳索直杆直立划船	绳索		次	-
+cable-rope-upright-row	绳索绳把直立划船	绳索		次	-
+cuban-press	古巴推举	杠铃		次	-
+barbell-shrug	杠铃耸肩	杠铃		次	-
+dumbbell-shrug	哑铃耸肩	哑铃		次	-
+kettlebell-shrug	壶铃耸肩	壶铃		次	-
+trap-bar-shrug	六角杠耸肩	六角杠		次	-
+smith-machine-standing-shrugs	史密斯站姿耸肩	史密斯机		次	-
+dumbbell-seated-shrug	坐姿哑铃耸肩	哑铃	训练凳	次	-
+band-shrug	弹力带耸肩	弹力带		次	-
+barbell-behind-the-back-30-degree-shrug	背后杠铃30度耸肩	杠铃		次	-
+cable-30-degree-shrug	绳索30度耸肩	绳索		次	-
+band-external-rotation	弹力带肩外旋	弹力带		次	-
+cable-external-rotation	绳索肩外旋	绳索		次	-
+band-internal-rotation-endurance-test	弹力带肩内旋耐力测试	弹力带		次	-
+dumbbell-halo	哑铃绕头	哑铃		次	-
+kettlebell-halo	壶铃绕头	壶铃		次	-
+landmine-press	地雷架推举	沿用原目录		次	-
+single-arm-landmine-press	单臂地雷架推举	地雷架	杠铃	次	-
+overhead-hold-with-load	负重过顶保持	杠铃		秒	-
+smith-machine-single-arm-shoulder-press-seated-side-on	史密斯侧坐单臂推举	史密斯机	训练凳	次	-
+broomstick-pass-throughs	木棍绕肩	木棍		次	-
+band-shoulder-dislocates	弹力带绕肩	弹力带		次	-
+arm-circles-front-back	手臂前后绕环	自重		次	-
+plate-pinch	杠铃片捏握	杠铃片		秒	-
+barbell-curl	杠铃弯举	沿用原目录		次	-
+close-grip-barbell-curl	窄握杠铃弯举	杠铃		次	-
+wide-grip-barbell-curl	宽握杠铃弯举	杠铃		次	-
+reverse-grip-barbell-curl	反握杠铃弯举	杠铃		次	-
+barbell-drag-curl	杠铃拖拉弯举	杠铃		次	-
+dumbbell-hammer-curl	哑铃锤式弯举	哑铃		次	锤式弯举
+seated-dumbbell-curl	坐姿哑铃弯举	哑铃	训练凳	次	-
+alternating-hammer-curl	交替锤式弯举	哑铃		次	-
+cross-body-hammer-curl	跨体锤式弯举	哑铃		次	-
+dumbbell-standing-single-arm-curl	站姿单臂哑铃弯举	哑铃		次	-
+dumbbell-standing-single-arm-hammer-curl	站姿单臂哑铃锤式弯举	哑铃		次	-
+zottman-curl	佐特曼弯举	哑铃		次	-
+kettlebell-curl	壶铃弯举	壶铃		次	-
+kettlebell-goblet-curl	壶铃高脚杯弯举	壶铃		次	-
+backpack-curls	背包弯举	背包		次	-
+band-curl	弹力带弯举	弹力带		次	-
+cable-bar-curl	绳索直杆弯举	绳索		次	-
+cable-bar-reverse-grip-curl	绳索直杆反握弯举	绳索		次	-
+cable-rope-hammer-curl	绳索锤式弯举	绳索		次	-
+bayesian-curl	贝叶斯弯举	绳索		次	-
+dumbbell-incline-curl	上斜哑铃弯举	哑铃	训练凳	次	-
+dumbbell-incline-hammer-curl	上斜哑铃锤式弯举	哑铃	训练凳	次	-
+spider-curl	蜘蛛弯举	杠铃	训练凳	次	-
+dumbbell-concentration-curl	哑铃集中弯举	哑铃	训练凳	次	-
+ez-bar-preacher-curl	曲杆牧师凳弯举	曲杆杠铃	牧师凳	次	-
+ez-bar-reverse-preacher-curl	曲杆反握牧师凳弯举	曲杆杠铃	牧师凳	次	-
+dumbbell-preacher-curl	哑铃牧师凳弯举	哑铃	牧师凳	次	-
+dumbbell-hammer-preacher-curl	哑铃锤式牧师凳弯举	哑铃	牧师凳	次	-
+machine-preacher-curl	牧师凳弯举	沿用原目录		次	-
+dumbbell-single-arm-incline-bench-preacher-curl	哑铃单臂斜凳托臂弯举	哑铃	训练凳	次	-
+towel-isometric-curls	毛巾等长弯举	毛巾		秒	-
+cable-bar-pushdown	绳索直杆下压	绳索		次	-
+reverse-grip-tricep-pushdown	反握绳索下压	绳索		次	-
+cable-rope-pushdown	绳索下压	沿用原目录		次	-
+machine-cable-v-bar-push-downs	绳索V杆下压	绳索		次	-
+cable-single-arm-rope-pushdown	单臂绳把下压	绳索		次	-
+cross-body-cable-tricep-extension	跨体绳索臂屈伸	绳索		次	-
+cable-rope-overhead-tricep-extension	绳把过顶臂屈伸	绳索		次	-
+cable-overhead-straight-bar-extensions	绳索直杆过顶臂屈伸	绳索		次	-
+cable-overhead-tricep-press	前倾绳把过顶臂屈伸	绳索		次	-
+single-arm-overhead-cable-extension	单臂绳索过顶臂屈伸	绳索		次	-
+single-arm-tricep-extension	单臂哑铃过顶臂屈伸	哑铃		次	-
+dumbbell-seated-overhead-tricep-extension	哑铃过顶臂屈伸	沿用原目录		次	-
+dumbbell-tricep-kickback	哑铃俯身臂屈伸	哑铃		次	-
+band-tricep-kickbacks	弹力带俯身臂屈伸	弹力带		次	-
+cable-tricep-kickback	绳索俯身臂屈伸	绳索		次	-
+machine-tricep-extension	器械臂屈伸	臂屈伸机		次	-
+barbell-wrist-curl	杠铃腕弯举	杠铃	训练凳	次	-
+dumbbell-wrist-curl	哑铃腕弯举	哑铃	训练凳	次	-
+dumbbell-wrist-extension	哑铃反向腕弯举	哑铃	训练凳	次	-
+loaded-wrist-flexor-eccentric	负重腕屈肌离心训练	哑铃	训练凳	次	-
+loaded-wrist-extensor-eccentric	负重腕伸肌离心训练	哑铃	训练凳	次	-
+cable-wrist-curl	绳索腕弯举	绳索	训练凳	次	-
+controlled-forearm-pronation-supination	前臂控制旋前旋后	哑铃		次	-
+wrist-roller	卷腕器训练	卷腕器		次	-
+barbell-bent-over-row	窄距正握杠铃俯身划船	杠铃		次	-
+barbell-bent-over-row-overhand	杠铃俯身划船	沿用原目录		次	正握杠铃俯身划船
+underhand-barbell-row	反握杠铃划船	杠铃		次	-
+yates-row	耶茨划船	杠铃		次	-
+barbell-rear-delt-row	杠铃后束划船	杠铃		次	-
+smith-machine-bent-over-row	史密斯俯身划船	史密斯机		次	-
+pendlay-row	潘德雷划船	杠铃		次	-
+dumbbell-row-bilateral	双臂哑铃划船	哑铃		次	-
+kettlebell-row	双臂壶铃划船	壶铃		次	-
+backpack-row	背包划船	背包		次	-
+band-row	弹力带划船	弹力带		次	-
+kettlebell-gorilla-row	壶铃大猩猩划船	壶铃		次	-
+dumbbell-single-arm-row	单臂哑铃划船	沿用原目录		次	扶凳单臂哑铃划船
+kettlebell-single-arm-row	扶凳单臂壶铃划船	壶铃	训练凳	次	-
+dumbbell-row-unilateral	错步单臂哑铃划船	哑铃		次	-
+kettlebell-row-single	错步单臂壶铃划船	壶铃		次	-
+single-arm-landmine-row	单臂地雷架划船	地雷架	杠铃	次	-
+meadows-row	梅多斯划船	地雷架	杠铃	次	-
+landmine-t-bar-rows	地雷架T杠划船	地雷架	杠铃	次	-
+chest-supported-dumbbell-row	胸托哑铃划船	哑铃	训练凳	次	-
+dumbbell-incline-row-elbows-in	上斜哑铃夹肘划船	哑铃	训练凳	次	-
+chest-supported-t-bar-row	胸托 T 杠划船	沿用原目录		次	-
+machine-plate-loaded-t-bar-row	挂片式T杠划船	T杠划船机		次	-
+seal-row	海豹划船	杠铃	训练凳	次	-
+lying-cambered-barbell-row	俯卧弓形杠铃划船	弓形杠铃	训练凳	次	-
+inverted-row	反向划船	单杠		次	-
+towel-doorframe-row	毛巾门框划船	毛巾		次	-
+kettlebell-renegade-rows	壶铃俯撑划船	壶铃		次	-
+machine-seated-cable-row	坐姿绳索划船	沿用原目录		次	-
+wide-grip-seated-cable-row	宽握坐姿绳索划船	绳索		次	-
+straight-bar-bench-mid-row	直杆凳上中位划船	绳索	训练凳	次	-
+cable-supinating-row	绳索旋后划船	绳索		次	-
+cable-seated-single-arm-row	坐姿单臂绳索划船	绳索	训练凳	次	-
+cable-single-arm-underhand-grip-row	反握单臂绳索划船	绳索		次	-
+cable-row-bar-standing-row	站姿绳索直杆划船	绳索		次	-
+cable-single-arm-neutral-grip-row	对握单臂绳索划船	绳索		次	-
+cable-single-arm-rear-delt-row	绳索单臂后束划船	绳索		次	-
+cable-single-arm-high-row-bench-supported	凳支撑单臂绳索高位划船	绳索	训练凳	次	-
+hammer-strength-high-row	器械高位划船	沿用原目录		次	-
+hammer-strength-single-arm-high-row	器械单臂高位划船	高位划船机		次	-
+hammer-strength-iso-lateral-row	分动式对握器械划船	分动划船机		次	分动式器械划船|对握器械划船|machine-neutral-row|Machine Neutral Row
+hammer-strength-single-arm-iso-lateral-row	单臂分动式器械划船	分动划船机		次	-
+machine-neutral-row	分动式对握器械划船	同义合并		次	对握器械划船
+machine-underhand-row	反握器械划船	坐姿划船机		次	-
+cable-rope-face-pulls	绳索面拉	沿用原目录		次	-
+cable-bar-face-pull	绳索直杆面拉	绳索		次	-
+cable-rope-kneeling-face-pull	跪姿绳索面拉	绳索		次	-
+cable-seated-rope-face-pull	坐姿绳索面拉	绳索	训练凳	次	-
+band-high-face-pull	高位弹力带面拉	弹力带		次	-
+pull-ups	引体向上	沿用原目录		次	-
+wide-grip-pull-up	宽握引体向上	单杠		次	-
+chin-ups	反握引体向上	单杠		次	反手引体向上
+neutral-grip-pull-up	对握引体向上	单杠		次	-
+weighted-pull-ups	负重引体向上	单杠	负重带	次	-
+band-assisted-pull-up	弹力带辅助引体向上	弹力带	单杠	次	-
+foot-assisted-pull-up	脚辅助引体向上	单杠		次	-
+machine-assisted-pull-up	辅助引体向上	沿用原目录		次	-
+l-sit-pull-up	L形引体向上	单杠		次	-
+dead-hang	单杠悬垂	单杠		秒	死挂
+scapular-pull-up	肩胛引体	单杠		次	-
+towel-hang	毛巾悬垂	毛巾	单杠	秒	-
+muscle-up	双力臂	单杠		次	单杠双力臂
+lat-pulldown	高位下拉	沿用原目录		次	-
+wide-grip-lat-pulldown	宽握高位下拉	高位下拉机		次	-
+narrow-pulldown	窄握高位下拉	高位下拉机		次	-
+neutral-grip-lat-pulldown	对握高位下拉	高位下拉机		次	-
+single-arm-lat-pulldown	单臂高位下拉	高位下拉机		次	-
+band-seated-pulldown	坐姿弹力带下拉	弹力带	训练凳	次	-
+band-kneeling-pulldown	跪姿弹力带下拉	弹力带		次	-
+machine-pulldown	器械下拉	高位下拉机		次	-
+lever-lateral-wide-pulldown	杠杆宽握侧向下拉	高位下拉机		次	-
+machine-lat-pullover	器械屈臂下拉	屈臂下拉机		次	-
+straight-arm-lat-pulldown	直臂下拉	绳索		次	-
+cable-rope-pullover	绳把直臂下拉	绳索		次	-
+crunches	卷腹	沿用原目录		次	-
+sit-up	仰卧起坐	自重		次	-
+dumbbell-situp	哑铃仰卧起坐	哑铃		次	-
+press-sit-up	推举仰卧起坐	杠铃		次	-
+v-up	V字两头起	自重		次	-
+hollow-body-hold	中空支撑	自重		秒	-
+lying-straight-leg-raise	仰卧直腿举腿	自重		次	-
+reverse-crunch	反向卷腹	自重		次	-
+bicycle-crunches	自行车卷腹	自重		次	-
+dead-bug	死虫式	自重		次	-
+dead-bug-weighted	负重死虫式	哑铃		次	-
+dumbbell-russian-twist	哑铃俄罗斯转体	哑铃		次	-
+bodyweight-russian-twist	徒手俄罗斯转体	自重		次	-
+decline-crunch	下斜卷腹	训练凳		次	-
+decline-sit-up	下斜仰卧起坐	训练凳		次	-
+dumbbell-decline-crunch-behind-head	哑铃颈后下斜卷腹	哑铃	训练凳	次	-
+bench-dragon-flag	凳上龙旗	训练凳		次	-
+kneeling-cable-crunch	跪姿绳索卷腹	沿用原目录		次	-
+machine-crunch	器械卷腹	沿用原目录		次	-
+selectorized-torso-rotation-machine	插片式器械转体	转体机		次	-
+front-plank-on-elbows	平板支撑	自重		秒	肘撑平板|前臂平板支撑
+rkc-plank	RKC平板支撑	自重		秒	-
+body-saw	身体锯	滑盘		次	-
+hand-plank	直臂平板支撑	自重		秒	-
+mountain-climber	登山跑	自重		次	-
+bird-dog	鸟狗式	自重		次	-
+bear-crawl	熊爬	自重		米	-
+elbow-side-plank	屈肘侧平板支撑	自重		秒	侧桥
+dumbbell-side-plank	哑铃侧平板支撑	哑铃		秒	-
+side-plank-lateral-raise	侧平板支撑侧平举	哑铃		次	-
+copenhagen-plank	哥本哈根支撑	训练凳		秒	-
+hanging-knee-raises	悬垂举膝	单杠		次	-
+hanging-leg-raise	悬垂举腿	沿用原目录		次	-
+toes-to-bar	脚尖触杠	单杠		次	-
+dip-bar-knee-raise	双杠举膝	双杠		次	-
+weighted-parallel-bar-straight-leg-raise	双杠负重直腿举腿	双杠	负重带	次	-
+l-sit-hold-parallel-bars	双杠L形支撑	双杠		秒	-
+captains-chair-knee-raise	船长椅举膝	船长椅		次	-
+cable-wood-chopper	水平绳索伐木	绳索		次	-
+standing-high-to-low-cable-chop	高位向下绳索伐木	绳索		次	-
+cable-standing-low-to-high-wood-chopper	低位向上绳索伐木	绳索		次	-
+band-wood-chopper	弹力带伐木	弹力带		次	-
+pallof-press	弹力带帕洛夫抗旋推	弹力带		次	-
+cable-pallof-press	绳索帕洛夫抗旋推	绳索		次	-
+dumbbell-side-bend	哑铃侧屈	哑铃		次	-
+cable-side-bend	绳索侧屈	绳索		次	-
+power-clean-no-overhead-press	杠铃高翻	杠铃		次	-
+hang-power-clean	悬垂高翻	杠铃		次	-
+hang-clean	悬垂深翻	杠铃		次	-
+barbell-clean-and-press	杠铃翻举推举	杠铃		次	-
+barbell-clean-and-jerk	杠铃挺举	杠铃		次	-
+push-jerk	借力挺	杠铃		次	-
+split-jerk	分腿挺	杠铃		次	-
+barbell-snatch	杠铃抓举	杠铃		次	-
+barbell-power-snatch	杠铃高抓	杠铃		次	-
+hang-snatch	悬垂抓举	杠铃		次	-
+barbell-muscle-snatch	杠铃力量抓	杠铃		次	-
+snatch-pull	抓举拉	杠铃		次	-
+snatch-grip-high-pull	抓举宽握高拉	杠铃		次	-
+single-arm-dumbbell-snatch	单臂哑铃抓举	哑铃		次	-
+dumbbell-single-arm-clean-and-press	单臂哑铃翻举推举	哑铃		次	-
+double-kettlebell-clean-and-press	双壶铃翻举推举	壶铃		次	-
+burpee	波比跳	自重		次	波比
+squat-thrusts	蹲撑跳	自重		次	-
+devil-press	恶魔推举	哑铃		次	-
+man-maker	哑铃综合俯撑推举	哑铃		次	-
+dumbbell-turkish-get-up	哑铃土耳其起立	哑铃		次	-
+kettlebell-turkish-get-up	壶铃土耳其起立	壶铃		次	-
+dumbbell-windmill	哑铃风车	哑铃		次	-
+kettlebell-windmill	壶铃风车	壶铃		次	-
+wall-ball	药球抛墙	药球		次	-
+medicine-ball-throw	药球投掷	药球		次	-
+vertical-jump	垂直纵跳	自重		厘米	-
+jump-squats	深蹲跳	自重		次	-
+pogo-hops	踝跳	自重		次	-
+tuck-jump	抱膝跳	自重		次	-
+snap-down-landing	快速下沉着地	自重		次	-
+jumping-jack	开合跳	自重		次	-
+jump-rope	跳绳	跳绳		秒	-
+box-jump	跳箱	跳箱		次	-
+broad-jump	立定跳远	自重		厘米	-
+single-leg-hop	单腿跳	自重		次	-
+timed-side-hop-test	计时侧跳测试	自重		次	-
+skater-bound	滑冰跳	自重		次	-
+2-to-1-landing	双脚起跳单脚落地	自重		次	-
+suspension-row	悬挂划船	悬挂训练带		次	-
+suspension-biceps-curl	悬挂弯举	悬挂训练带		次	-
+suspension-reverse-biceps-curl	悬挂反握弯举	悬挂训练带		次	-
+suspension-face-pull	悬挂面拉	悬挂训练带		次	-
+suspension-y-raise	悬挂Y举	悬挂训练带		次	-
+suspension-t-fly	悬挂T字飞鸟	悬挂训练带		次	-
+suspension-i-raise	悬挂I举	悬挂训练带		次	-
+suspension-w-fly	悬挂W字飞鸟	悬挂训练带		次	-
+suspension-shoulder-scarecrow	悬挂稻草人肩外旋	悬挂训练带		次	-
+suspension-single-arm-row	悬挂单臂划船	悬挂训练带		次	-
+suspension-single-arm-biceps-curl	悬挂单臂弯举	悬挂训练带		次	-
+suspension-power-pull	悬挂转体强力拉	悬挂训练带		次	-
+suspension-inverted-row	悬挂反向划船	悬挂训练带		次	-
+suspension-inverted-biceps-curl	悬挂仰身弯举	悬挂训练带		次	-
+suspension-squat	悬挂深蹲	悬挂训练带		次	-
+suspension-squat-row	悬挂深蹲划船	悬挂训练带		次	-
+suspension-assisted-hip-hinge	悬挂辅助髋铰链	悬挂训练带		次	-
+suspension-assisted-jump-squat	悬挂辅助深蹲跳	悬挂训练带		次	-
+suspension-assisted-lateral-lunge	悬挂辅助侧弓步	悬挂训练带		次	-
+suspension-assisted-reverse-lunge	悬挂辅助后撤弓步	悬挂训练带		次	-
+suspension-assisted-single-leg-squat	悬挂辅助单腿蹲	悬挂训练带		次	-
+suspension-assisted-single-leg-hinge	悬挂辅助单腿髋铰链	悬挂训练带		次	-
+suspension-crossing-balance-lunge	悬挂交叉平衡弓步	悬挂训练带		次	-
+suspension-resisted-rotation	悬挂抗阻转体	悬挂训练带		次	-
+suspension-chest-press	悬挂推胸	悬挂训练带		次	-
+suspension-chest-fly	悬挂夹胸	悬挂训练带		次	-
+suspension-split-fly	悬挂分臂飞鸟	悬挂训练带		次	-
+suspension-single-leg-chest-press	悬挂单腿推胸	悬挂训练带		次	-
+suspension-clock-press	悬挂时钟推胸	悬挂训练带		次	-
+suspension-standing-triceps-extension	悬挂站姿臂屈伸	悬挂训练带		次	-
+suspension-kneeling-triceps-extension	悬挂跪姿臂屈伸	悬挂训练带		次	-
+suspension-kneeling-rollout	悬挂跪姿前伸	悬挂训练带		次	-
+suspension-single-arm-chest-press	悬挂单臂推胸	悬挂训练带		次	-
+suspension-chest-stretch	悬挂胸肌拉伸	悬挂训练带		秒	-
+suspension-high-plank	悬挂直臂平板支撑	悬挂训练带		秒	-
+suspension-feet-elevated-push-up	悬挂垫脚俯卧撑	悬挂训练带		次	-
+suspension-knee-tuck	悬挂收膝	悬挂训练带		次	-
+suspension-pike	悬挂屈体收腹	悬挂训练带		次	-
+suspension-atomic-push-up	悬挂收膝俯卧撑	悬挂训练带		次	-
+suspension-mountain-climber	悬挂登山跑	悬挂训练带		次	-
+suspension-body-saw	悬挂身体锯	悬挂训练带		次	-
+suspension-inverted-shoulder-press	悬挂倒立推肩	悬挂训练带		次	-
+suspension-hamstring-curl	悬挂腿弯举	悬挂训练带		次	-
+suspension-hip-press	悬挂挺髋	悬挂训练带		次	-
+suspension-hamstring-stretch	悬挂腘绳肌拉伸	悬挂训练带		秒	-
+suspension-lunge	悬挂弓步	悬挂训练带		次	-
+suspension-sprinter-start	悬挂短跑起步	悬挂训练带		次	-
+suspension-half-kneeling-hip-flexor-stretch	悬挂半跪髋屈肌拉伸	悬挂训练带		秒	-
+suspension-side-plank	悬挂侧平板支撑	悬挂训练带		秒	-
+suspension-burpee	悬挂波比跳	悬挂训练带		次	-
+90-90-hip-switches	90/90髋部切换	自重		次	-
+pilates-mermaid	普拉提美人鱼式	自重		次	-
+knee-flexion-extension-range-of-motion	膝关节屈伸活动度	自重		度	-
+supine-overhead-shoulder-flexion-test	仰卧过顶屈肩测试	自重		度	-
+abdominals-stretch-variation-four	腹肌拉伸第四式	自重		秒	-
+thomas-test-hip-extension	托马斯髋伸展测试	训练凳		秒	-
+thoracic-extension-over-foam-roller	泡沫轴胸椎伸展	泡沫轴		秒	-
+open-book-rotation	开书式转体	自重		次	-
+cat-camel	猫驼式	自重		次	猫牛式
+quadruped-thoracic-rotation	四足跪姿胸椎旋转	自重		次	-
+frog-rock-backs	蛙式后坐	自重		次	-
+prone-press-up-spinal-extension	俯卧撑起脊柱伸展	自重		次	-
+abdominals-stretch-variation-one	腹肌拉伸第一式	自重		秒	-
+abdominals-stretch-variation-three	腹肌拉伸第三式	自重		秒	-
+abdominals-stretch-variation-two	腹肌拉伸第二式	自重		秒	-
+half-kneeling-hip-flexor-rock	半跪髋屈肌前后移动	自重		次	-
+banded-ankle-dorsiflexion-mobilization	弹力带踝背屈活动	弹力带		次	-
+knee-to-wall-ankle-dorsiflexion-test	膝碰墙踝背屈测试	自重		厘米	-
+adductor-groin-stretch	大腿内收肌拉伸	自重		秒	-
+leg-swings-front-to-back	前后摆腿	自重		次	-
+single-leg-balance	单腿平衡	自重		秒	-
+single-leg-balance-reach	单腿平衡前伸	自重		次	-
+walking-knee-hugs	行进抱膝	自重		次	-
+standing-wall-shoulder-opening-stretch	站姿扶墙开肩	自重		秒	-
+spiderman-stretch	蜘蛛侠拉伸	自重		秒	-
+worlds-greatest-stretch	世界上最伟大的拉伸	自重		秒	-
+seated-ankle-circles	坐姿踝绕环	自重		次	-
+seated-chin-tuck-neck-retraction	坐姿收下巴	自重		次	-
+seated-lateral-neck-flexion-hold	坐姿颈侧屈保持	自重		秒	-
+seated-pelvic-tilt-anterior-posterior	坐姿骨盆前后倾	自重		次	-
+seated-shoulder-rolls-scapular-retraction	坐姿绕肩收肩胛	自重		次	-
+seated-thoracic-extension-chest-opener	坐姿胸椎伸展开胸	自重		秒	-
+seated-wrist-extensor-stretch	坐姿腕伸肌拉伸	自重		秒	-
+seated-wrist-flexor-stretch	坐姿腕屈肌拉伸	自重		秒	-
+seated-hip-rotation-range-test	坐姿髋旋转活动度测试	自重		度	-
+neck-curl	颈部屈曲	自重		次	-
+neck-extension	颈部伸展	自重		次	-
+heel-and-toe-walks	脚跟脚尖行走	自重		米	-
+treadmill-run	跑步机跑步	跑步机		秒	-
+incline-treadmill-walk	跑步机爬坡走	跑步机		秒	-
+long-run	长距离跑	自重		秒	-
+tempo-run	节奏跑	自重		秒	-
+running-intervals	间歇跑	自重		秒	-
+running-cooldown	放松跑	自重		秒	-
+hill-climb-repeats	重复爬坡跑	自重		秒	-
+trail-run	越野跑	自重		秒	-
+high-knees-running	高抬腿跑	自重		秒	-
+bounds	跨步跳	自重		秒	-
+hiking	徒步	自重		秒	-
+single-leg-bound	单腿跨步跳	自重		秒	-
+lunge-sprint	弓步冲刺	自重		秒	-
+indoor-cycling-spin-bike	动感单车	动感单车		秒	室内骑行
+steady-state-ride	匀速骑行	动感单车		秒	-
+cycling-warmup	热身骑行	动感单车		秒	-
+cycling-cooldown	放松骑行	动感单车		秒	-
+cycling-intervals	间歇骑行	动感单车		秒	-
+cycling-sprint	冲刺骑行	动感单车		秒	-
+assault-bike	风阻单车	风阻单车		秒	-
+elliptical	椭圆机	椭圆机		秒	-
+arc-trainer	弧步机	弧步机		秒	-
+stair-climber	楼梯机	楼梯机		秒	-
+versaclimber	垂直攀爬机	攀爬机		秒	-
+steady-state-rowing-machine	划船机匀速划	划船机		秒	-
+rowing-intervals	划船机间歇划	划船机		秒	-
+rowing-sprint	划船机冲刺划	划船机		秒	-
+ski-erg	滑雪机	滑雪机		秒	-
+battle-ropes	战绳	战绳		秒	-
+sled-push-pull	雪橇推拉	雪橇		米	-
+sled-pull	雪橇拉行	雪橇		米	-
+shadow-boxing	空击	自重		秒	-
+freestyle-swim	自由泳	泳池		秒	-
+swim-sprint-intervals	游泳间歇冲刺	泳池		秒	-
+swim-pull-drill	游泳划臂练习	泳池		秒	-
+swim-kick-drill	游泳打腿练习	泳池		秒	-
+backstroke-swim	仰泳	泳池		秒	-
+breaststroke-swim	蛙泳	泳池		秒	-
+butterfly-swim	蝶泳	泳池		秒	-

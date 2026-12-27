@@ -11,11 +11,13 @@ class FloorRestPanel extends StatefulWidget {
     super.key,
     required this.clock,
     required this.compact,
+    this.inlineTitle,
     required this.onAction,
     required this.onExpired,
   });
   final RestClock clock;
   final bool compact;
+  final String? inlineTitle;
   final ValueChanged<String>? onAction;
   final VoidCallback onExpired;
   @override
@@ -92,22 +94,48 @@ class _FloorRestPanelState extends State<FloorRestPanel> {
         ),
       ),
     );
+    final countdown = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        time,
+        style: TextStyle(
+          fontFamily: trainingNumberFont,
+          fontSize: widget.compact ? 72 : 104,
+          height: 1.1,
+          fontWeight: FontWeight.w700,
+          color: context.floorColors.onSurface,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
     return Column(
       children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            time,
-            style: TextStyle(
-              fontFamily: trainingNumberFont,
-              fontSize: widget.compact ? 72 : 104,
-              height: 1.1,
-              fontWeight: FontWeight.w700,
-              color: context.floorColors.onSurface,
-              fontFeatures: const [FontFeature.tabularFigures()],
+        if (widget.inlineTitle case final title?)
+          SizedBox(
+            height: 44,
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(flex: 2, child: countdown),
+              ],
             ),
-          ),
-        ),
+          )
+        else
+          countdown,
         SizedBox(height: widget.compact ? 4 : 12),
         Row(
           children: [

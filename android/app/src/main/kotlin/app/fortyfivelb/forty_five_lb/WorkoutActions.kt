@@ -26,10 +26,18 @@ class WorkoutActions : BroadcastReceiver() {
             return b.setSmallIcon(android.R.drawable.ic_menu_agenda).setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
-        fun clear(c: Context) {
+        fun clear(c: Context, refresh: Boolean = true) {
+            if (!prefs(c).contains("lock")) return
             prefs(c).edit().remove("lock").commit()
             manager(c).cancel(lockId)
+            if (refresh) RestActions.refreshControl(c)
         }
+
+        internal fun finish(c: Context, workout: String) {
+            if (snapshot(c)?.optString("workout") == workout) clear(c, false)
+        }
+
+        internal fun hideFallback(c: Context) = manager(c).cancel(lockId)
         // Runs on the main thread, serialized with onReceive and showLock.
         fun retireRecordedLock(c: Context, ids: List<String>): Boolean {
             val state = prefs(c)
@@ -39,16 +47,62 @@ class WorkoutActions : BroadcastReceiver() {
             manager(c).cancel(lockId)
             return true
         }
-        fun showLock(c: Context, row: JSONObject) {
-            val token = UUID.randomUUID().toString()
-            row.put("token", token)
-            row.put("expires", System.currentTimeMillis() + 12*3600*1000L)
-            prefs(c).edit().putString("lock",row.toString()).commit()
-            val intent = Intent(c,WorkoutActions::class.java).setAction("log").setData(android.net.Uri.parse("fit45://set/"+token))
-            val action = PendingIntent.getBroadcast(c,lockId,intent,PendingIntent.FLAG_IMMUTABLE)
-            val note = builder(c).setContentTitle(row.getString("exercise")).setContentText(row.getString("label"))
-                .addAction(android.R.drawable.ic_input_add,"记下一组",action).setOnlyAlertOnce(true).setOngoing(true)
-            manager(c).notify(lockId,note.build())
+        private fun available(c: Context, row: JSONObject): Boolean {
+            val now = System.currentTimeMillis()
+            val anchor = row.optLong("anchor", 0)
+            val limit = row.optInt("limit")
+            val nm = manager(c)
+            // The snapshot is shared. Check only the sending channel in canWrite.
+            return nm.areNotificationsEnabled() &&
+                now >= anchor && now < row.optLong("expires") && anchor > 0 &&
+                row.optString("workout").isNotBlank() && row.optString("exercise").isNotBlank() &&
+                row.optDouble("kg").isFinite() && row.optDouble("kg") >= 0 &&
+                row.optInt("reps") > 0 && row.optInt("completed", -1) in 0 until limit &&
+                row.optInt("targetSets") in 1..12 && row.optInt("restSeconds") >= 0
+        }
+
+        private fun snapshot(c: Context) = prefs(c).getString("lock", null)
+            ?.let { JSONObject(it) }?.takeIf { available(c, it) }
+
+        internal fun control(c: Context, rest: JSONObject): PendingIntent? {
+            val row = snapshot(c) ?: return null
+            if (row.optString("workout") != rest.optString("workout")) return null
+            return SetControl.intent(c, row, rest)
+        }
+
+        fun showLock(c: Context, row: JSONObject, refresh: Boolean = true) {
+            val anchor = row.optLong("anchor", 0)
+            val midnight = Calendar.getInstance().apply {
+                timeInMillis = anchor
+                add(Calendar.DATE, 1)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            row.put("token", UUID.randomUUID().toString())
+            row.put("expires", minOf(anchor + RestExtension.SESSION, midnight.timeInMillis))
+            if (!available(c, row)) {
+                clear(c, refresh)
+                return
+            }
+            if (!prefs(c).edit().putString("lock", row.toString()).commit()) return clear(c)
+            if (refresh) RestActions.refreshControl(c)
+        }
+
+        internal fun fallback(c: Context) {
+            val row = snapshot(c) ?: return
+            val view = SetControl.view(c, SetControl.intent(c, row), "")
+            val note = builder(c).setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setContentTitle(c.getString(R.string.next_set))
+                .setStyle(Notification.DecoratedCustomViewStyle())
+                .setCustomContentView(view).setCustomBigContentView(view)
+                .setOnlyAlertOnce(true).setOngoing(true).setShowWhen(false)
+            if (Build.VERSION.SDK_INT >= 26) {
+                note.setTimeoutAfter((row.getLong("expires") - System.currentTimeMillis()).coerceAtLeast(1))
+                note.setGroup("workout_controls").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+            }
+            manager(c).notify(lockId, note.build())
         }
         fun reminders(c: Context, days: Set<String>) {
             prefs(c).edit().putStringSet("days",days).commit()
@@ -72,30 +126,43 @@ class WorkoutActions : BroadcastReceiver() {
                 val row=JSONObject(payload)
                 val id=row.getString("token")
                 if(id!=intent.data?.lastPathSegment) return
-                if(row.optLong("expires")<System.currentTimeMillis()){clear(c);return}
+                if (!available(c, row)) return clear(c)
+                val path = intent.data?.pathSegments ?: return
+                if (path.size > 1 && !RestActions.accepts(c, path.first(), path[1])) return
+                if (!SetControl.canWrite(c, path.getOrNull(1))) return
+                val now = System.currentTimeMillis()
+                if (now - row.optLong("lastTap") < 600) return
+                val folder = File(c.filesDir, "lock-sets")
+                val output = File(folder, "$id.json")
+                if (output.exists()) return clear(c)
                 try {
-                    val folder=File(c.filesDir,"lock-sets");folder.mkdirs()
-                    val output=File(folder,"$id.json")
-                    val clock=SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.US).apply{timeZone=TimeZone.getTimeZone("UTC")}
-                    row.put("eventId",id).put("time",clock.format(java.util.Date()))
-                    if(!output.exists()) {
-                        val temp=File(folder,"$id.tmp");temp.writeText(row.toString()); android.system.Os.rename(temp.path,output.path)
+                    folder.mkdirs()
+                    val clock = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+                        timeZone = TimeZone.getTimeZone("UTC")
                     }
-                    if (row.has("restSeconds")) {
-                        val done = row.optInt("completed") + 1
-                        row.put("completed", done)
-                        val name = row.getString("exercise")
-                        val next = if (done < row.getInt("targetSets")) {
-                            "接下来 · $name · 第${done + 1}组"
-                        } else row.optString("afterGoal", "$name · 已达目标")
-                        RestActions.start(c, JSONObject().put("seconds", row.getInt("restSeconds"))
-                            .put("source", id).put("start", System.currentTimeMillis())
-                            .put("workout", row.getString("workout")).put("exercise", name)
-                            .put("next", next))
-                        RestActions.changed?.invoke()
-                    }
-                    showLock(c,row)
-                } catch(e:Exception){manager(c).notify(453,builder(c).setContentTitle("这组未能保存，请打开 My Gym 重试").build())}
+                    val event = JSONObject(row, arrayOf("workout", "exercise", "exerciseId", "kg", "reps", "targetSets"))
+                        .put("eventId", id).put("time", clock.format(java.util.Date(now)))
+                    val temp = File(folder, "$id.tmp")
+                    temp.writeText(event.toString())
+                    android.system.Os.rename(temp.path, output.path)
+                } catch (e: Exception) {
+                    manager(c).notify(453, builder(c).setContentTitle("这组未能保存，请打开 My Gym 重试").build())
+                    return
+                }
+                // Rotate before publishing either notification. A queued tap
+                // cannot use the old capability even if SystemUI is still binding.
+                val done = row.getInt("completed") + 1
+                row.put("completed", done).put("anchor", now).put("lastTap", now)
+                showLock(c, row, false)
+                val name = row.getString("exercise")
+                val next = if (done < row.getInt("limit")) {
+                    "接下来 · $name · 第${done + 1}组"
+                } else row.optString("afterGoal", "$name · 已达目标")
+                RestActions.start(c, JSONObject().put("seconds", row.getInt("restSeconds"))
+                    .put("source", id).put("start", now)
+                    .put("workout", row.getString("workout")).put("exercise", name)
+                    .put("next", next))
+                RestActions.changed?.invoke()
             }
             "day" -> {
                 manager(c).notify(reminderId,builder(c).setAutoCancel(true).setContentTitle("My Gym · 今天是训练日").setContentText("打开今日训练，看看今天可练的动作。").build())

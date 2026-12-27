@@ -1,0 +1,626 @@
+id	name	male	female
+pause-squat	暂停杠铃深蹲	ok	ok
+front-squat	杠铃前蹲	ok	ok
+barbell-banded-back-squat	弹力带杠铃后蹲	ok	ok
+barbell-box-squats	杠铃箱式深蹲	ok	ok
+bodyweight-box-squat	徒手箱式深蹲	ok	ok
+barbell-hack-squat	杠铃哈克深蹲	free weight contact thighL,thighR	gear 31 mm: thighR in the bar at 0.33; arms 28 mm at 0.50; free weight contact pelvis,thighL,thighR
+barbell-thruster	杠铃深蹲推举	free weight contact chest,head	free weight contact head
+belt-squat	腰带深蹲	ok	ok
+bodyweight-squat-to-stand	徒手深蹲伸腿起身	arms 34 mm at 0.00	ok
+dumbbell-squat	哑铃深蹲	gear 13 mm: shinL in the weight at 0.50; free weight contact shinL,thighL; free weight contact shinR,thighR	free weight contact shinL
+dumbbell-sumo-squat	哑铃相扑深蹲	ok	free weight contact fore2L,fore2R
+dumbbell-front-squat	哑铃前蹲	ok	ok
+dumbbell-front-squat-tempo	节奏哑铃前蹲	ok	ok
+heel-elevated-dumbbell-front-squat	脚跟垫高哑铃前蹲	ok	ok
+dumbbell-goblet-squat	哑铃高脚杯深蹲	ok	ok
+goblet-squat-prying-hold	壶铃高脚杯深蹲开髋保持	ok	ok
+prying-goblet-squat	壶铃高脚杯深蹲动态开髋	free weight contact chest,pelvis	ok
+dumbbell-overhead-squat	哑铃过顶深蹲	ok	ok
+kettlebell-thruster	壶铃深蹲推举	ok	ok
+dumbbell-thruster	哑铃深蹲推举	free weight contact head; free weight contact head	free weight contact head; free weight contact head
+band-squat	弹力带深蹲	gear 25 mm: fore2L in a moving part at 0.00	gear 17 mm: footL in a moving part at 0.25
+zercher-squat	泽奇深蹲	free weight grip incomplete; free weight contact chest	free weight grip incomplete; free weight contact chest
+smith-machine-front-squat	史密斯前蹲	ok	ok
+squat-to-calf-raise	深蹲接提踵	feet 24 mm a step	feet 22 mm a step
+wall-sit	靠墙静蹲	ok	arms 32 mm at 0.25
+alternating-barbell-forward-lunges	杠铃交替前弓步	ok	ok
+forward-lunge	徒手前弓步	ok	ok
+dumbbell-goblet-forward-lunge	哑铃高脚杯前弓步	gear 15 mm: chest in the bar at 0.75; free weight contact chest	ok
+plate-forward-lunge	杠铃片前弓步	ok	ok
+barbell-reverse-lunge	杠铃后撤弓步	ok	ok
+bodyweight-reverse-lunge	徒手后撤弓步	ok	ok
+bodyweight-alternating-reverse-lunges	徒手交替后撤弓步	ok	ok
+dumbbell-reverse-lunge	哑铃后撤弓步	free weight contact thighL; free weight contact thighR	free weight contact thighL; free weight contact thighR
+dumbbell-goblet-reverse-lunge	哑铃高脚杯后撤弓步	ok	ok
+bodyweight-deficit-reverse-lunge	垫高后撤弓步	ok	ok
+dumbbell-goblet-alternating-curtsy-lunge	哑铃高脚杯交替交叉蹲	ok	ok
+kettlebell-alternating-curtsy-lunge	壶铃交替交叉蹲	free weight contact chest,pelvis	free weight contact chest,fore2R
+walking-lunge	徒手行走弓步	ok	ok
+barbell-walking-lunge	杠铃行走弓步	ok	ok
+dumbbell-walking-lunges	哑铃行走弓步	free weight contact thighL; free weight contact thighR	free weight contact thighL; free weight contact thighR
+kettlebell-walking-lunges	壶铃行走弓步	arms 29 mm at 0.50; free weight contact thighR	free weight contact thighL; free weight contact thighR
+walking-lunge-with-twist	药球行走弓步转体	free weight contact fore2L,fore2R	free weight grip incomplete; free weight contact chest,fore1L,fore1R,fore2L,fore2R
+barbell-split-squat	杠铃分腿蹲	ok	ok
+dumbbell-goblet-split-squat	哑铃高脚杯分腿蹲	gear 14 mm: chest in the bar at 0.67	ok
+split-squat-isometric-hold	分腿蹲静力保持	ok	ok
+front-foot-elevated-split-squat	哑铃前脚垫高分腿蹲	free weight contact thighL; free weight contact thighR	free weight contact thighR
+barbell-bulgarian-split-squat	杠铃保加利亚分腿蹲	ok	ok
+bulgarian-split-squat	徒手保加利亚分腿蹲	ok	ok
+dumbbell-bulgarian-split-squat	哑铃保加利亚分腿蹲	free weight contact thighL; free weight contact thighR	free weight contact thighL; free weight contact thighR
+dumbbell-goblet-bulgarian-split-squat	哑铃高脚杯保加利亚分腿蹲	ok	ok
+kettlebell-assisted-bulgarian-split-squat	壶铃辅助保加利亚分腿蹲	ok	ok
+smith-machine-bulgarian-split-squat	史密斯保加利亚分腿蹲	ok	ok
+bodyweight-step-up	徒手登阶	gear 14 mm: shinL in the frame at 0.33	ok
+dumbbell-step-up-low	哑铃低台登阶	free weight contact thighL; free weight contact thighR	free weight contact thighL; free weight contact thighR
+dumbbell-step-up-high	哑铃高台登阶	gear 21 mm: shinL in the frame at 0.83; free weight contact thighL; free weight contact shinR,thighR	gear 15 mm: shinL in the frame at 0.83; free weight contact thighL; free weight contact shinR,thighR
+step-up-with-knee-drive	登阶提膝	gear 14 mm: shinL in the frame at 0.33	ok
+barbell-step-up-knee-drive	杠铃登阶提膝	ok	ok
+barbell-front-rack-step-up-knee-drive	杠铃前架登阶提膝	ok	ok
+pistol-squat	手枪深蹲	ok	ok
+assisted-pistol-squat	辅助手枪深蹲	ok	ok
+single-leg-barbell-squat-low-box	杠铃单腿低箱蹲	gear 14 mm: footR in the frame at 0.75	ok
+single-leg-step-down	单腿下台阶	ok	ok
+bodyweight-alternating-lateral-lunge	徒手交替侧弓步	ok	ok
+dumbbell-lateral-lunge	哑铃侧弓步	free weight contact chest	free weight contact chest
+cossack-squat	哥萨克深蹲	ok	arms 28 mm at 0.00
+dumbbell-cossack-squat	哑铃哥萨克深蹲	free weight contact chest	free weight contact chest
+machine-45-degree-single-leg-press	45度单腿腿举	ok	ok
+machine-horizontal-leg-press	水平腿举	pad 39 mm: pelvis in the frame at 0.16	ok
+single-leg-press	水平单腿腿举	pad 38 mm: pelvis in the frame at 0.25	ok
+calf-press	腿举机提踵	gear 36 mm: footR in gym-leg-press-45-1 at 0.24	gear 28 mm: footR in gym-leg-press-45-1 at 0.33
+reverse-hack-squat	反向哈克深蹲	ok	ok
+sissy-squat	西斯深蹲	feet 16 mm a step	feet 15 mm a step
+machine-goblet-sissy-squat	器械高脚杯西斯深蹲	gear 14 mm: footR in the frame at 0.25	gear 13 mm: footL in the frame at 0.00
+machine-plate-loaded-leg-extension	挂片式腿屈伸	gear 19 mm: shinL in a moving part at 0.33	gear 14 mm: thighR in the frame at 0.00
+hamstring-curl	站姿单腿弯举	feet 60 mm a step	feet 57 mm a step
+dumbbell-leg-curl	哑铃腿弯举	ok	ok
+band-leg-curl	弹力带腿弯举	gear 34 mm: footL in a moving part at 0.16	gear 28 mm: footL in a moving part at 0.16
+cable-single-leg-laying-leg-curl	绳索俯卧单腿弯举	pad 35 mm: footR in a moving part at 0.16	ok
+nordic-hamstring-curl	北欧腿弯举	ok	ok
+eccentric-nordic-assisted	辅助离心北欧腿弯举	gear 26 mm: footL in the frame at 0.83	gear 16 mm: footR in the frame at 0.00
+towel-slide-leg-curl	毛巾滑动腿弯举	ok	ok
+barbell-deadlift	杠铃硬拉	ok	ok
+barbell-rack-pull	杠铃架上拉	ok	ok
+snatch-grip-deadlift	抓举握距硬拉	ok	ok
+deficit-deadlift	垫高杠铃硬拉	gear 14 mm: shinL in the bar at 0.75; free weight contact shinL,shinR,thighL,thighR	ok
+sumo-deadlift	相扑硬拉	arms 41 mm at 0.00	ok
+barbell-stiff-leg-deadlifts	杠铃直腿硬拉	ok	ok
+hip-hinge-speed-romanian-deadlift	快速罗马尼亚硬拉	ok	ok
+deficit-barbell-romanian-deadlift	垫高杠铃罗马尼亚硬拉	ok	ok
+smith-machine-sumo-romanian-deadlift	史密斯相扑罗马尼亚硬拉	ok	ok
+dumbbell-stiff-leg-deadlift	哑铃直腿硬拉	free weight contact thighL; free weight contact thighR	free weight contact thighL
+deficit-dumbbell-romanian-deadlift	垫高哑铃罗马尼亚硬拉	free weight contact thighL; free weight contact thighR	free weight contact thighL
+kettlebell-romanian-deadlift	壶铃罗马尼亚硬拉	free weight contact thighL; free weight contact thighR	free weight contact thighL; free weight contact thighR
+dumbbell-deadlift	哑铃硬拉	free weight contact shinL,thighL; free weight contact shinR,thighR	free weight contact shinL,thighL; free weight contact shinR,thighR
+bodyweight-deadlift	徒手硬拉	ok	ok
+dumbbell-cross-body-romanian-deadlift	哑铃交叉罗马尼亚硬拉	free weight contact thighL	gear 24 mm: fore0R in the weight at 0.58; free weight contact fore0R,fore1R,fore2R,gripR,thighL
+kickstand-dumbbell-romanian-deadlift	哑铃错步罗马尼亚硬拉	free weight contact shinL,thighL; free weight contact thighR	ok
+single-legged-romanian-deadlifts	单腿罗马尼亚硬拉	ok	ok
+single-leg-dumbbell-romanian-deadlift	哑铃单腿罗马尼亚硬拉	feet 104 mm a step; free weight contact thighL	feet 30 mm a step; free weight contact thighL; free weight contact pelvis,thighR
+single-leg-dumbbell-romanian-deadlift-deficit	垫高哑铃单腿罗马尼亚硬拉	free weight contact thighL	free weight contact thighL; free weight contact pelvis,thighR
+barbell-spinal-jefferson-curl	杠铃杰斐逊卷曲	ok	ok
+bodyweight-spinal-jefferson-curl	徒手杰斐逊卷曲	ok	ok
+dumbbell-spinal-jefferson-curl	哑铃杰斐逊卷曲	gear 14 mm: thighR in the weight at 0.08; free weight contact thighL; free weight contact thighR	free weight contact thighL
+kettlebell-spinal-jefferson-curl	壶铃杰斐逊卷曲	ok	arms 38 mm at 0.00
+good-mornings	杠铃早安式	ok	ok
+dumbbell-good-morning	哑铃早安式	free weight contact chest	free weight contact chest
+band-good-morning	弹力带早安式	gear 20 mm: fore2R in a moving part at 0.17	gear 18 mm: footL in a moving part at 0.42
+band-romanian-deadlift	弹力带罗马尼亚硬拉	gear 19 mm: footL in a moving part at 0.08	gear 13 mm: footL in a moving part at 0.17
+hip-hinge-drill	髋铰链练习	ok	ok
+romanian-deadlift-hamstring-sweeps	直腿扫地拉伸	ok	ok
+kettlebell-sumo-deadlift	壶铃相扑硬拉	ok	arms 33 mm at 0.49
+kettlebell-swing	壶铃摆动	ok	ok
+dumbbell-farmer-carry	哑铃农夫行走	free weight contact thighL; free weight contact thighR	gear 16 mm: thighR in the weight at 0.50; free weight contact thighL; free weight contact thighR
+kettlebell-farmers-carry	壶铃农夫行走	ok	free weight contact thighL; free weight contact thighR
+trap-bar-carry	六角杠农夫行走	free weight contact thighL,thighR	ok
+dumbbell-suitcase-carry	哑铃单侧提重行走	free weight contact thighL	free weight contact thighL
+kettlebell-suitcase-carry	壶铃单侧提重行走	ok	free weight contact thighL
+cable-pull-through	绳索胯下拉	ok	ok
+band-pull-through	弹力带胯下拉	ok	ok
+lever-romanian-deadlift-plate-loaded	挂片器械罗马尼亚硬拉	ok	ok
+glute-bridge	徒手臀桥	ok	ok
+barbell-glute-bridge	杠铃臀桥	pad 37 mm: thighL in a moving part at 0.00; free weight contact thighL,thighR	free weight contact thighL,thighR
+band-glute-bridge	弹力带臀桥	gear 17 mm: shinL in a moving part at 0.17	gear 15 mm: shinL in a moving part at 0.08
+frog-pump	蛙式臀桥	ok	ok
+single-leg-glute-bridge	单腿臀桥	ok	ok
+b-stance-hip-thrust	杠铃错步臀推	pad 35 mm: chest in the frame at 0.49; free weight contact thighR	free weight contact thighR
+single-leg-hip-thrust	单腿臀推	pad 41 mm: fore1L in the frame at 0.67	ok
+dumbbell-single-leg-hip-thrust	哑铃单腿臀推	gear 20 mm: thighR in a moving part at 0.00	gear 16 mm: thighL in a moving part at 0.41; feet 36 mm a step
+kettlebell-hip-thrust	壶铃臀推	ok	ok
+dumbbell-heels-elevated-hip-thrust	哑铃脚跟垫高臀推	ok	ok
+dumbbell-figure-four-heels-elevated-hip-thrust	哑铃翘腿脚跟垫高臀推	ok	ok
+dumbbell-feet-elevated-glute-bridge	哑铃双脚垫高臀桥	ok	ok
+single-leg-slider-leg-curl	滑盘单腿弯举	ok	ok
+stability-ball-leg-curl	健身球腿弯举	ok	ok
+machine-45-degree-back-extension	45度器械背伸	pad 38 mm: chest in the frame at 0.49	ok
+back-extension	背伸	ok	ok
+b-stance-back-extension	错步背伸	ok	ok
+dumbbell-back-extension	哑铃背伸	pad 38 mm: chest in the frame at 0.49; free weight contact chest	free weight contact chest
+reverse-hyperextension	反向挺身	ok	gear 28 mm: fore1L in the frame at 0.74
+roman-chair-45-degree-side-bend	45度罗马椅侧屈	gear 24 mm: footL in the frame at 0.00	ok
+supermans	超人式	ok	ok
+dumbbell-superman	哑铃超人式	ok	ok
+banded-clamshell	弹力带蚌式开合	gear 21 mm: shinR in a moving part at 0.33	gear 17 mm: thighR in a moving part at 0.33
+bodyweight-hip-abduction	徒手髋外展	ok	ok
+band-hip-abduction	弹力带髋外展	gear 18 mm: shinR in a moving part at 0.40; feet 48 mm a step	gear 18 mm: shinL in a moving part at 0.50; feet 46 mm a step
+cable-hip-abduction	无支撑绳索髋外展	ok	ok
+standing-cable-hip-abduction	扶架站姿绳索髋外展	ok	ok
+cable-kickback	绳索后踢腿	gear 17 mm: footL in the frame at 0.16; feet 195 mm a step	gear 18 mm: footL in the frame at 0.16; feet 183 mm a step
+cable-bench-straight-leg-kickback	凳上绳索直腿后踢	pad 45 mm: thighL in a moving part at 0.49; feet 13 mm a step	pad 39 mm: shinL in the frame at 0.00; feet 12 mm a step
+fire-hydrants	四足跪姿侧抬腿	feet 51 mm a step	feet 19 mm a step
+quadruped-bent-knee-hip-extension	四足跪姿屈膝后踢	ok	ok
+hip-circles	髋关节绕环	ok	ok
+machine-hip-adduction	坐姿髋内收	gear 17 mm: footL in the frame at 0.49; pad 38 mm: thighR in a moving part at 0.91	gear 13 mm: footL in the frame at 0.49; pad 40 mm: thighR in a moving part at 0.00
+slider-adductor-slide	滑盘髋内收	ok	ok
+banded-monster-walk	弹力带怪兽走	gear 29 mm: shinR in a moving part at 0.74	gear 22 mm: shinL in a moving part at 0.00
+kettlebell-calf-raise	壶铃提踵	gear 12 mm: footL in the frame at 0.67	ok
+single-leg-standing-calf-raise	单腿站姿提踵	gear 20 mm: footR in the frame at 0.00	ok
+dumbbell-single-leg-calf-raise	哑铃单腿提踵	gear 20 mm: footR in the frame at 0.00	free weight contact thighL
+eccentric-calf-lowers	离心落踵	ok	gear 13 mm: footL in the frame at 0.75
+standing-calf-raise-machine-shrug	站姿提踵机耸肩	ok	ok
+smith-machine-calf-raise	史密斯提踵	gear 12 mm: footL in the frame at 0.67	ok
+bent-knee-soleus-raise	屈膝提踵	ok	ok
+bodyweight-donkey-calf-raise	徒手驴式提踵	gear 12 mm: footL in the frame at 0.67	ok
+seated-calf-raise	哑铃坐姿提踵	gear 15 mm: footL in the frame at 0.00; free weight contact thighL; free weight contact thighR	free weight contact thighL
+tibialis-raise	胫骨前肌抬脚尖	ok	ok
+dumbbell-tibialis-raise	哑铃抬脚尖	ok	ok
+banded-eccentric-tibialis-raise	弹力带离心抬脚尖	gear 32 mm: footR in a moving part at 0.00	gear 23 mm: footL in a moving part at 0.91
+wide-grip-barbell-bench-press	宽握杠铃卧推	ok	ok
+barbell-close-grip-bench-press	窄握杠铃卧推	ok	ok
+reverse-grip-barbell-bench-press	反握杠铃卧推	ok	ok
+barbell-high-incline-bench-press	高上斜杠铃卧推	ok	ok
+decline-barbell-bench-press	下斜杠铃卧推	ok	ok
+smith-machine-bench-press	史密斯平板卧推	ok	ok
+smith-machine-close-grip-bench-press	史密斯窄握卧推	ok	ok
+smith-machine-incline-bench-press	史密斯上斜卧推	ok	ok
+smith-machine-decline-bench-press	史密斯下斜卧推	ok	ok
+jm-press	JM推举	ok	ok
+barbell-floor-press	杠铃地板卧推	ok	ok
+dumbbell-decline-bench-press	下斜哑铃卧推	ok	ok
+neutral-grip-dumbbell-bench-press	对握哑铃卧推	free weight contact chest,upperL; free weight contact chest,upperR	free weight contact chest; free weight contact chest
+dumbbell-neutral-high-incline-bench-press	高上斜对握哑铃卧推	free weight contact chest,upperL; free weight contact chest,upperR	free weight contact chest,upperL; free weight contact chest,upperR
+floor-press	哑铃地板卧推	ok	ok
+dumbbell-single-arm-chest-press	单臂哑铃卧推	ok	ok
+kettlebell-bench-press	壶铃卧推	ok	ok
+kettlebell-incline-bench-press	上斜壶铃卧推	ok	ok
+kettlebell-floor-press	壶铃地板卧推	ok	ok
+dumbbell-chest-fly	平板哑铃飞鸟	ok	ok
+dumbbell-incline-chest-fly	上斜哑铃飞鸟	ok	ok
+dumbbell-decline-chest-fly	下斜哑铃飞鸟	ok	ok
+incline-dumbbell-fly-with-twist	上斜哑铃旋转飞鸟	ok	ok
+cable-bench-chest-fly	绳索仰卧飞鸟	ok	ok
+cable-bench-press	绳索平板卧推	ok	ok
+cable-incline-bench-press	绳索上斜卧推	ok	ok
+cable-decline-bench-press	绳索下斜卧推	ok	ok
+barbell-pullover	杠铃仰卧上拉	ok	ok
+dumbbell-pullover	哑铃仰卧上拉	gear 23 mm: fore2R in the weight at 0.00; free weight contact fore1L,fore1R,fore2L,fore2R,gripL,head	gear 30 mm: fore1L in the weight at 0.33; free weight contact fore1L,fore1R,fore2L,fore2R,gripL,head
+front-raise-and-pullover	杠铃前平举接仰卧上拉	ok	ok
+band-pullover	弹力带仰卧上拉	ok	ok
+barbell-skullcrusher	杠铃仰卧臂屈伸	ok	ok
+ez-bar-skullcrusher	曲杆仰卧臂屈伸	free weight contact head	free weight contact head
+dumbbell-skullcrusher	哑铃仰卧臂屈伸	free weight contact head; free weight contact head	free weight contact head; free weight contact head
+dumbbell-decline-skullcrusher	哑铃下斜臂屈伸	free weight contact head; free weight contact head	free weight contact head; free weight contact head
+tate-press	泰特推举	gear 27 mm: fore2L in the weight at 0.67; free weight contact chest,fore1R,fore2R; free weight contact chest,fore1L,fore2L	gear 32 mm: fore1L in the weight at 0.67; free weight contact chest,fore0R,fore1R,fore2R,upperR; free weight contact chest,fore0L,fore1L,fore2L,upperL
+wide-push-up	宽距俯卧撑	ok	ok
+bodyweight-knee-push-ups	跪姿俯卧撑	pad 36 mm: thighL in the frame at 0.49; floor 25 mm	ok
+diamond-push-ups	钻石俯卧撑	ok	ok
+incline-push-up	扶凳上斜俯卧撑	ok	ok
+bodyweight-elevated-push-up	扶箱上斜俯卧撑	ok	ok
+close-grip-incline-push-up	窄距上斜俯卧撑	ok	arms 26 mm at 0.49
+wide-incline-push-up	宽距上斜俯卧撑	ok	ok
+decline-push-up	下斜俯卧撑	ok	ok
+stability-ball-feet-elevated-push-up	健身球垫脚俯卧撑	ok	ok
+dumbbell-close-grip-push-up	哑铃窄距俯卧撑	ok	free weight contact chest
+plyometric-kettlebell-push-up	壶铃爆发俯卧撑	ok	ok
+reverse-grip-incline-push-up	反握上斜俯卧撑	ok	ok
+archer-push-up	弓箭手俯卧撑	feet 48 mm a step	feet 46 mm a step
+push-up-plus	俯卧撑加肩胛前伸	ok	ok
+plyometric-push-up-test	爆发俯卧撑测试	ok	ok
+incline-push-up-depth-jump	上斜跳深俯卧撑	ok	ok
+pike-push-up	折刀俯卧撑	ok	ok
+parallel-bar-dips	双杠臂屈伸	ok	ok
+parallel-bar-support-hold	双杠静力支撑	ok	ok
+bench-dips	凳上反向臂屈伸	ok	ok
+decline-machine-chest-press	下斜器械推胸	ok	gear 21 mm: thighR in gym-iso-decline-press at 0.00
+lever-incline-single-arm-chest-press	杠杆上斜单臂推胸	ok	ok
+lever-lying-chest-press-plate-loaded	挂片式仰卧推胸	ok	ok
+cable-high-to-low-fly	高位绳索夹胸	ok	ok
+cable-low-to-high-fly	低位绳索夹胸	ok	ok
+single-arm-cable-fly	单臂绳索夹胸	ok	ok
+cable-chest-press	绳索推胸	ok	ok
+cable-standing-single-arm-chest-press	站姿单臂绳索推胸	pad 37 mm: upperL in a moving part at 0.33	ok
+seated-barbell-military-press	坐姿杠铃推举	free weight contact head	free weight contact head
+z-press	坐地杠铃推举	free weight contact head	free weight contact head
+smith-machine-seated-overhead-press	史密斯坐姿推举	ok	ok
+behind-the-neck-press	杠铃颈后推举	ok	ok
+bradford-press	布拉德福德推举	free weight contact chest,head	free weight contact head
+standing-dumbbell-overhead-press	站姿哑铃推举	free weight contact chest,upperL; free weight contact chest,upperR	free weight contact chest,head,upperL; free weight contact chest,head,upperR
+standing-neutral-grip-dumbbell-overhead-press	站姿对握哑铃推举	gear 29 mm: upperR in the weight at 0.08; free weight contact chest,upperL; free weight contact chest,upperR	gear 18 mm: upperL in the weight at 0.08; free weight contact chest,head,upperL; free weight contact chest,head,upperR
+single-arm-dumbbell-overhead-press	单臂哑铃推举	free weight contact chest,upperL	free weight contact chest,head,upperL
+dumbbell-single-arm-neutral-overhead-press	单臂中立握哑铃推举	gear 26 mm: upperL in the weight at 0.00; free weight contact chest,upperL	gear 18 mm: upperL in the weight at 0.08; free weight contact chest,head,upperL
+standing-alternating-dumbbell-overhead-press	站姿交替哑铃推举	free weight contact chest,upperL; free weight contact chest,upperR	free weight contact chest,head,upperL; free weight contact chest,head,upperR
+two-arm-kettlebell-military-press	双壶铃推举	gear 15 mm: chest in the weight at 0.08; free weight contact chest,upperL; free weight contact chest,upperR	free weight contact chest,upperL; free weight contact chest,upperR
+kettlebell-seated-overhead-press	坐姿壶铃推举	gear 18 mm: upperR in the weight at 0.08; free weight contact chest,upperL; free weight contact chest,upperR	free weight contact chest,upperL; free weight contact chest,upperR
+single-arm-kettlebell-military-press-to-side	单臂壶铃侧向推举	gear 14 mm: upperL in the weight at 0.00; free weight contact chest,upperL	gear 14 mm: upperL in the weight at 0.00; free weight contact chest,upperL
+arnold-press	阿诺德推举	free weight contact chest; free weight contact chest	free weight contact chest; free weight contact chest
+dumbbell-push-press	哑铃借力推举	free weight contact chest,upperL; free weight contact chest,upperR	free weight contact chest,head,upperL; free weight contact chest,head,upperR
+kettlebell-push-press	壶铃借力推举	gear 15 mm: chest in the weight at 0.90; free weight contact chest,upperL; free weight contact chest,upperR	gear 18 mm: upperR in the weight at 0.82; free weight contact chest,upperL; free weight contact chest,upperR
+machine-plate-loaded-front-military-press	挂片式颈前推举	ok	ok
+cable-overhead-press	绳索推举	ok	ok
+band-overhead-press	弹力带推举	gear 20 mm: fore0L in a moving part at 0.24	gear 16 mm: footL in a moving part at 0.24
+dumbbell-seated-lateral-raises	坐姿哑铃侧平举	free weight contact thighL; free weight contact thighR	gear 14 mm: thighL in the weight at 0.00; free weight contact thighL; free weight contact thighR
+dumbbell-seated-full-lateral-raise	坐姿哑铃全程侧举	free weight contact thighL; free weight contact thighR	gear 15 mm: thighL in the weight at 0.00; free weight contact thighL; free weight contact thighR
+band-lateral-raise	弹力带侧平举	gear 18 mm: footL in a moving part at 0.00	gear 13 mm: footL in a moving part at 0.00
+band-single-arm-lateral-raise	单臂弹力带侧平举	gear 18 mm: footL in a moving part at 0.00	gear 13 mm: footL in a moving part at 0.00
+cable-low-single-arm-lateral-raise	低位单臂绳索侧平举	ok	ok
+leaning-single-arm-dumbbell-lateral-raise	倾身单臂哑铃侧平举	ok	ok
+leaning-cable-lateral-raise	倾身绳索侧平举	ok	ok
+machine-lateral-raise	器械侧平举	hand gap >20 mm L; handle contact incomplete L; hand gap >20 mm R; handle contact incomplete R	hand gap >20 mm L; handle contact incomplete L; hand gap >20 mm R; handle contact incomplete R
+lying-single-arm-lateral-raise	侧卧单臂侧平举	free weight contact thighR	free weight contact thighR
+dumbbell-lying-single-arm-rear-lateral-raise	侧卧单臂哑铃后束飞鸟	ok	ok
+single-arm-incline-lateral-raise	上斜单臂侧平举	pad 42 mm: upperL in the frame at 0.58; free weight contact thighR	gear 15 mm: thighR in the weight at 0.08; free weight contact thighR
+dumbbell-front-raise	哑铃前平举	free weight contact thighL; free weight contact thighR	free weight contact thighR
+barbell-front-raise	杠铃前平举	ok	ok
+kettlebell-front-raise	壶铃前平举	ok	ok
+plate-front-raise	杠铃片前平举	ok	ok
+lateral-raise-to-front-raise	侧平举转前平举	ok	free weight contact thighL; free weight contact thighR
+cable-front-raise	绳索前平举	ok	arms 22 mm at 0.00
+dumbbell-incline-front-raise	上斜哑铃前平举	ok	ok
+dumbbell-laying-reverse-fly	俯卧哑铃反向飞鸟	ok	ok
+dumbbell-rear-delt-fly	俯身哑铃反向飞鸟	ok	ok
+dumbbell-seated-rear-delt-fly	坐姿哑铃反向飞鸟	free weight contact shinR	free weight contact shinR
+cable-crossover-rear-delt-fly	绳索交叉反向飞鸟	ok	ok
+prone-y-t-raises	俯卧YT举	ok	ok
+anti-gravity-press	俯卧抗重力推举	free weight contact chest,head	free weight contact chest
+barbell-upright-row	杠铃直立划船	ok	arms 25 mm at 0.00; free weight contact thighL,thighR
+ez-bar-upright-row	曲杆直立划船	ok	free weight contact chest
+dumbbell-upright-row	哑铃直立划船	free weight contact thighL; free weight contact thighR	free weight contact pelvis,thighL; free weight contact pelvis,thighR
+dumbbell-single-arm-upright-row	单臂哑铃直立划船	free weight contact thighL	free weight contact pelvis,thighL
+cable-upright-row	绳索直杆直立划船	arms 22 mm at 0.00	arms 24 mm at 0.00
+cable-rope-upright-row	绳索绳把直立划船	ok	ok
+cuban-press	古巴推举	arms 27 mm at 0.00; free weight contact head,pelvis	free weight contact chest,head,pelvis
+barbell-shrug	杠铃耸肩	ok	ok
+dumbbell-shrug	哑铃耸肩	free weight contact thighL; free weight contact thighR	free weight contact thighL; free weight contact thighR
+kettlebell-shrug	壶铃耸肩	free weight contact thighL	gear 18 mm: thighR in the weight at 0.41; free weight contact thighL; free weight contact thighR
+trap-bar-shrug	六角杠耸肩	ok	ok
+smith-machine-standing-shrugs	史密斯站姿耸肩	ok	ok
+dumbbell-seated-shrug	坐姿哑铃耸肩	free weight contact thighL; free weight contact thighR	free weight contact thighL; free weight contact thighR
+band-shrug	弹力带耸肩	gear 17 mm: footL in a moving part at 0.82	gear 14 mm: footL in a moving part at 0.00
+barbell-behind-the-back-30-degree-shrug	背后杠铃30度耸肩	free weight contact thighL,thighR	free weight contact thighL,thighR
+cable-30-degree-shrug	绳索30度耸肩	ok	ok
+band-external-rotation	弹力带肩外旋	ok	ok
+cable-external-rotation	绳索肩外旋	ok	ok
+band-internal-rotation-endurance-test	弹力带肩内旋耐力测试	ok	arms 22 mm at 0.50
+dumbbell-halo	哑铃绕头	ok	ok
+kettlebell-halo	壶铃绕头	gear 19 mm: fore2R in a moving part at 0.33	gear 14 mm: fore2R in a moving part at 0.40
+single-arm-landmine-press	单臂地雷架推举	gear 14 mm: chest in a moving part at 0.00	ok
+overhead-hold-with-load	负重过顶保持	ok	ok
+smith-machine-single-arm-shoulder-press-seated-side-on	史密斯侧坐单臂推举	ok	ok
+broomstick-pass-throughs	木棍绕肩	ok	ok
+band-shoulder-dislocates	弹力带绕肩	ok	ok
+arm-circles-front-back	手臂前后绕环	ok	ok
+plate-pinch	杠铃片捏握	ok	ok
+close-grip-barbell-curl	窄握杠铃弯举	ok	arms 28 mm at 0.50
+wide-grip-barbell-curl	宽握杠铃弯举	ok	ok
+reverse-grip-barbell-curl	反握杠铃弯举	ok	ok
+barbell-drag-curl	杠铃拖拉弯举	free weight contact chest,pelvis	free weight contact chest,pelvis
+dumbbell-hammer-curl	哑铃锤式弯举	free weight contact thighL; free weight contact thighR	free weight contact thighL; free weight contact thighR
+seated-dumbbell-curl	坐姿哑铃弯举	free weight contact thighL; free weight contact thighR	free weight contact chest,pelvis,thighL; free weight contact chest,thighR
+alternating-hammer-curl	交替锤式弯举	free weight contact thighL	free weight contact thighL; free weight contact thighR
+cross-body-hammer-curl	跨体锤式弯举	free weight contact thighL; free weight contact thighR	free weight contact thighL; free weight contact thighR
+dumbbell-standing-single-arm-curl	站姿单臂哑铃弯举	free weight contact thighL	free weight contact chest,thighL
+dumbbell-standing-single-arm-hammer-curl	站姿单臂哑铃锤式弯举	free weight contact thighL	free weight contact thighL
+zottman-curl	佐特曼弯举	free weight contact thighL; free weight contact thighR	free weight contact chest,thighL; free weight contact chest,thighR
+kettlebell-curl	壶铃弯举	ok	free weight contact thighL; free weight contact thighR
+kettlebell-goblet-curl	壶铃高脚杯弯举	ok	arms 34 mm at 0.00; free weight contact chest,fore2L,fore2R
+backpack-curls	背包弯举	arms 20 mm at 0.49; free weight contact chest,fore1L,fore1R,fore2L,fore2R	arms 26 mm at 0.00; free weight contact chest,fore1L,fore1R,fore2L,fore2R
+band-curl	弹力带弯举	gear 19 mm: footL in a moving part at 0.17	gear 17 mm: footL in a moving part at 0.67
+cable-bar-curl	绳索直杆弯举	ok	ok
+cable-bar-reverse-grip-curl	绳索直杆反握弯举	ok	ok
+cable-rope-hammer-curl	绳索锤式弯举	ok	ok
+bayesian-curl	贝叶斯弯举	ok	ok
+dumbbell-incline-curl	上斜哑铃弯举	gear 12 mm: chest in the weight at 0.42; free weight contact chest,pelvis,thighL; free weight contact chest,pelvis,thighR	free weight contact chest,pelvis,thighL; free weight contact chest,pelvis,thighR
+dumbbell-incline-hammer-curl	上斜哑铃锤式弯举	gear 14 mm: chest in the weight at 0.42; free weight contact chest,pelvis,thighL; free weight contact chest,pelvis,thighR	free weight contact chest; free weight contact pelvis,thighR
+spider-curl	蜘蛛弯举	ok	ok
+dumbbell-concentration-curl	哑铃集中弯举	ok	ok
+ez-bar-preacher-curl	曲杆牧师凳弯举	ok	ok
+ez-bar-reverse-preacher-curl	曲杆反握牧师凳弯举	ok	ok
+dumbbell-preacher-curl	哑铃牧师凳弯举	ok	ok
+dumbbell-hammer-preacher-curl	哑铃锤式牧师凳弯举	ok	ok
+dumbbell-single-arm-incline-bench-preacher-curl	哑铃单臂斜凳托臂弯举	ok	ok
+towel-isometric-curls	毛巾等长弯举	gear 29 mm: footR in a moving part at 0.33	gear 21 mm: footR in a moving part at 0.08
+cable-bar-pushdown	绳索直杆下压	ok	ok
+reverse-grip-tricep-pushdown	反握绳索下压	ok	ok
+machine-cable-v-bar-push-downs	绳索V杆下压	ok	ok
+cable-single-arm-rope-pushdown	单臂绳把下压	ok	ok
+cross-body-cable-tricep-extension	跨体绳索臂屈伸	ok	ok
+cable-rope-overhead-tricep-extension	绳把过顶臂屈伸	ok	ok
+cable-overhead-straight-bar-extensions	绳索直杆过顶臂屈伸	ok	ok
+cable-overhead-tricep-press	前倾绳把过顶臂屈伸	ok	ok
+single-arm-overhead-cable-extension	单臂绳索过顶臂屈伸	ok	ok
+single-arm-tricep-extension	单臂哑铃过顶臂屈伸	ok	ok
+dumbbell-tricep-kickback	哑铃俯身臂屈伸	free weight contact thighL; free weight contact thighR	free weight contact thighR
+band-tricep-kickbacks	弹力带俯身臂屈伸	gear 22 mm: shinR in a moving part at 0.58	gear 23 mm: shinR in a moving part at 0.67
+cable-tricep-kickback	绳索俯身臂屈伸	ok	ok
+machine-tricep-extension	器械臂屈伸	gear 18 mm: upperL in gym-triceps-extension at 0.17; pad 45 mm: upperR in gym-triceps-extension at 0.17	pad 42 mm: chest in gym-triceps-extension at 0.17
+barbell-wrist-curl	杠铃腕弯举	arms 25 mm at 0.23	ok
+dumbbell-wrist-curl	哑铃腕弯举	arms 25 mm at 0.23	ok
+dumbbell-wrist-extension	哑铃反向腕弯举	arms 23 mm at 0.23	ok
+loaded-wrist-flexor-eccentric	负重腕屈肌离心训练	arms 25 mm at 0.24	ok
+loaded-wrist-extensor-eccentric	负重腕伸肌离心训练	arms 23 mm at 0.24	ok
+cable-wrist-curl	绳索腕弯举	arms 25 mm at 0.23	ok
+controlled-forearm-pronation-supination	前臂控制旋前旋后	arms 22 mm at 0.75	ok
+wrist-roller	卷腕器训练	ok	ok
+barbell-bent-over-row	窄距正握杠铃俯身划船	free weight contact thighL,thighR	free weight contact chest
+underhand-barbell-row	反握杠铃划船	free weight contact chest,pelvis,thighL,thighR	free weight contact chest,pelvis
+yates-row	耶茨划船	free weight contact pelvis,thighL,thighR	free weight contact pelvis,thighL,thighR
+barbell-rear-delt-row	杠铃后束划船	ok	free weight contact chest
+smith-machine-bent-over-row	史密斯俯身划船	ok	ok
+pendlay-row	潘德雷划船	free weight contact shinL,shinR,thighL,thighR	free weight contact shinL,shinR,thighL,thighR
+dumbbell-row-bilateral	双臂哑铃划船	free weight contact shinL,thighL; free weight contact shinR,thighR	free weight contact thighL
+kettlebell-row	双臂壶铃划船	ok	free weight contact shinR,thighR
+backpack-row	背包划船	free weight contact shinL,shinR,thighL,thighR	ok
+band-row	弹力带划船	gear 19 mm: footR in a moving part at 0.50	gear 14 mm: footL in a moving part at 0.25
+kettlebell-gorilla-row	壶铃大猩猩划船	ok	gear 21 mm: fore1R in the weight at 0.16; free weight contact chest,fore0R,fore1R,fore2R; free weight contact chest,fore0L,fore1L,fore2L,thighR
+kettlebell-single-arm-row	扶凳单臂壶铃划船	gear 23 mm: footL in the frame at 0.00; free weight contact thighL	ok
+dumbbell-row-unilateral	错步单臂哑铃划船	gear 15 mm: thighL in the weight at 0.25; free weight contact chest,pelvis,thighL	free weight contact pelvis,thighL
+kettlebell-row-single	错步单臂壶铃划船	free weight contact thighL	free weight contact thighL
+single-arm-landmine-row	单臂地雷架划船	gear 16 mm: chest in a moving part at 0.42; arms 26 mm at 0.00	ok
+meadows-row	梅多斯划船	ok	ok
+landmine-t-bar-rows	地雷架T杠划船	ok	ok
+chest-supported-dumbbell-row	胸托哑铃划船	free weight contact thighL; free weight contact thighR	free weight contact thighL; free weight contact thighR
+dumbbell-incline-row-elbows-in	上斜哑铃夹肘划船	free weight contact chest,thighL; free weight contact chest,thighR,upperR	free weight contact chest,pelvis,thighL; free weight contact chest,pelvis,thighR,upperR
+machine-plate-loaded-t-bar-row	挂片式T杠划船	arms 21 mm at 0.00	ok
+seal-row	海豹划船	free weight contact chest	ok
+lying-cambered-barbell-row	俯卧弓形杠铃划船	ok	ok
+inverted-row	反向划船	gear 13 mm: chest in the frame at 0.42	ok
+towel-doorframe-row	毛巾门框划船	ok	ok
+kettlebell-renegade-rows	壶铃俯撑划船	ok	ok
+wide-grip-seated-cable-row	宽握坐姿绳索划船	ok	pad 40 mm: shinL in the frame at 0.00
+straight-bar-bench-mid-row	直杆凳上中位划船	ok	pad 40 mm: shinL in the frame at 0.00
+cable-supinating-row	绳索旋后划船	ok	pad 40 mm: shinL in the frame at 0.00
+cable-seated-single-arm-row	坐姿单臂绳索划船	ok	pad 40 mm: shinR in the frame at 0.00
+cable-single-arm-underhand-grip-row	反握单臂绳索划船	ok	pad 41 mm: shinR in the frame at 0.00
+cable-row-bar-standing-row	站姿绳索直杆划船	ok	ok
+cable-single-arm-neutral-grip-row	对握单臂绳索划船	ok	ok
+cable-single-arm-rear-delt-row	绳索单臂后束划船	ok	ok
+cable-single-arm-high-row-bench-supported	凳支撑单臂绳索高位划船	pad 52 mm: thighR in the frame at 0.00	pad 41 mm: thighR in the frame at 0.00
+hammer-strength-single-arm-high-row	器械单臂高位划船	arms 29 mm at 0.75	ok
+hammer-strength-iso-lateral-row	分动式对握器械划船	gear 18 mm: footL in gym-iso-row at 0.00; pad 39 mm: pelvis in gym-iso-row at 0.00	gear 13 mm: footR in gym-iso-row at 0.00
+hammer-strength-single-arm-iso-lateral-row	单臂分动式器械划船	gear 18 mm: footL in gym-iso-row at 0.00; pad 39 mm: pelvis in gym-iso-row at 0.00; arms 25 mm at 0.25	gear 13 mm: footR in gym-iso-row at 0.00
+machine-underhand-row	反握器械划船	gear 24 mm: fore2L in gym-iso-row-1 at 0.33; pad 39 mm: pelvis in gym-iso-row at 0.00	gear 13 mm: footR in gym-iso-row at 0.00
+cable-bar-face-pull	绳索直杆面拉	ok	ok
+cable-rope-kneeling-face-pull	跪姿绳索面拉	ok	ok
+cable-seated-rope-face-pull	坐姿绳索面拉	ok	pad 40 mm: shinR in the frame at 0.00
+band-high-face-pull	高位弹力带面拉	ok	ok
+wide-grip-pull-up	宽握引体向上	ok	ok
+chin-ups	反握引体向上	gear 13 mm: chest in the frame at 0.49	ok
+neutral-grip-pull-up	对握引体向上	ok	ok
+weighted-pull-ups	负重引体向上	gear 19 mm: chest in the frame at 0.49	ok
+band-assisted-pull-up	弹力带辅助引体向上	gear 32 mm: footL in a moving part at 0.00	gear 23 mm: footL in a moving part at 0.00
+foot-assisted-pull-up	脚辅助引体向上	ok	ok
+l-sit-pull-up	L形引体向上	ok	ok
+dead-hang	单杠悬垂	ok	ok
+scapular-pull-up	肩胛引体	ok	ok
+towel-hang	毛巾悬垂	ok	ok
+muscle-up	双力臂	ok	ok
+wide-grip-lat-pulldown	宽握高位下拉	ok	ok
+narrow-pulldown	窄握高位下拉	ok	ok
+neutral-grip-lat-pulldown	对握高位下拉	ok	ok
+single-arm-lat-pulldown	单臂高位下拉	ok	ok
+band-seated-pulldown	坐姿弹力带下拉	ok	ok
+band-kneeling-pulldown	跪姿弹力带下拉	ok	ok
+machine-pulldown	器械下拉	ok	gear 25 mm: chest in gym-iso-front-pulldown-2 at 0.41
+lever-lateral-wide-pulldown	杠杆宽握侧向下拉	ok	gear 23 mm: chest in gym-iso-front-pulldown-1 at 0.49
+machine-lat-pullover	器械屈臂下拉	ok	ok
+straight-arm-lat-pulldown	直臂下拉	ok	ok
+cable-rope-pullover	绳把直臂下拉	ok	ok
+sit-up	仰卧起坐	pad 37 mm: thighL in the frame at 0.41	ok
+dumbbell-situp	哑铃仰卧起坐	pad 37 mm: thighL in the frame at 0.41; free weight contact chest,shinL,shinR,thighL,thighR	free weight contact chest,shinL,shinR,thighL,thighR
+press-sit-up	推举仰卧起坐	pad 37 mm: pelvis in the frame at 0.49	pad 36 mm: thighR in the frame at 0.58
+v-up	V字两头起	pad 36 mm: pelvis in the frame at 0.49	ok
+hollow-body-hold	中空支撑	ok	ok
+lying-straight-leg-raise	仰卧直腿举腿	ok	ok
+reverse-crunch	反向卷腹	ok	ok
+bicycle-crunches	自行车卷腹	ok	ok
+dead-bug	死虫式	ok	ok
+dead-bug-weighted	负重死虫式	ok	ok
+dumbbell-russian-twist	哑铃俄罗斯转体	gear 20 mm: thighR in the bar at 0.16; pad 35 mm: thighL in the frame at 0.07; free weight contact shinL,shinR,thighL,thighR	gear 27 mm: shinL in the bar at 0.67; free weight contact shinL,shinR,thighL,thighR
+bodyweight-russian-twist	徒手俄罗斯转体	pad 35 mm: thighL in the frame at 0.07	ok
+decline-crunch	下斜卷腹	ok	ok
+decline-sit-up	下斜仰卧起坐	ok	ok
+dumbbell-decline-crunch-behind-head	哑铃颈后下斜卷腹	free weight contact head	free weight contact fore2L,fore2R,head
+bench-dragon-flag	凳上龙旗	ok	pad 52 mm: head in the frame at 0.91
+selectorized-torso-rotation-machine	插片式器械转体	ok	gear 17 mm: fore2L in a moving part at 0.75
+front-plank-on-elbows	平板支撑	ok	ok
+rkc-plank	RKC平板支撑	ok	ok
+body-saw	身体锯	ok	ok
+hand-plank	直臂平板支撑	ok	ok
+mountain-climber	登山跑	ok	ok
+bird-dog	鸟狗式	feet 87 mm a step	ok
+bear-crawl	熊爬	ok	ok
+elbow-side-plank	屈肘侧平板支撑	ok	ok
+dumbbell-side-plank	哑铃侧平板支撑	ok	ok
+side-plank-lateral-raise	侧平板支撑侧平举	free weight contact thighR	free weight contact thighR
+copenhagen-plank	哥本哈根支撑	ok	ok
+hanging-knee-raises	悬垂举膝	ok	ok
+toes-to-bar	脚尖触杠	ok	ok
+dip-bar-knee-raise	双杠举膝	ok	ok
+weighted-parallel-bar-straight-leg-raise	双杠负重直腿举腿	ok	ok
+l-sit-hold-parallel-bars	双杠L形支撑	ok	ok
+captains-chair-knee-raise	船长椅举膝	ok	gear 18 mm: thighL in the frame at 0.58
+cable-wood-chopper	水平绳索伐木	ok	ok
+standing-high-to-low-cable-chop	高位向下绳索伐木	ok	ok
+cable-standing-low-to-high-wood-chopper	低位向上绳索伐木	handle contact incomplete L	ok
+band-wood-chopper	弹力带伐木	ok	ok
+pallof-press	弹力带帕洛夫抗旋推	ok	ok
+cable-pallof-press	绳索帕洛夫抗旋推	ok	ok
+dumbbell-side-bend	哑铃侧屈	free weight contact thighL	free weight contact thighL
+cable-side-bend	绳索侧屈	ok	ok
+power-clean-no-overhead-press	杠铃高翻	feet 35 mm a step; free weight contact thighL,thighR	feet 34 mm a step; free weight contact thighL,thighR
+hang-power-clean	悬垂高翻	feet 34 mm a step; free weight contact chest	feet 32 mm a step; free weight contact chest
+hang-clean	悬垂深翻	feet 37 mm a step; free weight contact chest,thighL,thighR	feet 36 mm a step; free weight contact chest,thighL,thighR
+barbell-clean-and-press	杠铃翻举推举	feet 38 mm a step; free weight contact chest,thighL,thighR	gear 13 mm: chest in the bar at 0.25; feet 37 mm a step; free weight contact chest,thighL,thighR
+barbell-clean-and-jerk	杠铃挺举	feet 264 mm a step; free weight contact chest,head,thighL,thighR	feet 248 mm a step; free weight contact chest
+push-jerk	借力挺	feet 32 mm a step; free weight contact chest,head	feet 30 mm a step; free weight contact chest,head
+split-jerk	分腿挺	feet 298 mm a step; free weight contact chest,head	feet 281 mm a step; free weight contact chest,head
+barbell-snatch	杠铃抓举	feet 40 mm a step; free weight contact head,thighL,thighR	feet 38 mm a step; free weight contact head
+barbell-power-snatch	杠铃高抓	feet 32 mm a step; free weight contact head	feet 31 mm a step; free weight contact head
+hang-snatch	悬垂抓举	feet 33 mm a step; free weight contact chest,head,pelvis,thighL	feet 32 mm a step; free weight contact head
+barbell-muscle-snatch	杠铃力量抓	feet 30 mm a step; free weight contact head	feet 29 mm a step; free weight contact head
+snatch-pull	抓举拉	feet 36 mm a step; free weight contact pelvis,thighL	feet 34 mm a step; free weight contact pelvis
+snatch-grip-high-pull	抓举宽握高拉	feet 41 mm a step; free weight contact pelvis	feet 39 mm a step; free weight contact chest
+single-arm-dumbbell-snatch	单臂哑铃抓举	gear 14 mm: chest in the weight at 0.75; feet 28 mm a step; free weight contact chest,fore1L,fore2L,shinL,thighL	feet 27 mm a step; free weight contact chest,fore1L,fore2L,head,shinL,thighL
+dumbbell-single-arm-clean-and-press	单臂哑铃翻举推举	feet 30 mm a step; free weight contact chest,fore2L,shinL,thighL,upperL	feet 29 mm a step; free weight contact chest,head,shinL,thighL
+double-kettlebell-clean-and-press	双壶铃翻举推举	gear 26 mm: upperR in the weight at 0.40; free weight contact chest,upperL; free weight contact chest,thighR,upperR	gear 34 mm: upperR in the weight at 0.40; free weight contact chest,head,thighL,upperL; free weight contact chest,head,thighR,upperR
+burpee	波比跳	ok	ok
+squat-thrusts	蹲撑跳	ok	ok
+devil-press	恶魔推举	gear 19 mm: thighL in the weight at 0.58; feet 72 mm a step; free weight contact chest,footL,shinL,thighL,upperL; free weight contact chest,footR,shinR,thighR,upperR	gear 22 mm: head in the weight at 0.83; feet 67 mm a step; free weight contact chest,head,shinL,thighL,upperL; free weight contact chest,head,shinR,upperR
+man-maker	哑铃综合俯撑推举	gear 18 mm: chest in the weight at 0.33; feet 54 mm a step; free weight contact chest,pelvis,upperL; free weight contact chest,pelvis,upperR	feet 50 mm a step; free weight contact chest,head,pelvis,upperL; free weight contact chest,head,pelvis
+dumbbell-turkish-get-up	哑铃土耳其起立	feet 155 mm a step	feet 145 mm a step
+kettlebell-turkish-get-up	壶铃土耳其起立	feet 155 mm a step	feet 145 mm a step
+dumbbell-windmill	哑铃风车	ok	ok
+kettlebell-windmill	壶铃风车	ok	ok
+wall-ball	药球抛墙	feet 14 mm a step	gear 17 mm: fore2L in a moving part at 0.74; feet 13 mm a step
+medicine-ball-throw	药球投掷	ok	gear 15 mm: fore2L in a moving part at 0.25
+vertical-jump	垂直纵跳	ok	ok
+jump-squats	深蹲跳	ok	ok
+pogo-hops	踝跳	ok	ok
+tuck-jump	抱膝跳	ok	ok
+snap-down-landing	快速下沉着地	ok	ok
+jumping-jack	开合跳	ok	ok
+jump-rope	跳绳	ok	ok
+box-jump	跳箱	gear 12 mm: footL in the frame at 0.74	ok
+broad-jump	立定跳远	ok	ok
+single-leg-hop	单腿跳	ok	ok
+timed-side-hop-test	计时侧跳测试	ok	ok
+skater-bound	滑冰跳	ok	ok
+2-to-1-landing	双脚起跳单脚落地	ok	ok
+suspension-row	悬挂划船	ok	ok
+suspension-biceps-curl	悬挂弯举	ok	ok
+suspension-reverse-biceps-curl	悬挂反握弯举	ok	ok
+suspension-face-pull	悬挂面拉	ok	ok
+suspension-y-raise	悬挂Y举	ok	ok
+suspension-t-fly	悬挂T字飞鸟	ok	ok
+suspension-i-raise	悬挂I举	ok	ok
+suspension-w-fly	悬挂W字飞鸟	ok	ok
+suspension-shoulder-scarecrow	悬挂稻草人肩外旋	ok	ok
+suspension-single-arm-row	悬挂单臂划船	ok	ok
+suspension-single-arm-biceps-curl	悬挂单臂弯举	ok	ok
+suspension-power-pull	悬挂转体强力拉	ok	ok
+suspension-inverted-row	悬挂反向划船	ok	ok
+suspension-inverted-biceps-curl	悬挂仰身弯举	ok	ok
+suspension-squat	悬挂深蹲	ok	ok
+suspension-squat-row	悬挂深蹲划船	ok	ok
+suspension-assisted-hip-hinge	悬挂辅助髋铰链	ok	ok
+suspension-assisted-jump-squat	悬挂辅助深蹲跳	ok	ok
+suspension-assisted-lateral-lunge	悬挂辅助侧弓步	ok	ok
+suspension-assisted-reverse-lunge	悬挂辅助后撤弓步	ok	ok
+suspension-assisted-single-leg-squat	悬挂辅助单腿蹲	ok	ok
+suspension-assisted-single-leg-hinge	悬挂辅助单腿髋铰链	ok	ok
+suspension-crossing-balance-lunge	悬挂交叉平衡弓步	ok	ok
+suspension-resisted-rotation	悬挂抗阻转体	ok	ok
+suspension-chest-press	悬挂推胸	ok	ok
+suspension-chest-fly	悬挂夹胸	ok	ok
+suspension-split-fly	悬挂分臂飞鸟	ok	ok
+suspension-single-leg-chest-press	悬挂单腿推胸	gear 15 mm: upperL in a moving part at 0.42	ok
+suspension-clock-press	悬挂时钟推胸	ok	ok
+suspension-standing-triceps-extension	悬挂站姿臂屈伸	ok	ok
+suspension-kneeling-triceps-extension	悬挂跪姿臂屈伸	ok	ok
+suspension-kneeling-rollout	悬挂跪姿前伸	ok	ok
+suspension-single-arm-chest-press	悬挂单臂推胸	ok	ok
+suspension-chest-stretch	悬挂胸肌拉伸	ok	ok
+suspension-high-plank	悬挂直臂平板支撑	ok	ok
+suspension-feet-elevated-push-up	悬挂垫脚俯卧撑	ok	ok
+suspension-knee-tuck	悬挂收膝	ok	ok
+suspension-pike	悬挂屈体收腹	ok	ok
+suspension-atomic-push-up	悬挂收膝俯卧撑	ok	ok
+suspension-mountain-climber	悬挂登山跑	ok	ok
+suspension-body-saw	悬挂身体锯	ok	ok
+suspension-inverted-shoulder-press	悬挂倒立推肩	ok	ok
+suspension-hamstring-curl	悬挂腿弯举	ok	ok
+suspension-hip-press	悬挂挺髋	ok	ok
+suspension-hamstring-stretch	悬挂腘绳肌拉伸	ok	ok
+suspension-lunge	悬挂弓步	ok	ok
+suspension-sprinter-start	悬挂短跑起步	ok	ok
+suspension-half-kneeling-hip-flexor-stretch	悬挂半跪髋屈肌拉伸	ok	ok
+suspension-side-plank	悬挂侧平板支撑	gear 37 mm: footR in a moving part at 0.00	gear 30 mm: footR in a moving part at 0.00
+suspension-burpee	悬挂波比跳	ok	ok
+90-90-hip-switches	90/90髋部切换	feet 102 mm a step	feet 94 mm a step
+pilates-mermaid	普拉提美人鱼式	ok	arms 37 mm at 0.00
+knee-flexion-extension-range-of-motion	膝关节屈伸活动度	ok	ok
+supine-overhead-shoulder-flexion-test	仰卧过顶屈肩测试	ok	ok
+abdominals-stretch-variation-four	腹肌拉伸第四式	ok	ok
+thomas-test-hip-extension	托马斯髋伸展测试	pad 40 mm: chest in the frame at 0.74; arms 32 mm at 0.00	pad 60 mm: pelvis in the frame at 0.24; arms 39 mm at 0.24
+thoracic-extension-over-foam-roller	泡沫轴胸椎伸展	gear 20 mm: chest in a fixed part at 0.67	ok
+open-book-rotation	开书式转体	ok	ok
+cat-camel	猫驼式	ok	ok
+quadruped-thoracic-rotation	四足跪姿胸椎旋转	ok	arms 24 mm at 0.00
+frog-rock-backs	蛙式后坐	feet 72 mm a step	feet 55 mm a step
+prone-press-up-spinal-extension	俯卧撑起脊柱伸展	ok	ok
+abdominals-stretch-variation-one	腹肌拉伸第一式	ok	ok
+abdominals-stretch-variation-three	腹肌拉伸第三式	ok	ok
+abdominals-stretch-variation-two	腹肌拉伸第二式	ok	ok
+half-kneeling-hip-flexor-rock	半跪髋屈肌前后移动	ok	ok
+banded-ankle-dorsiflexion-mobilization	弹力带踝背屈活动	gear 20 mm: footR in a moving part at 0.17	gear 16 mm: footR in a moving part at 0.00; arms 37 mm at 0.50
+knee-to-wall-ankle-dorsiflexion-test	膝碰墙踝背屈测试	ok	ok
+adductor-groin-stretch	大腿内收肌拉伸	ok	ok
+leg-swings-front-to-back	前后摆腿	ok	ok
+single-leg-balance	单腿平衡	ok	ok
+single-leg-balance-reach	单腿平衡前伸	floor 24 mm; feet 234 mm a step	floor 23 mm; feet 218 mm a step
+walking-knee-hugs	行进抱膝	ok	ok
+standing-wall-shoulder-opening-stretch	站姿扶墙开肩	feet 16 mm a step	feet 14 mm a step
+spiderman-stretch	蜘蛛侠拉伸	feet 43 mm a step	feet 40 mm a step
+worlds-greatest-stretch	世界上最伟大的拉伸	floor 44 mm; feet 48 mm a step	floor 34 mm; feet 45 mm a step
+seated-ankle-circles	坐姿踝绕环	ok	ok
+seated-chin-tuck-neck-retraction	坐姿收下巴	ok	ok
+seated-lateral-neck-flexion-hold	坐姿颈侧屈保持	ok	ok
+seated-pelvic-tilt-anterior-posterior	坐姿骨盆前后倾	pad 36 mm: thighR in gym-bench-0 at 0.50	ok
+seated-shoulder-rolls-scapular-retraction	坐姿绕肩收肩胛	ok	ok
+seated-thoracic-extension-chest-opener	坐姿胸椎伸展开胸	ok	ok
+seated-wrist-extensor-stretch	坐姿腕伸肌拉伸	ok	ok
+seated-wrist-flexor-stretch	坐姿腕屈肌拉伸	ok	ok
+seated-hip-rotation-range-test	坐姿髋旋转活动度测试	ok	ok
+neck-curl	颈部屈曲	ok	gear 24 mm: footR in the frame at 0.00
+neck-extension	颈部伸展	ok	ok
+heel-and-toe-walks	脚跟脚尖行走	ok	ok
+treadmill-run	跑步机跑步	ok	ok
+incline-treadmill-walk	跑步机爬坡走	gear 12 mm: footR in gym-treadmill-1 at 0.06	ok
+long-run	长距离跑	ok	ok
+tempo-run	节奏跑	ok	ok
+running-intervals	间歇跑	ok	ok
+running-cooldown	放松跑	ok	ok
+hill-climb-repeats	重复爬坡跑	ok	ok
+trail-run	越野跑	ok	ok
+high-knees-running	高抬腿跑	ok	ok
+bounds	跨步跳	ok	ok
+hiking	徒步	gear 22 mm: thighR in a moving part at 0.83	gear 31 mm: shinR in a moving part at 0.83
+single-leg-bound	单腿跨步跳	ok	ok
+lunge-sprint	弓步冲刺	arms 27 mm at 0.00	ok
+indoor-cycling-spin-bike	动感单车	gear 14 mm: footR in a moving part at 0.73	gear 13 mm: thighR in the frame at 0.82
+steady-state-ride	匀速骑行	gear 15 mm: thighL in the frame at 0.45	gear 12 mm: footR in a moving part at 0.64
+cycling-warmup	热身骑行	gear 22 mm: footR in a moving part at 0.71	gear 19 mm: footR in a moving part at 0.71
+cycling-cooldown	放松骑行	gear 15 mm: footR in a moving part at 0.75	gear 15 mm: thighR in the frame at 0.81
+cycling-intervals	间歇骑行	gear 13 mm: footL in a moving part at 0.25	ok
+cycling-sprint	冲刺骑行	gear 13 mm: footR in a moving part at 0.71	ok
+assault-bike	风阻单车	gear 29 mm: footR in gym-air-bike-3 at 0.85	gear 31 mm: thighR in gym-air-bike at 0.69; pad 38 mm: thighL in gym-air-bike at 0.15
+elliptical	椭圆机	ok	ok
+arc-trainer	弧步机	ok	ok
+stair-climber	楼梯机	gear 25 mm: footR in a moving part at 0.91	gear 17 mm: footR in a moving part at 0.91
+versaclimber	垂直攀爬机	ok	ok
+steady-state-rowing-machine	划船机匀速划	gear 28 mm: footR in gym-rower at 0.08; pad 45 mm: thighR in gym-rower-1 at 0.49	gear 23 mm: footL in gym-rower at 0.00; pad 39 mm: pelvis in gym-rower-1 at 0.49
+rowing-intervals	划船机间歇划	gear 28 mm: footL in gym-rower at 0.81; pad 45 mm: thighR in gym-rower-1 at 0.48	gear 23 mm: footL in gym-rower at 0.00; pad 38 mm: pelvis in gym-rower-1 at 0.65
+rowing-sprint	划船机冲刺划	gear 28 mm: footL in gym-rower at 0.80; pad 45 mm: thighR in gym-rower-1 at 0.48	gear 23 mm: footL in gym-rower at 0.00; pad 38 mm: pelvis in gym-rower-1 at 0.16
+ski-erg	滑雪机	ok	ok
+battle-ropes	战绳	ok	ok
+sled-push-pull	雪橇推拉	ok	ok
+sled-pull	雪橇拉行	ok	ok
+shadow-boxing	空击	ok	ok
+freestyle-swim	自由泳	ok	ok
+swim-sprint-intervals	游泳间歇冲刺	ok	ok
+swim-pull-drill	游泳划臂练习	gear 28 mm: thighR in a moving part at 0.48	gear 16 mm: thighL in a moving part at 0.48
+swim-kick-drill	游泳打腿练习	ok	ok
+backstroke-swim	仰泳	ok	ok
+breaststroke-swim	蛙泳	ok	ok
+butterfly-swim	蝶泳	arms 21 mm at 0.50	arms 25 mm at 0.50

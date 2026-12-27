@@ -69,13 +69,13 @@ class NavigationHomeState extends State<NavigationHome>
   DemoFigure? editedFigure;
   WorkoutTab tab = WorkoutTab.home;
   bool weekFromHome = false;
-  final weekUndo = HistoryUndo();
+  final historyUndo = HistoryUndo();
   final floorScroll = ScrollController(keepScrollOffset: false);
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     refreshTimer?.cancel();
-    weekUndo.dispose();
+    historyUndo.dispose();
     floorScroll.dispose();
     super.dispose();
   }
@@ -357,6 +357,9 @@ class NavigationHomeState extends State<NavigationHome>
 
   final trainingKey = GlobalKey<TrainingPageState>();
   FloorTrainingSession? draft;
+  // Visiting a Home challenge before the first set must not replace the
+  // exercise the user was preparing on Floor. Both share the same visit.
+  FloorTrainingSession? _challengeDraft;
   TrainingPage? training;
   WorkoutTab? returnTab;
   bool preview = false;
@@ -368,16 +371,24 @@ class NavigationHomeState extends State<NavigationHome>
         rows != null && draft?.valid(rows, widget.currentTime()) == true
         ? draft
         : null;
+    final challenge = _challengeDraft;
+    final reopen =
+        resume != null &&
+        !resume.recorded &&
+        challenge != null &&
+        challenge.id == resume.id &&
+        challenge.name == name;
     setState(() {
       training = TrainingPage(
         key: trainingKey,
+        historyUndo: historyUndo,
         log: widget.log,
         figure: widget.figure,
         initialExercise: name,
         resumeId: resumeId,
         currentTime: widget.currentTime,
         showNavigation: true,
-        draft: resume,
+        draft: reopen ? challenge : resume,
         options: options,
         onHistory: (rows) => setState(() => track(Future.value(rows))),
         onLeave: leaveTraining,
@@ -393,7 +404,20 @@ class NavigationHomeState extends State<NavigationHome>
     final page = trainingKey.currentState;
     if (page == null || page.writing) return;
     setState(() {
-      draft = finished ? null : page.draft ?? draft;
+      final next = finished ? null : page.draft ?? draft;
+      if (next == null ||
+          next.recorded ||
+          draft?.recorded == true ||
+          next.id != draft?.id) {
+        _challengeDraft = null;
+        draft = next;
+      } else if (next.name != draft?.name &&
+          ((returnTab ?? tab) == WorkoutTab.home ||
+              next.name == _challengeDraft?.name)) {
+        _challengeDraft = next;
+      } else {
+        draft = next;
+      }
       training = null;
       tab = destination == null
           ? returnTab ?? tab
@@ -500,6 +524,7 @@ class NavigationHomeState extends State<NavigationHome>
     final finished = await showFloorEditor(
       context,
       FloorEditor(
+        undo: historyUndo,
         currentId: current?.id,
         currentTime: widget.currentTime,
         onlyExercise: onlyExercise,
@@ -522,7 +547,10 @@ class NavigationHomeState extends State<NavigationHome>
       ),
     );
     if (!mounted) return;
-    if (finished) draft = null;
+    if (finished) {
+      draft = null;
+      _challengeDraft = null;
+    }
     reloadHistory();
   }
 
@@ -628,7 +656,7 @@ class NavigationHomeState extends State<NavigationHome>
                               if (stackProgress) progress,
                             ] else if (!common)
                               Text(
-                                primaryMuscle(e)?.floorFocus.label ?? e.region,
+                                exerciseFocus(e)?.label ?? e.region,
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: c.onSurfaceVariant,
@@ -821,6 +849,7 @@ class NavigationHomeState extends State<NavigationHome>
     final home = HomeOverview(rows, now, data);
     final last = home.active?.sets.last;
     final content = HomeDashboard(
+      onExercise: train,
       header: header,
       home: home,
       rows: rows,
@@ -844,7 +873,10 @@ class NavigationHomeState extends State<NavigationHome>
         final available = current.ranked(excluded!, home.lastFocus);
         chooseFocus(
           current,
-          previous: available.map((e) => primaryMuscle(e)!.floorFocus).toSet(),
+          previous: available
+              .map(exerciseFocus)
+              .whereType<TrainingFocus>()
+              .toSet(),
         );
       },
     );
@@ -1077,7 +1109,7 @@ class NavigationHomeState extends State<NavigationHome>
                           WeekView(
                             header: header,
                             save: saveWeek,
-                            undo: weekUndo,
+                            undo: historyUndo,
                             showHomeDuration: weekFromHome,
                             viewportHeight: viewportHeight,
                             rows: rows,

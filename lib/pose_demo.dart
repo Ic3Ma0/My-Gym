@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'bench_motion/controls.dart';
 import 'figure_picker.dart';
+import 'exercise_catalog.dart';
+import 'expanded_motion.dart';
+import 'gym_equipment.dart';
 
 const poseDemos = {
   '平板杠铃卧推': 'flat-bench-press',
@@ -71,6 +74,15 @@ const _staticThumbnails = {
 };
 
 String? exerciseThumbnail(String name, DemoFigure figure) {
+  final extra = expandedMotion[sourceName(name)];
+  if (extra != null && (figure == DemoFigure.male ? extra.$2 : extra.$3)) {
+    return 'assets/exercise-thumbnails/extra-${extra.$1}-${figure.name}.webp';
+  }
+  final entry = catalogEntry(name);
+  if (entry != null && entry.expanded) {
+    final gear = equipmentImage(entry);
+    return gear == null ? null : 'assets/equipment-clay/list/$gear.webp';
+  }
   if (name == '哑铃过顶臂屈伸') {
     return 'assets/exercise-thumbnails/overhead-dumbbell-extension-${figure.name}.png';
   }
