@@ -57,6 +57,48 @@ class RestActions : BroadcastReceiver() {
         private fun stored(c: Context, key: String = "active") =
             prefs(c).getString(key, null)?.let { JSONObject(it) }
 
+        internal fun accepts(c: Context, revision: String, key: String): Boolean {
+            val now = System.currentTimeMillis()
+            val s = stored(c, key) ?: return false
+            if (revision != s.getString("revision") || now >= s.getLong("expires")) return false
+            return s.has("paused") || now < s.getLong("end") + if (key == "completed") RestReminder.LIFETIME else 0L
+        }
+
+        private val fallbackHandler = Handler(Looper.getMainLooper())
+
+        internal fun refreshControl(context: Context) {
+            val c = context.applicationContext
+            val s = stored(c)
+            if (s != null) return render(c)
+            val done = stored(c, "completed")
+            if (done != null && accepts(c, done.getString("revision"), "completed") &&
+                manager(c).activeNotifications.any { it.id == RestReminder.DONE }) {
+                RestReminder.show(c, done, System.currentTimeMillis(), true, update = true)
+                afterAlert(c, done)
+            } else WorkoutActions.fallback(c)
+        }
+
+        private fun afterAlert(c: Context, s: JSONObject) {
+            fallbackHandler.removeCallbacksAndMessages(null)
+            if (WorkoutActions.control(c, s) == null || (Build.VERSION.SDK_INT >= 26 &&
+                manager(c).getNotificationChannel("rest_finished")?.importance == NotificationManager.IMPORTANCE_NONE)) {
+                return WorkoutActions.fallback(c)
+            }
+            WorkoutActions.hideFallback(c)
+            val until = minOf(s.getLong("end") + RestReminder.LIFETIME, s.getLong("expires"))
+            // SystemUI removes the alert after 90 s even if our process has
+            // died. Reuse the revision-bound dismissal as a non-waking backup.
+            if (Build.VERSION.SDK_INT >= 26) {
+                c.getSystemService(AlarmManager::class.java).set(
+                    AlarmManager.RTC, until, RestReminder.action(c, s, "dismiss"))
+            }
+            fallbackHandler.postDelayed({
+                if (stored(c, "completed")?.getString("revision") == s.getString("revision")) {
+                    clear(c)
+                }
+            }, (until - System.currentTimeMillis()).coerceAtLeast(1))
+        }
+
         fun open(c: Context, revision: String?): JSONObject? {
             val s = current(c) ?: stored(c, "completed") ?: return null
             if (revision != s.getString("revision")) return null
@@ -86,15 +128,19 @@ class RestActions : BroadcastReceiver() {
             // serialized on the main looper and only the winner sees active.
             stop(c, s)
             val edit = prefs(c).edit().remove("active")
-            if (now - end < RestReminder.LIFETIME && RestReminder.enabled(c)) {
+            if (RestReminder.timely(now, end) && RestReminder.enabled(c)) {
                 edit.putString("completed", s.put("completed", true).toString()).commit()
                 RestReminder.show(c, s, now, true)
+                afterAlert(c, s)
                 if (Build.VERSION.SDK_INT < 26) {
                     c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(
                         AlarmManager.RTC, minOf(s.getLong("expires"), end + RestReminder.LIFETIME),
                         RestReminder.action(c, s, "dismiss"))
                 }
-            } else edit.apply()
+            } else {
+                edit.apply()
+                WorkoutActions.fallback(c)
+            }
             return null
         }
 
@@ -149,6 +195,9 @@ class RestActions : BroadcastReceiver() {
         }
 
         fun sync(c: Context, args: JSONObject) {
+            if (args.optBoolean("finished") || args.optBoolean("removed")) {
+                WorkoutActions.finish(c, args.optString("workout"))
+            }
             val s = stored(c) ?: stored(c, "completed") ?: return
             if (args.optString("workout") != s.getString("workout")) return
             if (args.optBoolean("finished")) return clear(c)
@@ -178,6 +227,7 @@ class RestActions : BroadcastReceiver() {
             stored(c)?.let { stop(c, it) }
             prefs(c).edit().remove("active").remove("completed").apply()
             manager(c).cancel(RestReminder.DONE)
+            WorkoutActions.fallback(c)
         }
 
         fun render(context: Context) {
@@ -188,10 +238,14 @@ class RestActions : BroadcastReceiver() {
             if (!RestReminder.enabled(c)) {
                 RestProgressService.stop()
                 manager(c).cancel(RestReminder.LIVE)
+                WorkoutActions.fallback(c)
                 return
             }
+            if (WorkoutActions.control(c, s) != null) WorkoutActions.hideFallback(c)
+            else WorkoutActions.fallback(c)
             RestReminder.schedule(c, s, handler)
-            if (s.has("paused")) RestProgressService.stop() else RestProgressService.ensure(c)
+            if (s.has("paused")) RestProgressService.stop()
+            else RestProgressService.ensure(c, minOf(s.getLong("end"), s.getLong("expires")))
             tick(c, s)
         }
 
@@ -205,14 +259,15 @@ class RestActions : BroadcastReceiver() {
             RestReminder.show(c, s, now, false)
             if (s.has("paused")) return
             if (!c.getSystemService(android.os.PowerManager::class.java).isInteractive) {
-                // SystemUI keeps counting. Resume the bar on the first visible frame.
+                // Skip bitmap updates until the screen becomes interactive again.
                 wake = object : BroadcastReceiver() {
                     override fun onReceive(context: Context, intent: Intent) {
                         if (wake === this) render(context)
                     }
                 }
                 c.registerReceiver(wake, IntentFilter(Intent.ACTION_SCREEN_ON))
-                handler.postDelayed({ render(c) }, minOf(left, lifetime))
+                handler.postDelayed({ expire(c, s.getString("revision")) },
+                    (minOf(left, lifetime) + now - System.currentTimeMillis()).coerceAtLeast(1))
                 return
             }
             val delay = RestFrame(s.getLong("duration"), left).delay

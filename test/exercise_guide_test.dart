@@ -25,7 +25,7 @@ void main() {
   test('带专属缩略图的动作按示范形象加载人物图', () async {
     final paths = <String>{};
     for (final figure in DemoFigure.values) {
-      for (final name in catalog.map((e) => e.name)) {
+      for (final name in originalCatalog.map((e) => e.name)) {
         final path = exerciseThumbnail(name, figure)!;
         expect(paths.add(path), isTrue, reason: name);
         expect(path, contains(figure.name));
@@ -38,7 +38,7 @@ void main() {
     final text = await rootBundle.loadString(guideAsset);
     final guides = parseGuides(text);
     expect((jsonDecode(text) as List).length, guides.length);
-    expect(guides.keys.toSet(), catalog.map((e) => e.name).toSet());
+    expect(guides.keys.toSet(), originalCatalog.map((e) => e.name).toSet());
     final chinese = RegExp('[一-鿿]');
     for (final item in guides.values) {
       expect(item.steps.length, greaterThanOrEqualTo(2));
@@ -49,7 +49,7 @@ void main() {
     expect(guides.containsKey(legacyBench), isFalse);
   });
   testWidgets('指导页侧栏与搜索、器械取交集，速记选择器不使用侧栏', (t) async {
-    expect(catalog.every((e) => guideCategory(e) != null), isTrue);
+    expect(originalCatalog.every((e) => guideCategory(e) != null), isTrue);
     await t.pumpWidget(
       const MaterialApp(home: ExerciseLibrary.guides(figure: DemoFigure.male)),
     );
@@ -77,6 +77,9 @@ void main() {
     expect(find.text('哑铃过顶臂屈伸'), findsOneWidget);
     await t.enterText(find.byType(TextField), '卧推');
     await t.pumpAndSettle();
+    expect(find.text('哑铃地板卧推'), findsOneWidget);
+    await t.enterText(find.byType(TextField), '平板哑铃卧');
+    await t.pumpAndSettle();
     expect(find.textContaining('没有匹配的动作'), findsOneWidget);
     await tap('全部');
     expect(find.text('平板哑铃卧推'), findsOneWidget);
@@ -99,8 +102,8 @@ void main() {
       for (final demo in poseDemos.values)
         for (final figure in DemoFigure.values) motionAsset(demo, figure),
     };
-    expect(poseDemos.keys.toSet(), catalog.map((e) => e.name).toSet());
-    expect(expected.length, catalog.length * DemoFigure.values.length);
+    expect(poseDemos.keys.toSet(), originalCatalog.map((e) => e.name).toSet());
+    expect(expected.length, originalCatalog.length * DemoFigure.values.length);
     expect(assets, expected);
     for (final path in assets) {
       final data = await rootBundle.load(path);

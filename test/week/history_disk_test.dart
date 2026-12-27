@@ -109,7 +109,7 @@ void main() {
         ),
       );
       await t.tap(find.text('Week'));
-      await until(find.text('本周容量 · lb'));
+      await until(find.text('自然周容量 · lb'));
       await t.tap(find.text('22'));
       await t.pumpAndSettle();
     }

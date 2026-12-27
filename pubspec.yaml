@@ -75,6 +75,7 @@ flutter:
     - assets/demo-figures/
     - assets/muscle-orbit/
     - assets/bench-motion/
+    - assets/motion-b/
     - assets/exercise-guides/
     - assets/exercise-motion/
     - assets/exercise-thumbnails/

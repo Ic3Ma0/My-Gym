@@ -109,7 +109,7 @@ class GymBackup {
           name.isNotEmpty &&
               exerciseName(name) == name &&
               name != legacyBench &&
-              !catalog.any((e) => sameExerciseName(e.name, name)) &&
+              !originalCatalog.any((e) => sameExerciseName(e.name, name)) &&
               !names.any((n) => sameExerciseName(n, name)) &&
               machine.kg.isFinite &&
               machine.kg >= 0 &&
@@ -198,8 +198,9 @@ class GymBackup {
       return '"${s.replaceAll('"', '""')}"';
     }
 
+    final measurements = rows.any((r) => r.measured);
     final out = StringBuffer(
-      '\ufeff时间（UTC）,场次,动作,动作标识,重量,单位,次数,训练备注,动作备注,原始重量（kg）\r\n',
+      '\ufeff时间（UTC）,场次,动作,动作标识,重量,单位,${measurements ? "数值,记录单位" : "次数"},训练备注,动作备注,原始重量（kg）\r\n',
     );
     for (final row in rows.reversed) {
       out.write(
@@ -211,6 +212,7 @@ class GymBackup {
           options.pounds ? options.weight(row.kg) : row.weight,
           options.unit,
           row.reps,
+          if (measurements) row.unit,
           row.note,
           options.notes[row.exercise] ?? '',
           row.weight,
@@ -236,6 +238,18 @@ class BackupPreview {
     final photos = {...local.photos};
     final blocked = <String>{};
     for (final e in incoming.options.custom.entries) {
+      // Merging a personal machine into an existing built-in history would
+      // retroactively change the meaning of those sets and plans.
+      if (local.options.machineName(e.key) == null &&
+          catalogEntry(e.key)?.expanded == true &&
+          (local.rows.any((row) => row.exercise == e.key) ||
+              local.plan != null &&
+                  (local.plan!['names'] as List? ?? const []).contains(
+                    e.key,
+                  ))) {
+        blocked.add(e.key);
+        continue;
+      }
       final old = local.options.machineName(e.key);
       if (old != null) {
         if (old != e.key || jsonEncode(custom[old]) != jsonEncode(e.value)) {
@@ -250,7 +264,10 @@ class BackupPreview {
     final rows = [...local.rows];
     for (final row in incoming.rows) {
       final bucket = byKey[key(row)];
-      if (blocked.contains(row.exercise)) {
+      if (blocked.contains(row.exercise) ||
+          local.options.machineName(row.exercise) != null &&
+              incoming.options.machineName(row.exercise) == null &&
+              catalogEntry(row.exercise)?.expanded == true) {
         conflicts++;
         continue;
       }
@@ -345,6 +362,8 @@ class BackupStore {
             'exerciseId',
             'kg',
             'reps',
+            'measure',
+            'quantity',
             'time',
             'workout',
             'finished',

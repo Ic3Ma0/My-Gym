@@ -1,3 +1,5 @@
+part 'expanded_catalog.dart';
+
 const legacyBench = '卧推（未细分）';
 
 enum Difficulty { beginner, intermediate, advanced }
@@ -8,6 +10,7 @@ class ExerciseDetails {
   const ExerciseDetails(
     this.primaryMuscle,
     this.movementPattern, {
+    this.unit = '次',
     this.secondaryMuscles = const {},
     this.additionalEquipment = const {},
     this.difficulty,
@@ -15,7 +18,7 @@ class ExerciseDetails {
     this.forceType,
     this.isUnilateral,
   });
-  final String primaryMuscle, movementPattern;
+  final String primaryMuscle, movementPattern, unit;
   final Set<String> secondaryMuscles, additionalEquipment;
   final Difficulty? difficulty;
   final bool? isCompound, isUnilateral;
@@ -46,12 +49,20 @@ class Exercise {
   final String name, region, equipment;
   final List<String> aliases;
 
+  bool get expanded => stableId != null && !originalNames.contains(name);
+  String get unit => details?.unit ?? '次';
+  bool get supportsLoad =>
+      unit == '次' ||
+      const {'杠铃', '哑铃', '壶铃', '六角杠', '杠铃片', '雪橇'}.contains(equipment);
+
   // 首次速记的可调录入值，不是训练处方。
-  double get presetKg => switch (equipment) {
-    '杠铃' => 20,
-    '哑铃' || '固定器械' || '绳索' => 5,
-    _ => 0,
-  };
+  double get presetKg => unit != '次'
+      ? 0
+      : switch (equipment) {
+          '杠铃' => 20,
+          '哑铃' || '固定器械' || '绳索' => 5,
+          _ => 0,
+        };
 }
 
 // 指导页的浏览分类比速记中的「部位」更细，不改变原有记录或筛选。
@@ -73,17 +84,23 @@ GuideCategory? guideCategory(Exercise e) => switch ((e.region, e.name)) {
   ('胸部', _) => GuideCategory.chest,
   ('背部', _) => GuideCategory.back,
   ('腿臀', '杠铃臀推' || '器械臀推' || '坐姿髋外展' || '器械后踢腿') => GuideCategory.glutes,
-  ('腿臀', _) => GuideCategory.legs,
   ('肩部', _) => GuideCategory.shoulders,
   ('核心', _) => GuideCategory.abs,
+  ('腿臀', _)
+      when e.details?.primaryMuscle == '臀大肌' ||
+          e.details?.primaryMuscle == '髋外展肌群' =>
+    GuideCategory.glutes,
+  ('腿臀', _) => GuideCategory.legs,
+  ('手臂', _) when e.details?.primaryMuscle == '肱二头肌' => GuideCategory.biceps,
+  ('手臂', _) when e.details?.primaryMuscle == '肱三头肌' => GuideCategory.triceps,
   ('手臂', '杠铃弯举' || '哑铃弯举' || '曲杆弯举' || '牧师凳弯举') => GuideCategory.biceps,
   ('手臂', '绳索下压' || '哑铃过顶臂屈伸' || '坐姿器械臂屈伸') => GuideCategory.triceps,
   _ => null,
 };
 
 /// 迁移约定：重排或更名保留原 ID，旧名称加入 aliases，退役 ID 不复用。
-/// 记录、计划、备份仍读写名称，不回填 ID；自定义动作和未细分卧推没有内置 ID。
-const catalog = [
+/// 旧记录与计划继续按名称读写，扩展动作新组附带 ID，用于识别记录单位。
+const originalCatalog = [
   Exercise._(
     'builtin.001',
     '平板杠铃卧推',
@@ -595,6 +612,46 @@ const catalog = [
   ),
 ];
 
+const catalog = [...originalCatalog, ...expandedCatalog];
+final originalNames = originalCatalog.map((e) => e.name).toSet();
+const _builtinSuffix = '（内置）';
+final _builtinEnding = RegExp(r'（内置(?: [2-9]| [1-9][0-9]+)?）$');
+
+Exercise? catalogEntry(String name) {
+  final direct = _byName[name];
+  if (direct != null || !name.endsWith('）')) return direct;
+  final base = _byName[name.replaceFirst(_builtinEnding, '')];
+  if (base == null || !base.expanded) return null;
+  return Exercise._(
+    base.stableId!,
+    name,
+    base.region,
+    base.equipment,
+    base.details,
+    base.aliases,
+  );
+}
+
+String sourceName(String name) {
+  final id = catalogEntry(name)?.stableId;
+  return _byId[id]?.name ?? name;
+}
+
+Exercise _availableLabel(Exercise e, Set<String> personal) {
+  var name = e.name + _builtinSuffix;
+  for (int n = 2; personal.contains(_key(name)); n++) {
+    name = '${e.name}（内置 $n）';
+  }
+  return catalogEntry(name)!;
+}
+
+String measureLabel(String unit) => switch (unit) {
+  '秒' => '时长（秒）',
+  '米' || '厘米' => '距离（$unit）',
+  '度' => '角度（度）',
+  _ => '次数',
+};
+
 String _key(String s) => s.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
 final _byId = {for (final e in catalog) e.stableId!: e};
@@ -608,28 +665,39 @@ Exercise? exerciseById(String id) => _byId[id];
 
 /// 仅显式的 ID 字段按 ID 查找，避免吞掉同名自定义动作。
 Exercise? resolveExercise(String name, {String? id}) =>
-    _byId[id] ?? _byName[exerciseName(name)];
+    _byId[id] ?? catalogEntry(exerciseName(name)) ?? _byAlias[_key(name)];
 
 String exerciseName(String input) {
   final key = _key(input);
   if (key == '卧推' || key == 'bench press' || key == legacyBench) {
     return legacyBench;
   }
-  return _byAlias[key]?.name ?? input.trim();
+  // New search synonyms may already be names of personal machines.
+  final alias = _byAlias[key];
+  return alias != null && originalNames.contains(alias.name)
+      ? alias.name
+      : input.trim();
 }
 
 bool sameExerciseName(String a, String b) => _key(a) == _key(b);
 
-bool perDumbbell(String name) =>
-    catalog.any((e) => e.name == name && e.equipment == '哑铃');
+bool perDumbbell(String name) => catalogEntry(name)?.equipment == '哑铃';
 
 List<Exercise> exerciseChoices(
   Iterable<String> history, {
   Iterable<Exercise> machines = const [],
 }) {
-  final seen = catalog.map((e) => _key(e.name)).toSet();
+  final personal = machines.map((e) => _key(e.name)).toSet();
+  final choices = [
+    for (final e in catalog)
+      if (personal.contains(_key(e.name)) && e.expanded)
+        _availableLabel(e, personal)
+      else
+        e,
+  ];
+  final seen = choices.map((e) => _key(e.name)).toSet();
   return [
-    ...catalog,
+    ...choices,
     for (final machine in machines)
       if (seen.add(_key(machine.name))) machine,
     for (final n in history.map(exerciseName))
@@ -648,6 +716,11 @@ bool matchesExercise(
 ) {
   final q = _key(search);
   return (region == null || region == e.region) &&
-      (equipment == null || equipment == e.equipment) &&
-      [e.name, ...e.aliases].any((n) => _key(n).contains(q));
+      (equipment == null || e.equipmentSet.contains(equipment)) &&
+      (q.isEmpty ||
+          [
+            e.name,
+            ...e.aliases,
+            if (e.stableId != null) ...?expandedSearch[e.name],
+          ].any((n) => _key(n).contains(q)));
 }

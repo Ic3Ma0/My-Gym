@@ -415,7 +415,7 @@ void main() {
     expect(draft, findsOneWidget);
     await tap(t, 'Home');
     check(t, 3);
-    await tap(t, '近 7 天');
+    await tap(t, 'Week');
     check(t, 1);
     expect(log.rows, [row]);
   });

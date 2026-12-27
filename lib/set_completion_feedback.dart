@@ -7,11 +7,18 @@ import 'floor_theme.dart';
 import 'training_log.dart';
 import 'workout.dart';
 
-String setResult(double kg, int reps, GymOptions options, bool bodyweight) {
+String setResult(
+  double kg,
+  int reps,
+  GymOptions options,
+  bool bodyweight, [
+  String unit = '次',
+]) {
+  if (kg == 0 && unit != '次') return '$reps $unit';
   final load = kg == 0 && bodyweight
       ? '自重'
       : '${options.weight(kg)} ${options.unit}';
-  return '$load × $reps 次';
+  return '$load × $reps $unit';
 }
 
 /// Both the segmented progress and the button follow the same successful save.
@@ -104,7 +111,7 @@ class SetCompletionButton extends StatelessWidget {
     final reached = set != null && completed == set.targetSets;
     final result = set == null
         ? ''
-        : setResult(set.kg, set.reps, options, bodyweight);
+        : setResult(set.kg, set.reps, options, bodyweight, set.unit);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,

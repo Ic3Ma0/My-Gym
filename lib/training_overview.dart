@@ -18,10 +18,6 @@ class TrainingOverview {
     final weekStart = DateTime(today.year, today.month, today.day - 6);
     final progressStart = DateTime(today.year, today.month, today.day - 55);
     final recent = <TrainingSet>[];
-    final categories = {
-      for (final e in catalog) e.name: guideCategory(e),
-      legacyBench: GuideCategory.chest,
-    };
     for (final set in records) {
       if (set.time.isAfter(now)) continue;
       final day = trainingDay(set.time);
@@ -40,24 +36,16 @@ class TrainingOverview {
       recent.add(set);
       if (day == today) (todayExercises[set.exercise] ??= []).add(set);
       setsPerDay.update(day, (n) => n + 1, ifAbsent: () => 1);
-      final group = categories[set.exercise];
+      final entry = options.recordedEntry(set);
+      final focus = exerciseFocus(entry);
+      if (day == today && focus != null) {
+        todaySetsByFocus[focus] = (todaySetsByFocus[focus] ?? 0) + 1;
+      }
+      final group = guideCategory(entry);
       if (group != null) {
         setsPerGroup.update(group, (n) => n + 1, ifAbsent: () => 1);
       } else {
         unclassified++;
-      }
-    }
-    for (final exercise in exerciseChoices(todayExercises.keys)) {
-      final sets = todayExercises[exercise.name];
-      if (sets == null) continue;
-      final custom = options.custom[exercise.name];
-      final focus = primaryMuscle(
-        custom == null
-            ? exercise
-            : Exercise(exercise.name, custom.region, '自定义'),
-      )?.floorFocus;
-      if (focus != null) {
-        todaySetsByFocus[focus] = (todaySetsByFocus[focus] ?? 0) + sets.length;
       }
     }
     coverage = muscleCounts(recent, options);
@@ -77,18 +65,16 @@ class TrainingOverview {
     Set<TrainingFocus>? scope, {
     Muscle? muscle,
   }) {
-    final all = [
-      ...catalog,
-      for (final e in options.custom.entries)
-        Exercise(e.key, e.value.region, '自定义'),
-    ];
+    final all = options.choices(const []);
+    final order = {for (final (i, e) in all.indexed) e: i};
     final candidates = all.where((e) {
       if (options.custom.containsKey(e.name) && excluded.contains(e.name)) {
         return false;
       }
       final primary = primaryMuscle(e);
+
       if (muscle != null && primary != muscle) return false;
-      if (scope != null && !scope.contains(primary?.floorFocus)) return false;
+      if (scope != null && !scope.contains(exerciseFocus(e))) return false;
       return !requiredEquipment(e).any(excluded.contains);
     }).toList();
     double count(Exercise e) {
@@ -102,9 +88,7 @@ class TrainingOverview {
       final aRecent = visits[a.name]?.length ?? 0;
       final bRecent = visits[b.name]?.length ?? 0;
       final familiar = bRecent.compareTo(aRecent);
-      return familiar != 0
-          ? familiar
-          : all.indexOf(a).compareTo(all.indexOf(b));
+      return familiar != 0 ? familiar : order[a]!.compareTo(order[b]!);
     });
     final distinct = <Muscle?>{};
     final picks = candidates

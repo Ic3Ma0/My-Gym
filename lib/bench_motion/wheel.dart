@@ -90,7 +90,7 @@ class _BenchWheelState extends State<BenchWheel>
     final colors = context.floorColors;
     final reduced = MediaQuery.disableAnimationsOf(context);
     Widget slot(int i, double v) {
-      final label = widget.label == '次数' ? '次数' : '重量';
+      final label = widget.label.contains('重量') ? '重量' : widget.label;
       final color = i == 0 ? colors.onSurface : colors.onSurfaceVariant;
       final style = FilledButton.styleFrom(
         padding: EdgeInsets.zero,
@@ -130,7 +130,7 @@ class _BenchWheelState extends State<BenchWheel>
       if (!widget.paired || i.abs() > 1) return button;
       return Tooltip(
         message: i == 0
-            ? (label == '重量' ? '选择重量档位' : '输入次数')
+            ? (label == '重量' ? '选择重量档位' : '输入$label')
             : '${i < 0 ? "减少" : "增加"}$label',
         child: button,
       );

@@ -37,24 +37,43 @@ class ProgressView extends StatefulWidget {
 }
 
 class _Trend {
-  _Trend(this.name, this.visits);
+  _Trend(this.name, this.visits, this.partialIds);
+
+  final Set<String> partialIds;
+  bool partial(int i) => partialIds.contains(visits[i].id);
+  bool comparable(int a, int b) => !partial(a) && !partial(b);
+  bool get completeEndpoints => comparable(0, visits.length - 1);
 
   final String name;
   final List<Workout> visits;
+  String get unit => visits.last.sets.last.unit;
+  bool get measured => unit != '次';
   late final days = [for (final v in visits) v.sets.last.time.toLocal()];
   late final weights = [for (final v in visits) v.sets.last.kg];
   late final counts = [
     for (final v in visits)
-      totalReps(v.sets.where((s) => s.kg == v.sets.last.kg)).toDouble(),
+      measured
+          ? v.sets.last.reps.toDouble()
+          : totalReps(v.sets.where((s) => s.kg == v.sets.last.kg)).toDouble(),
   ];
+  String conditions(int i, GymOptions options) {
+    final sets = visits[i].sets.where((s) => s.kg == weights[i]).length;
+    if (measured && weights[i] == 0) return '$sets 组 · 末组';
+    return '${options.weight(weights[i])} ${options.unit} · $sets 组';
+  }
+
   late final delta = weights.last - weights.first;
-  late final reps = repChange(visits.first.sets, visits.last.sets);
-  bool get byReps => reps != null && reps != 0;
-  bool get improved => delta > 0 || (reps ?? 0) > 0;
+  late final reps = completeEndpoints
+      ? repChange(visits.first.sets, visits.last.sets)
+      : null;
+  bool get byReps => measured || reps != null && reps != 0;
+  bool get improved => completeEndpoints && (delta > 0 || (reps ?? 0) > 0);
 
   String change(GymOptions options) {
+    if (!completeEndpoints) return '部分记录';
     if (visits.length == 1) return '仅 1 场';
-    if (byReps) return '${signed(reps!)} 次';
+    if (byReps && reps != null) return '${signed(reps!)} $unit';
+    if (measured) return '条件变化';
     if (delta == 0) return reps == null ? '重量持平' : '持平';
     if (weights.first == 0) return '+${options.weight(delta)} ${options.unit}';
     final percent = delta / weights.first * 100;
@@ -64,6 +83,19 @@ class _Trend {
 }
 
 String _date(DateTime d) => '${d.month}/${d.day}';
+
+String _visitTime(Workout visit) {
+  final start = visit.start.toLocal();
+  final end = visit.end.toLocal();
+  String clock(DateTime d) =>
+      '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  if (trainingDay(start) != trainingDay(end)) {
+    final endYear = start.year == end.year ? '' : '${end.year}/';
+    return '${start.year}/${_date(start)} ${clock(start)} → $endYear${_date(end)} ${clock(end)}';
+  }
+  final last = visit.sets.last.time.toLocal();
+  return '${last.year}/${_date(last)} · ${clock(last)}';
+}
 
 class _ProgressViewState extends State<ProgressView> {
   ProgressRange range = ProgressRange.eightWeeks;
@@ -100,12 +132,23 @@ class _ProgressViewState extends State<ProgressView> {
     final now = widget.data.now.toLocal();
     final rows = range.select(widget.rows, now);
     final history = exerciseHistory(rows);
+    // A session can cross the range boundary. Only missing sets of this
+    // exercise affect its comparison, even when another lift started earlier.
+    final cutoff = range.start(now);
+    final partial = <String, Set<String>>{};
+    if (cutoff != null) {
+      final visibleIds = {for (final row in rows) workoutKey(row)};
+      for (final row in widget.rows) {
+        if (!row.time.isBefore(cutoff) || row.workout == null) continue;
+        final id = workoutKey(row);
+        if (visibleIds.contains(id)) (partial[row.exercise] ??= {}).add(id);
+      }
+    }
     final parts = {
-      for (final c in muscleContributions(
-        history.values.map((v) => v.last.sets.last),
-        widget.options,
-      ))
-        if (c.primary) c.set.exercise: c.muscle.floorFocus,
+      for (final e in history.entries)
+        e.key: exerciseFocus(
+          widget.options.recordedEntry(e.value.last.sets.last),
+        ),
     };
     final groups = <TrainingFocus?, List<_Trend>>{};
     bool hasData = false;
@@ -113,7 +156,7 @@ class _ProgressViewState extends State<ProgressView> {
       final part = parts[e.key];
       if (focus != null && part != focus) continue;
       hasData = true;
-      final trend = _Trend(e.key, e.value);
+      final trend = _Trend(e.key, e.value, partial[e.key] ?? const {});
       if (!only || trend.improved) (groups[part] ??= []).add(trend);
     }
     for (final members in groups.values) {
@@ -425,10 +468,12 @@ class _ProgressViewState extends State<ProgressView> {
     ColorScheme colors,
   ) {
     final options = widget.options;
-    final entry = catalog.where((e) => e.name == trend.name).firstOrNull;
+    final entry = options.entry(trend.name);
     final id = entry == null ? null : equipmentImage(entry);
     final asset =
-        exerciseThumbnail(trend.name, widget.figure) ??
+        (entry?.stableId == null
+            ? null
+            : exerciseThumbnail(trend.name, widget.figure)) ??
         (id == null ? null : 'assets/equipment-clay/list/$id.webp');
     final weight = '${options.weight(trend.weights.last)} ${options.unit}';
     final change = Row(
@@ -442,12 +487,20 @@ class _ProgressViewState extends State<ProgressView> {
             painter: _Chart(
               colors,
               trend.byReps ? trend.counts : trend.weights,
+              trend,
             ),
           ),
         ),
         Flexible(
-          child: Text(
-            trend.change(options),
+          child: DefaultTextStyle.merge(
+            child: Wrap(
+              spacing: 4,
+              alignment: WrapAlignment.end,
+              children: [
+                if (trend.visits.length > 1) const Text('期内'),
+                Text(trend.change(options)),
+              ],
+            ),
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
@@ -507,7 +560,7 @@ class _ProgressViewState extends State<ProgressView> {
                       ),
                       Text(
                         trend.byReps
-                            ? '$weight × ${trend.counts.last.toInt()} 次'
+                            ? '${trend.measured && trend.weights.last == 0 ? '' : '$weight × '}${trend.counts.last.toInt()} ${trend.unit}'
                             : weight,
                         style: TextStyle(
                           color: colors.onSurfaceVariant,
@@ -537,6 +590,29 @@ class _ProgressViewState extends State<ProgressView> {
         Workout.active(rows, widget.data.now)?.counts.containsKey(trend.name) ==
         true;
     final advice = loadAdvice(trend.name, rows, options);
+    // Keep range-filtered sets for metrics, but date the entire workout
+    // like its report, including exercises on either side of midnight.
+    final ids = trend.visits.map((v) => v.id).toSet();
+    final sessions = {
+      for (final v in Workout.group(
+        widget.rows.where(
+          (s) =>
+              !s.time.isAfter(widget.data.now) && ids.contains(workoutKey(s)),
+        ),
+      ))
+        v.id: v,
+    };
+    final times = [
+      for (final (i, v) in trend.visits.indexed)
+        '${_visitTime(sessions[v.id]!)}${trend.partial(i) ? " · 部分记录" : ""}',
+    ];
+    final seen = <String>{};
+    final duplicates = {
+      for (final time in times)
+        if (!seen.add(time)) time,
+    };
+    final periodStart = sessions[trend.visits.first.id]!.start.toLocal();
+    final periodEnd = sessions[trend.visits.last.id]!.end.toLocal();
     var metric = trend.byReps ? 1 : 0;
     var selected = trend.visits.length - 1;
     final train = await showModalBottomSheet<bool>(
@@ -559,9 +635,28 @@ class _ProgressViewState extends State<ProgressView> {
               ],
             };
             String formatted(double v) => metric == 1
-                ? '${v.toInt()} 次'
+                ? '${v.toInt()} ${trend.unit}'
                 : '${metric == 2 ? "≈ " : ""}${options.weight(v)} ${options.unit}';
-            final day = trend.days[selected];
+            String comparison(int from, int to) {
+              if (!trend.comparable(from, to)) return '仅含部分组，暂不比较';
+              if (metric == 1) {
+                final change = repChange(
+                  trend.visits[from].sets,
+                  trend.visits[to].sets,
+                );
+                if (change == null) return '条件变化';
+                return change == 0 ? '持平' : '${signed(change)} ${trend.unit}';
+              }
+              final delta = values[to] - values[from];
+              final amount = options.weight(delta.abs());
+              if (amount == '0') return '持平';
+              return '${delta > 0 ? '+' : '-'}$amount ${options.unit}';
+            }
+
+            String point(int i) => metric == 1
+                ? '${trend.conditions(i, options)} · ${formatted(values[i])}'
+                : formatted(values[i]);
+            final last = values.length - 1;
             final theme = Theme.of(context);
             final colors = theme.colorScheme;
             final heading = theme.textTheme.titleMedium?.copyWith(
@@ -604,7 +699,7 @@ class _ProgressViewState extends State<ProgressView> {
                         spacing: 10,
                         children: [
                           Text(
-                            '${trend.days.length} 次训练 · ${trend.days.first.year}/${_date(trend.days.first)} – ${trend.days.last.year}/${_date(trend.days.last)}',
+                            '${trend.days.length} 次训练 · ${periodStart.year}/${_date(periodStart)} – ${periodEnd.year}/${_date(periodEnd)}',
                             style: TextStyle(color: colors.onSurfaceVariant),
                           ),
                           divider,
@@ -613,37 +708,79 @@ class _ProgressViewState extends State<ProgressView> {
                             children: [
                               for (final (i, title) in [
                                 '重量',
-                                '次数',
-                                '预估 1RM',
+                                measureLabel(trend.unit),
+                                if (!trend.measured) '预估 1RM',
                               ].indexed)
-                                ChoiceChip(
-                                  showCheckmark: false,
-                                  label: Text(title),
-                                  selected: metric == i,
-                                  onSelected: (_) => update(() => metric = i),
-                                ),
+                                if (i != 0 ||
+                                    trend.visits.last.sets.last.supportsLoad)
+                                  ChoiceChip(
+                                    showCheckmark: false,
+                                    label: Text(title),
+                                    selected: metric == i,
+                                    onSelected: (_) => update(() => metric = i),
+                                  ),
                             ],
                           ),
-                          Text(
-                            values.length == 1
-                                ? '仅 1 场 · ${formatted(values.last)}'
-                                : '${formatted(values.first)} → ${formatted(values.last)}',
-                            style: heading,
-                          ),
+                          if (last == 0)
+                            Text(
+                              '${trend.partial(0) ? '部分记录' : '仅 1 场'} · ${formatted(values.last)}',
+                              style: heading,
+                            )
+                          else
+                            Wrap(
+                              spacing: 10,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  '期内 ${comparison(0, last)}',
+                                  style: heading,
+                                ),
+                                if (trend.completeEndpoints &&
+                                    (metric != 1 || trend.reps != null))
+                                  Text(
+                                    '${formatted(values.first)} → ${formatted(values.last)}',
+                                  )
+                                else if (trend.completeEndpoints)
+                                  Text('首场 ${point(0)}'),
+                              ],
+                            ),
                           if (values.length > 1)
                             _visitChart(
                               context,
-                              trend.days,
                               values,
+                              trend,
                               selected,
                               (index) => update(() => selected = index),
                             ),
-                          Text(
-                            active
-                                ? '本场记录中 · 结束训练后更新下次建议'
-                                : '下次起始建议 · ${options.weight(advice.kg)} ${options.unit} · ${advice.status}',
-                            style: TextStyle(color: colors.onSurfaceVariant),
-                          ),
+                          if (last > 0 || metric == 1)
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 4,
+                              children: [
+                                Text(
+                                  '第 ${selected + 1} 场 · ${times[selected]}',
+                                  style: TextStyle(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                Text(point(selected), style: heading),
+                                if (selected > 0)
+                                  Text(
+                                    trend.comparable(selected - 1, selected)
+                                        ? '较上场 ${comparison(selected - 1, selected)}'
+                                        : trend.partial(selected)
+                                        ? '本场仅计期内组'
+                                        : '上场仅计期内组',
+                                  ),
+                              ],
+                            ),
+                          if (!trend.measured)
+                            Text(
+                              active
+                                  ? '本场记录中 · 结束训练后更新下次建议'
+                                  : '下次起始建议 · ${options.weight(advice.kg)} ${options.unit} · ${advice.status}',
+                              style: TextStyle(color: colors.onSurfaceVariant),
+                            ),
                           Align(
                             alignment: Alignment.centerLeft,
                             child: TextButton.icon(
@@ -660,7 +797,7 @@ class _ProgressViewState extends State<ProgressView> {
                             children: [
                               Text('逐组记录', style: heading),
                               Text(
-                                '${_date(day)} · 第 ${selected + 1} 场',
+                                '第 ${selected + 1} 场 · ${times[selected]}',
                                 style: TextStyle(
                                   color: colors.onSurfaceVariant,
                                 ),
@@ -670,7 +807,7 @@ class _ProgressViewState extends State<ProgressView> {
                           for (final (i, s)
                               in trend.visits[selected].sets.indexed)
                             Text(
-                              '第 ${i + 1} 组 · ${options.weight(s.kg)} ${options.unit} × ${s.reps} 次',
+                              '第 ${i + 1} 组 · ${s.result(options.weight(s.kg), options.unit)}',
                             ),
                           divider,
                           Text('全部场次', style: heading),
@@ -689,9 +826,11 @@ class _ProgressViewState extends State<ProgressView> {
                                     spacing: 8,
                                     children: [
                                       Text(
-                                        '${trend.days[i].year}/${_date(trend.days[i])} · ${trend.days[i].hour.toString().padLeft(2, '0')}:${trend.days[i].minute.toString().padLeft(2, '0')}',
+                                        duplicates.contains(times[i])
+                                            ? '第 ${i + 1} 场 · ${times[i]}'
+                                            : times[i],
                                       ),
-                                      Text(formatted(values[i])),
+                                      Text(point(i)),
                                       if (i == selected)
                                         const Icon(Icons.check, size: 18),
                                     ],
@@ -716,16 +855,16 @@ class _ProgressViewState extends State<ProgressView> {
 
 Widget _visitChart(
   BuildContext context,
-  List<DateTime> days,
   List<double> values,
+  _Trend trend,
   int selected,
   ValueChanged<int> onSelect,
 ) {
   final chart = _Chart(
     Theme.of(context).colorScheme,
     values,
+    trend,
     grid: true,
-    dates: days,
     selected: selected,
   );
   return SizedBox(
@@ -753,24 +892,20 @@ Widget _visitChart(
 
 class _Chart extends CustomPainter {
   final ColorScheme scheme;
+  final _Trend trend;
   const _Chart(
     this.scheme,
-    this.values, {
+    this.values,
+    this.trend, {
     this.grid = false,
-    this.dates,
     this.selected,
   });
   final int? selected;
   final List<double> values;
   final bool grid;
-  final List<DateTime>? dates;
   double x(int i, double width) {
-    final fraction = values.length == 1
-        ? 0.5
-        : dates == null
-        ? i / (values.length - 1)
-        : dates![i].difference(dates!.first).inMicroseconds /
-              math.max(1, dates!.last.difference(dates!.first).inMicroseconds);
+    // Space visits by ordinal so close or coincident timestamps remain selectable.
+    final fraction = values.length == 1 ? 0.5 : i / (values.length - 1);
     return 2 + fraction * (width - 4);
   }
 
@@ -800,7 +935,7 @@ class _Chart extends CustomPainter {
             ? s.height / 2
             : 3 + (high - values[i]) / (high - low) * (s.height - 6),
       );
-      if (prev != null) {
+      if (prev != null && trend.comparable(i - 1, i)) {
         final corner = Offset(point.dx, prev.dy);
         path.lineTo(corner.dx, corner.dy);
         path.lineTo(point.dx, point.dy);
@@ -819,7 +954,7 @@ class _Chart extends CustomPainter {
     if (grid) {
       c.drawCircle(
         points[selected ?? points.length - 1],
-        3,
+        4,
         Paint()..color = scheme.tertiary,
       );
     }
@@ -827,9 +962,9 @@ class _Chart extends CustomPainter {
 
   @override
   bool shouldRepaint(_Chart old) =>
+      old.trend != trend ||
       old.scheme != scheme ||
       old.values != values ||
       old.grid != grid ||
-      old.dates != dates ||
       old.selected != selected;
 }

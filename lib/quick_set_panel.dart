@@ -154,6 +154,8 @@ class QuickSetPanel extends StatelessWidget {
   Widget values(BuildContext context) => FloorControls(
     kg: kg,
     reps: reps,
+    unit: options.unitFor(name),
+    supportsLoad: options.entry(name)?.supportsLoad ?? true,
     step: step,
     options: options,
     bodyweight: bodyweight,
@@ -162,76 +164,78 @@ class QuickSetPanel extends StatelessWidget {
     onReps: writing ? null : onReps,
     onWeightTap: () => chooseWeight(context),
   );
-  Widget readyControls(BuildContext context) => Column(
+  Widget get readyControls => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       progress,
-      values(context),
       if (note.isNotEmpty) Text(note, textAlign: TextAlign.center),
-      const SizedBox(height: 12),
     ],
   );
 
-  Widget restBody(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, bounds) => SingleChildScrollView(
+  Widget get restBody => LayoutBuilder(
+    builder: (context, bounds) {
+      final inline = bounds.maxHeight < 260;
+      final timer = FloorRestPanel(
+        clock: restClock!,
+        compact: bounds.maxHeight < 380,
+        inlineTitle: inline ? name : null,
+        onAction: writing ? null : onRest,
+        onExpired: onExpired,
+      );
+      return SingleChildScrollView(
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: bounds.maxHeight),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    name,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w600,
-                    ),
+              if (inline)
+                timer
+              else
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w600,
                   ),
-                  progress,
-                ],
-              ),
-              FloorRestPanel(
-                clock: restClock!,
-                compact: bounds.maxHeight < 480,
-                onAction: writing ? null : onRest,
-                onExpired: onExpired,
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 12),
-                child: values(context),
-              ),
+                ),
+              progress,
+              if (!inline) timer,
             ],
           ),
         ),
-      ),
-    );
-  }
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
+    final compact = bench == null && restClock == null;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: GymDesign.gutter),
           child: Column(
+            mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
+              Flexible(
+                fit: compact ? FlexFit.loose : FlexFit.tight,
                 child: BenchPanel(
-                  key: ValueKey(name),
+                  key: ValueKey((name, bench != null)),
                   preferences: bench,
                   name: name,
                   figure: figure,
-                  controls: readyControls(context),
-                  rest: restClock == null ? null : restBody(context),
+                  controls: readyControls,
+                  rest: restClock == null ? null : restBody,
                 ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: values(context),
               ),
               if (error != null)
                 Text(error!, style: TextStyle(color: colors.error)),
@@ -242,7 +246,13 @@ class QuickSetPanel extends StatelessWidget {
                 completed: completed,
                 options: options,
                 bodyweight: bodyweight,
-                next: setResult(kg, reps, options, bodyweight),
+                next: setResult(
+                  kg,
+                  reps,
+                  options,
+                  bodyweight,
+                  options.unitFor(name),
+                ),
                 onExtra: writing ? null : onExtra,
                 onSave: writing ? null : onSave,
               ),

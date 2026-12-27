@@ -35,7 +35,7 @@ class HomeTarget extends StatelessWidget {
     for (final entry in byName.entries) {
       final visits = Workout.group(entry.value);
       final last = visits.first.sets.last;
-      if (last.time.isBefore(start) || last.kg <= 0) continue;
+      if (last.measured || last.time.isBefore(start) || last.kg <= 0) continue;
       final advice = adviceForVisits(entry.key, visits, options);
       final candidate = _Target(last, advice, [
         for (final s in visits.first.sets)

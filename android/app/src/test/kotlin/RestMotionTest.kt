@@ -4,7 +4,11 @@ fun main() {
     check(!RestMotion.valid(-1) && !RestMotion.valid(10))
     check(RestMotion.ORIGINAL == 9 && RestMotion.valid(9))
     val originalLayout = java.io.File("android/app/src/main/res/layout/rest_original.xml").readText()
-    check("<ProgressBar" in originalLayout && "<Chronometer" in originalLayout)
+    check("<ProgressBar" in originalLayout)
+    for (layout in listOf("rest_original", "rest_compact", "rest_expanded")) {
+        val xml = java.io.File("android/app/src/main/res/layout/$layout.xml").readText()
+        check("<Chronometer" !in xml && "<TextView android:id=\"@+id/rest_clock\"" in xml)
+    }
     check("ViewFlipper" !in originalLayout && "ImageView" !in originalLayout)
     for (name in listOf("minus", "toggle", "plus", "skip")) {
         check("@+id/rest_$name" in originalLayout)

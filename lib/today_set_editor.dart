@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'exercise_catalog.dart';
 import 'floor_theme.dart';
 import 'set_value_stepper.dart';
 import 'training_log.dart';
@@ -71,6 +72,7 @@ class SetCorrection {
 }
 
 TrainingSet supplement({
+  String? exerciseId,
   required String name,
   required double kg,
   required int reps,
@@ -98,6 +100,7 @@ TrainingSet supplement({
     finished: end,
     targetSets: goal,
     supplemental: true,
+    exerciseId: exerciseId,
     exerciseRank: visit?.sets
         .where((s) => s.exercise == name && s.exerciseRank != null)
         .lastOrNull
@@ -200,7 +203,7 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
             scrollable: true,
             title: Text('删除第 ${widget.number} 组？'),
             content: Text(
-              '${widget.name} · ${widget.options.weight(original.kg)} ${widget.options.unit} × ${original.reps} 次',
+              '${widget.name} · ${original.result(widget.options.weight(original.kg), widget.options.unit)}',
             ),
             actions: [
               TextButton(
@@ -236,6 +239,9 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
         }
         change = SetCorrection.add(
           supplement(
+            exerciseId: widget.options.entry(widget.name)?.expanded == true
+                ? widget.options.entry(widget.name)!.stableId
+                : null,
             name: widget.name,
             kg: kg,
             reps: reps,
@@ -342,8 +348,8 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
     );
     final repsControl = SetValueStepper(
       compact: !editing,
-      label: '次数',
-      unit: '次',
+      label: measureLabel(widget.options.unitFor(widget.name)),
+      unit: widget.options.unitFor(widget.name),
       value: reps.toDouble(),
       minimum: 1,
       step: 1,
@@ -351,6 +357,9 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
       onChanged: busy ? null : (v) => setState(() => reps = v.round()),
     );
 
+    if (widget.options.entry(widget.name)?.supportsLoad == false) {
+      return repsControl;
+    }
     return editing
         ? Column(spacing: 8, children: [weight, repsControl])
         : Row(

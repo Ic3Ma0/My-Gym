@@ -190,7 +190,7 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
                   itemBuilder: (_) => [
                     const PopupMenuItem(value: '', child: Text('全部器械')),
                     for (final v
-                        in widget.choices.map((e) => e.equipment).toSet())
+                        in widget.choices.expand((e) => e.equipmentSet).toSet())
                       PopupMenuItem(value: v, child: Text(v)),
                   ],
                   child: ConstrainedBox(
@@ -436,7 +436,7 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
             filter(
               '器械',
               equipment,
-              widget.choices.map((e) => e.equipment),
+              widget.choices.expand((e) => e.equipmentSet),
               (v) => equipment = v,
             ),
           ],

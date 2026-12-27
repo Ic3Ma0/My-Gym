@@ -19,6 +19,10 @@ class HistoryDeletion {
       label = index == null
           ? '已删除${targets.first.exercise}'
           : '已删除第 ${index + 1} 组' {
+    final start =
+        DateTime.tryParse(visit)?.toLocal() ??
+        source.lastWhere((row) => workoutKey(row) == visit).time.toLocal();
+    visitTime = clockLabel(start);
     final selected = targets.toSet();
     final ties = {for (final row in targets) row.time: 0};
     _carrierTime = source
@@ -37,6 +41,10 @@ class HistoryDeletion {
     }
   }
 
+  static String clockLabel(DateTime time) =>
+      '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+
+  late final String visitTime;
   final String visit, name, label;
   final DateTime day;
   late final DateTime? _carrierTime;
@@ -149,7 +157,7 @@ class HistoryDeletion {
   }
 }
 
-/// Navigation owns the timers across tab switches. Only a matching Week
+/// Navigation owns the timers across tab switches. Only a matching local
 /// date can present an entry, and each deletion retains its own deadline.
 class HistoryUndo extends ChangeNotifier {
   HistoryUndo({Duration Function()? elapsed})
@@ -205,6 +213,91 @@ class HistoryUndo extends ChangeNotifier {
   }
 }
 
+/// Leave the footer footprint empty briefly after expiry or restore. A tap
+/// aimed at Undo cannot land on a newly exposed editor. No page-wide blocker,
+/// and new deletions and navigation do not incur a delay.
+class HistoryUndoSlot extends StatefulWidget {
+  const HistoryUndoSlot({
+    super.key,
+    required this.undo,
+    required this.day,
+    required this.onUndo,
+  });
+  final HistoryUndo undo;
+  final DateTime day;
+  final ValueChanged<HistoryDeletion>? onUndo;
+
+  @override
+  State<HistoryUndoSlot> createState() => _HistoryUndoSlotState();
+}
+
+class _HistoryUndoSlotState extends State<HistoryUndoSlot> {
+  Timer? release;
+  double gap = 0;
+  bool visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.undo.addListener(refresh);
+  }
+
+  @override
+  void didUpdateWidget(HistoryUndoSlot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.undo != oldWidget.undo || widget.day != oldWidget.day) {
+      oldWidget.undo.removeListener(refresh);
+      widget.undo.addListener(refresh);
+      release?.cancel();
+      gap = 0;
+      visible = false;
+    }
+  }
+
+  void refresh() => setState(() {});
+
+  @override
+  void dispose() {
+    widget.undo.removeListener(refresh);
+    release?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entry = widget.undo.latest(widget.day);
+    // A parent rebuild can observe the monotonic deadline before the timer
+    // notifies us. Start protection once, when the visible bar disappears.
+    if (entry == null) {
+      if (visible) {
+        visible = false;
+        release = Timer(const Duration(milliseconds: 600), () {
+          setState(() => gap = 0);
+        });
+      }
+      return AbsorbPointer(
+        child: SizedBox(width: double.infinity, height: gap),
+      );
+    }
+    visible = true;
+    release?.cancel();
+    // Capture the actual layout (including text scaling) while it is visible.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && visible) gap = context.size?.height ?? 0;
+    });
+    return HistoryUndoBar(
+      entry: entry,
+      onUndo: widget.onUndo == null
+          ? null
+          : () {
+              if (mounted && widget.undo.latest(widget.day) == entry) {
+                widget.onUndo?.call(entry);
+              }
+            },
+    );
+  }
+}
+
 class HistoryUndoBar extends StatelessWidget {
   const HistoryUndoBar({super.key, required this.entry, required this.onUndo});
   final HistoryDeletion entry;
@@ -231,11 +324,30 @@ class HistoryUndoBar extends StatelessWidget {
             Expanded(
               child: Semantics(
                 liveRegion: true,
-                child: Text(
-                  entry.label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${entry.visitTime} 场次',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
+                      ),
+                      Text(
+                        entry.label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

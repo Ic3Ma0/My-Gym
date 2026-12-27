@@ -69,9 +69,10 @@ class _BenchPanelState extends State<BenchPanel> {
     });
   }
 
-  Future<void> toggle() async {
-    final value = collapsed != true;
+  bool manuallyToggled = false;
+  Future<void> toggle(bool value) async {
     setState(() {
+      manuallyToggled = true;
       collapsed = value;
       saveFailed = false;
     });
@@ -113,10 +114,15 @@ class _BenchPanelState extends State<BenchPanel> {
       final extra = motion?.demoAngle != null && motion?.equipment == 'bar'
           ? MediaQuery.textScalerOf(context).scale(14) + 10
           : 0.0;
-      final height = (bounds.maxHeight - 236 - extra).clamp(146.0, 320.0);
+      // The title and goal picker need 48 and 56 dp. Keep the playback
+      // controls separate even when the user expands a short viewport.
+      final available = bounds.maxHeight - 48 - 56 - extra;
+      final height = available.clamp(100.0, 320.0);
+      final hideDemo =
+          collapsed == true || (!manuallyToggled && available < 100);
       return SingleChildScrollView(
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: bounds.maxHeight),
+          constraints: BoxConstraints(minHeight: demo ? bounds.maxHeight : 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -124,35 +130,40 @@ class _BenchPanelState extends State<BenchPanel> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      widget.name,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w600,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        widget.name,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
                   if (demo)
                     IconButton(
-                      tooltip: collapsed == true ? '展开演示' : '收起演示',
-                      onPressed: toggle,
+                      tooltip: hideDemo ? '展开演示' : '收起演示',
+                      onPressed: () => toggle(!hideDemo),
                       icon: Icon(
-                        collapsed == true
-                            ? Icons.expand_more
-                            : Icons.expand_less,
+                        hideDemo ? Icons.expand_more : Icons.expand_less,
                       ),
                     ),
                 ],
               ),
               if (saveFailed) const Text('演示偏好未能保存'),
-              if (demo && collapsed == false)
+              if (demo && collapsed == false && !hideDemo)
                 TickerMode(
                   enabled:
-                      widget.rest == null || widget.figure == DemoFigure.male,
+                      widget.rest == null ||
+                      widget.figure == DemoFigure.male ||
+                      motionClip(widget.name, widget.figure) != null,
                   child: fullscreen
                       ? SizedBox(height: height)
                       : buildPlayer(height),
                 ),
+              if (!demo) const SizedBox(height: 16),
               widget.controls,
             ],
           ),

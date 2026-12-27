@@ -2,10 +2,12 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../exercise_catalog.dart';
 import '../floor_swipe_row.dart';
 import '../session_report.dart';
 import '../today_set_editor.dart';
 import '../training_log.dart';
+import '../training_overview.dart' show trainingDay;
 import '../workout.dart';
 import 'report.dart';
 import 'history_undo.dart';
@@ -96,7 +98,9 @@ class _HistoryDayState extends State<HistoryDay> {
 
         return AlertDialog(
           scrollable: true,
-          title: Text(weight ? '修改重量（${options.unit}）' : '修改次数'),
+          title: Text(
+            weight ? '修改重量（${options.unit}）' : '修改${measureLabel(s.unit)}',
+          ),
           content: Form(
             key: form,
             child: Column(
@@ -119,9 +123,13 @@ class _HistoryDayState extends State<HistoryDay> {
                                 : RegExp(r'^\d+$'))
                             .hasMatch(raw) ||
                         parsed == null ||
-                        parsed! > 999 ||
+                        parsed! > (!weight && s.measured ? 999999 : 999) ||
                         parsed! < (weight ? 0 : 1)) {
-                      return weight ? '请输入 0 至 999，最多两位小数' : '请输入 1 至 999 的整数';
+                      return weight
+                          ? '请输入 0 至 999，最多两位小数'
+                          : s.measured
+                          ? '请输入 1 至 999999 的整数'
+                          : '请输入 1 至 999 的整数';
                     }
                     return null;
                   },
@@ -148,9 +156,13 @@ class _HistoryDayState extends State<HistoryDay> {
     final raw = value(row, weight);
     // Keep the stored precision when stepping. Only the label is rounded.
     final n = weight ? row.kg : row.reps.toDouble();
-    final limit = weight ? options.toKg(999) : 999.0;
+    final limit = weight
+        ? options.toKg(999)
+        : row.measured
+        ? 999999.0
+        : 999.0;
     final delta = weight ? options.stepFor(row.exercise) : 1.0;
-    final unit = weight ? options.unit : '次';
+    final unit = weight ? options.unit : row.unit;
     Widget button(int sign) {
       final stepped = (n + sign * delta).clamp(weight ? 0.0 : 1.0, limit);
       final next = weight && !options.pounds
@@ -161,7 +173,8 @@ class _HistoryDayState extends State<HistoryDay> {
         height: 47,
         child: IconButton(
           padding: EdgeInsets.zero,
-          tooltip: '${sign > 0 ? "增加" : "减少"}${weight ? "重量" : "次数"}',
+          tooltip:
+              '${sign > 0 ? "增加" : "减少"}${weight ? "重量" : measureLabel(row.unit)}',
           onPressed: next == n || n > limit
               ? null
               : () => change(row, weight, next),
@@ -237,8 +250,22 @@ class _HistoryDayState extends State<HistoryDay> {
     );
   }
 
-  Widget exercise(String visit, String name, List<TrainingSet> sets) {
-    final id = (visit, name);
+  Widget exercise(
+    Workout visit,
+    String name,
+    List<TrainingSet> sets,
+    bool duplicate,
+  ) {
+    final id = (visit.id, name);
+    final first = trainingDay(visit.sets.first.time);
+    final last = trainingDay(visit.sets.last.time);
+    final start = visit.start.toLocal();
+    final detail = [
+      if (duplicate)
+        '${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}',
+      if (first != last)
+        '${shortDate(first)} → ${shortDate(last)} · 本场 ${visit.sets.length} 组',
+    ].join(' · ');
     final open = expanded.contains(id);
     final peak = max(1, sets.map((s) => s.reps).reduce(max));
     return Padding(
@@ -273,11 +300,25 @@ class _HistoryDayState extends State<HistoryDay> {
                       children: [
                         pose(name),
                         Expanded(
-                          child: Text(
-                            name,
-                            style: heading.copyWith(
-                              fontSize: compact ? 15 : 17,
-                            ),
+                          child: Wrap(
+                            spacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                name,
+                                style: heading.copyWith(
+                                  fontSize: compact ? 15 : 17,
+                                ),
+                              ),
+                              if (detail.isNotEmpty)
+                                Text(
+                                  detail,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                         SizedBox(
@@ -344,7 +385,7 @@ class _HistoryDayState extends State<HistoryDay> {
                               ),
                             ),
                           ),
-                          step(s, i, true),
+                          if (s.supportsLoad) step(s, i, true),
                           step(s, i, false),
                         ],
                       ),
@@ -376,47 +417,73 @@ class _HistoryDayState extends State<HistoryDay> {
       );
     }
     final visits = Workout.group(rows).reversed;
-    Widget metric(String n, String unit) => Flexible(
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text.rich(
-          TextSpan(
-            text: n,
-            style: TextStyle(
-              fontSize: compact ? 21 : 24,
-              fontWeight: FontWeight.w800,
-            ),
-            children: [
-              TextSpan(
-                text: ' $unit',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ],
+    final names = <String>{};
+    final repeated = <String>{};
+    final full = {for (final v in widget.history.visits) v.id: v};
+    for (final visit in visits) {
+      for (final name in displayExercises(visit.sets)) {
+        if (!names.add(name)) repeated.add(name);
+      }
+    }
+    final partial = visits.any((v) => full[v.id]!.sets.length != v.sets.length);
+    final volume = loadVolume(rows);
+    final totals = <String, int>{};
+    for (final row in rows) {
+      if (!row.measured && row.kg > 0) continue;
+      // Mobility scores are individual readings, not cumulative work.
+      if (row.unit == '厘米' || row.unit == '度') continue;
+      totals.update(row.unit, (n) => n + row.reps, ifAbsent: () => row.reps);
+    }
+    final prefix = partial ? '当日 ' : '';
+    Widget metric(String n, String unit) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text.rich(
+        TextSpan(
+          text: n,
+          style: TextStyle(
+            fontSize: compact ? 21 : 24,
+            fontWeight: FontWeight.w800,
           ),
+          children: [
+            TextSpan(
+              text: ' $unit',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ),
     );
     return Column(
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            metric('${visits.length}', '场'),
-            metric('${rows.length}', '组'),
-            metric(widget.amount(loadVolume(rows)), options.unit),
-          ],
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceAround,
+            runAlignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              metric('${visits.length}', '场'),
+              metric('${rows.length}', '组'),
+              if (volume > 0)
+                metric('$prefix${widget.amount(volume)}', options.unit),
+              for (final entry in totals.entries)
+                metric('$prefix${entry.value}', entry.key),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         for (final v in visits)
           for (final name in displayExercises(v.sets))
             exercise(
-              v.id,
+              full[v.id]!,
               name,
               v.sets.where((s) => s.exercise == name).toList(),
+              repeated.contains(name),
             ),
       ],
     );

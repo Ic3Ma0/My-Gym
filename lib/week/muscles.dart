@@ -56,7 +56,7 @@ class MuscleCard extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.all(6),
                           child: Text(
-                            '${shortDate(trainingDay(v.set.time))}   ${options.weight(v.set.kg)} ${options.unit} × ${v.set.reps} 次',
+                            '${shortDate(trainingDay(v.set.time))}   ${v.set.result(options.weight(v.set.kg), options.unit)}',
                           ),
                         ),
                     ],

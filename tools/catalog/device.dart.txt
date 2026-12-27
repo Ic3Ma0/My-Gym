@@ -1,0 +1,237 @@
+// Copy into integration_test/catalog_test.dart in an isolated project copy.
+// Add the Flutter SDK integration_test package to that copy's dev_dependencies.
+import 'dart:io';
+
+import 'package:forty_five_lb/week/day.dart';
+import 'package:forty_five_lb/home_overview.dart';
+import 'package:forty_five_lb/gym_equipment.dart';
+
+import 'package:integration_test/integration_test.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:forty_five_lb/design_system.dart';
+import 'package:forty_five_lb/exercise_catalog.dart';
+import 'package:forty_five_lb/exercise_library.dart';
+import 'package:forty_five_lb/training_page.dart';
+import 'package:forty_five_lb/figure_picker.dart';
+import 'package:forty_five_lb/training_log.dart';
+import 'package:forty_five_lb/training_overview.dart';
+import 'package:forty_five_lb/data_backup.dart';
+import 'package:forty_five_lb/progress_view.dart';
+import 'package:forty_five_lb/week/history_day.dart';
+import 'package:forty_five_lb/week/report.dart';
+import 'package:forty_five_lb/workout.dart';
+import 'package:forty_five_lb/rest_notification.dart';
+import 'package:forty_five_lb/set_completion_feedback.dart';
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('新增动作搜索、记组、历史、进展、备份恢复', (t) async {
+    RestNotification.debugEnabled = false;
+    final fig = Platform.isIOS ? DemoFigure.female : DemoFigure.male;
+    const options = GymOptions(
+      rest: 0,
+      custom: {
+        '平板支撑': CustomMachine('肩部', 10, ''),
+        '平板支撑（内置）': CustomMachine('背部', 5, ''),
+      },
+    );
+    Future<void> mount(Widget page) async {
+      await t.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          theme: GymDesign.theme(
+            Platform.isIOS ? Brightness.light : Brightness.dark,
+          ),
+          home: page,
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    Future<void> waitFor(Finder f) async {
+      for (int i = 0; i < 100 && f.evaluate().isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 150));
+      }
+      expect(f, findsWidgets);
+    }
+
+    for (final (query, name) in [
+      ('Pause Squat', '暂停杠铃深蹲'),
+      ('front-plank-on-elbows', '平板支撑（内置 2）'),
+      ('dumbbell-farmer-carry', '哑铃农夫行走'),
+    ]) {
+      final dir = await Directory.systemTemp.createTemp('bass-catalog');
+      final log = TrainingLog(directory: dir);
+      final store = BackupStore(log, dir);
+      final empty = await store.snapshot();
+      await GymStore(directory: dir).saveOptions(options);
+      String? selected;
+      await mount(
+        Scaffold(
+          body: Builder(
+            builder: (c) => TextButton(
+              onPressed: () async {
+                selected = await Navigator.push<String>(
+                  c,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        ExerciseLibrary(choices: options.choices([])),
+                  ),
+                );
+              },
+              child: const Text('选择动作'),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('选择动作'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), query);
+      await t.pumpAndSettle();
+      await t.tap(find.text(name).first);
+      await t.pumpAndSettle();
+      expect(selected, name);
+      final timer = Stopwatch()..start();
+      await mount(
+        TrainingPage(
+          log: log,
+          options: options,
+          figure: fig,
+          initialExercise: selected!,
+        ),
+      );
+      await waitFor(find.byType(SetCompletionButton));
+      if (name == '暂停杠铃深蹲') {
+        await waitFor(find.text('1×'));
+        debugPrint(
+          'BASS player ${Platform.operatingSystem} ${timer.elapsedMilliseconds}ms',
+        );
+        for (int k = 0; k < 60; k++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        await t.tap(find.text('1×'));
+        await t.pumpAndSettle();
+        expect(find.text('0.5×'), findsOneWidget);
+      }
+      await t.tap(find.byType(SetCompletionButton));
+      await t.pumpAndSettle();
+      for (int i = 0; i < 30 && (await log.read()).isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 120));
+      }
+      var rows = await log.read();
+      var row = rows.single;
+      expect(row.exercise, name);
+      expect(row.exerciseId, catalogEntry(name)!.stableId);
+      expect(row.unit, options.unitFor(name));
+      final now = DateTime.now();
+      await mount(
+        Scaffold(
+          body: ListView(
+            children: [
+              HistoryDay(
+                day: trainingDay(now),
+                history: ReportHistory(rows, now, options, fig),
+                source: rows,
+                amount: options.weight,
+                commit: (updated, {deletion}) async {
+                  await log.save(updated);
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+      await t.tap(find.text(name));
+      await t.pumpAndSettle();
+      expect(find.textContaining(row.unit, findRichText: true), findsWidgets);
+      if (row.unit == '秒') {
+        await t.tap(find.byTooltip('增加时长（秒）'));
+        await t.pumpAndSettle();
+        for (
+          int i = 0;
+          i < 30 && (await log.read()).single.reps == row.reps;
+          i++
+        ) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        rows = await log.read();
+        expect(rows.single.reps, row.reps + 1);
+        row = rows.single;
+        expect(row.exerciseId, 'builtin.544');
+        final data = TrainingOverview(rows, now, options);
+        expect(data.todaySetsByFocus, {TrainingFocus.core: 1});
+        expect(HomeOverview(rows, now, data).lastFocus, {TrainingFocus.core});
+        final mixed = [...rows, TrainingSet('杠铃深蹲', 40, 8, now)];
+        await mount(
+          Scaffold(
+            body: Builder(
+              builder: (c) => TextButton(
+                onPressed: () => showTrainingDay(
+                  c,
+                  trainingDay(now),
+                  ReportHistory(mixed, now, options, fig),
+                ),
+                child: const Text('月历'),
+              ),
+            ),
+          ),
+        );
+        await t.tap(find.text('月历'));
+        await t.pumpAndSettle();
+        expect(find.text('0 kg'), findsNothing);
+        expect(find.text('${row.reps} 秒', findRichText: true), findsOneWidget);
+        for (final r in mixed) {
+          expect(
+            t.getSize(find.byKey(ValueKey(('reps', r.exercise, 0)))).height,
+            36,
+          );
+        }
+        debugPrint('BASS calendar ${row.summary} + 40 kg × 8 次');
+        for (int k = 0; k < 50; k++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+      }
+      await mount(
+        Scaffold(
+          body: ListView(
+            children: [
+              ProgressView(
+                data: TrainingOverview(rows, now, options),
+                rows: rows,
+                figure: fig,
+                options: options,
+                onTrain: (_) {},
+              ),
+            ],
+          ),
+        ),
+      );
+      await t.tap(find.text(name));
+      await t.pumpAndSettle();
+      expect(find.text('逐组记录'), findsOneWidget);
+      if (row.measured) expect(find.text('预估 1RM'), findsNothing);
+      final active = await store.snapshot();
+      await expectLater(
+        store.apply(BackupPreview(active, empty), restore: true),
+        throwsStateError,
+      );
+      final finished = row.finish(DateTime.now());
+      await log.save([finished]);
+      final backup = await store.snapshot();
+      await store.apply(BackupPreview(backup, empty), restore: true);
+      expect(await log.read(), isEmpty);
+      await store.apply(
+        BackupPreview(
+          await store.snapshot(),
+          GymBackup.decode(backup.encode()),
+        ),
+        restore: true,
+      );
+      expect((await log.read()).single.toJson(), finished.toJson());
+      debugPrint(
+        'BASS pass ${Platform.operatingSystem} $name ${row.summary} history progress restore',
+      );
+    }
+  });
+}

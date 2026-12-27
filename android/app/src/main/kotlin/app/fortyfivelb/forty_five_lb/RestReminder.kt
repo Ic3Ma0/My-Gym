@@ -10,10 +10,7 @@ import android.provider.Settings
 import org.json.JSONObject
 
 internal class RestFrame(duration: Long, val left: Long) {
-    // SystemUI truncates subsecond countdowns. Match the ceiling used by
-    // Flutter and the bar without moving the alarm or notification timeout.
-    val displayMillis = left.coerceAtLeast(0) + 999
-    val seconds = displayMillis / 1000
+    val seconds = (left.coerceAtLeast(0) + 999) / 1000
     val total = ((duration + 999) / 1000).coerceAtLeast(1).toInt()
     val progress = (total - seconds).coerceAtLeast(0).toInt()
     val delay = (left.coerceAtLeast(1) - 1) % 1000 + 1
@@ -23,8 +20,13 @@ internal object RestReminder {
     const val LIVE = 454
     const val DONE = 455
     const val LIFETIME = 90_000L
+    // Allow ordinary scheduling jitter, never replay an old alert on thaw.
+    fun timely(now: Long, end: Long) = now - end in 0..2_000L
+
     private const val CHANNEL = "rest"
     private const val FINISHED = "rest_finished"
+    var hasExactAlarm = false
+        private set
     private var listener: AlarmManager.OnAlarmListener? = null
 
     fun action(c: Context, s: JSONObject, name: String): PendingIntent {
@@ -39,6 +41,7 @@ internal object RestReminder {
         val alarms = c.getSystemService(AlarmManager::class.java)
         listener?.let { alarms.cancel(it) }
         listener = null
+        hasExactAlarm = false
         alarms.cancel(action(c, s, "expiry"))
     }
 
@@ -55,6 +58,7 @@ internal object RestReminder {
         if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
             try {
                 alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
+                hasExactAlarm = true
                 return
             } catch (_: SecurityException) { /* Access revoked during scheduling. */ }
         }
@@ -99,17 +103,17 @@ internal object RestReminder {
         return if (width > 16) text.substring(split + 3) + " · " + exercise else text
     }
 
-    fun show(c: Context, s: JSONObject, now: Long, complete: Boolean) {
+    fun show(c: Context, s: JSONObject, now: Long, complete: Boolean, update: Boolean = false) {
         if (complete && Build.VERSION.SDK_INT >= 26 &&
             c.getSystemService(NotificationManager::class.java)
                 .getNotificationChannel(FINISHED)?.importance == NotificationManager.IMPORTANCE_NONE) return
-        val n = notification(c, s, now, complete)
+        val n = notification(c, s, now, complete, update)
         try {
             c.getSystemService(NotificationManager::class.java).notify(if (complete) DONE else LIVE, n)
         } catch (_: SecurityException) { /* Permission changed after enabled(). */ }
     }
 
-    fun notification(c: Context, s: JSONObject, now: Long, complete: Boolean): Notification {
+    fun notification(c: Context, s: JSONObject, now: Long, complete: Boolean, update: Boolean = false): Notification {
         val nm = c.getSystemService(NotificationManager::class.java)
         val id = if (complete) DONE else LIVE
         val paused = s.has("paused")
@@ -144,16 +148,24 @@ internal object RestReminder {
         val open = Intent(c, MainActivity::class.java).setAction(RestActions.OPEN)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra("revision", s.getString("revision"))
-        val next = label(s.getString("next"))
-        b.setSmallIcon(R.drawable.ic_rest).setColor(Color.rgb(189, 149, 79))
+        val control = WorkoutActions.control(c, s)
+        b.setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setSmallIcon(R.drawable.ic_rest).setColor(Color.rgb(189, 149, 79))
             .setCategory(Notification.CATEGORY_STOPWATCH)
             .setContentIntent(PendingIntent.getActivity(c, id, open,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-            .setContentText(next).setShowWhen(false)
+            .setShowWhen(false)
         if (complete) {
-            b.setContentTitle("休息结束").setAutoCancel(true)
-                .setStyle(Notification.BigTextStyle().bigText(next))
+            // Android 16 can silently auto-group the alert with the ongoing
+            // workout controls. Keep completion in its own notification group.
+            b.setGroup(FINISHED).setContentTitle("休息结束").setAutoCancel(true)
+                .setOnlyAlertOnce(update)
                 .setDeleteIntent(action(c, s, "dismiss"))
+            if (control != null) {
+                val view = SetControl.view(c, control, "休息结束")
+                b.setStyle(Notification.DecoratedCustomViewStyle())
+                    .setCustomContentView(view).setCustomBigContentView(view)
+            }
             if (RestExtension.eligible(now, end, expires)) {
                 b.addAction(0, "再休息 30 秒", action(c, s, "extend"))
             }
@@ -163,9 +175,9 @@ internal object RestReminder {
             val seconds = frame.seconds
             val time = "%02d:%02d".format(seconds / 60, seconds % 60)
             b.setOngoing(true).setOnlyAlertOnce(true)
-                .setContentTitle(if (paused) "休息已暂停　$time" else "组间休息　")
+                .setContentTitle(if (paused) "休息已暂停　$time" else "组间休息　$time")
                 .setWhen(end)
-            RestMotionView.bind(c, b, s, frame, paused, time, next)
+            RestMotionView.bind(c, b, s, frame, paused, time, control)
         }
         return b.build()
     }

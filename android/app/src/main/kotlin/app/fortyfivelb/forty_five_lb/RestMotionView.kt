@@ -3,9 +3,7 @@ package app.fortyfivelb.forty_five_lb
 import android.app.Notification
 import android.content.Context
 import android.graphics.*
-import android.os.Build
 import android.os.PowerManager
-import android.os.SystemClock
 import android.provider.Settings
 import android.util.TypedValue
 import android.view.View
@@ -75,9 +73,8 @@ internal object RestMotionView {
     }
 
     fun bind(c: Context, b: Notification.Builder, state: JSONObject, frame: RestFrame,
-             paused: Boolean, time: String, next: String) {
+             paused: Boolean, time: String, action: android.app.PendingIntent?) {
         val id = RestMotion.read(c)
-        val base = SystemClock.elapsedRealtime() + state.getLong("end") - System.currentTimeMillis() + 999
         val config = c.resources.configuration
         // Bound only the fixed SystemUI rows, which cannot wrap on narrow phones.
         fun RemoteViews.fit(view: Int, size: Int, max: Int) {
@@ -86,25 +83,18 @@ internal object RestMotionView {
         }
         fun panel(layout: Int) = RemoteViews(c.packageName, layout).apply {
             fit(R.id.rest_title, 15, 17)
-            fit(R.id.rest_paused, 16, 18)
             fit(R.id.rest_clock, 16, 18)
             setTextViewText(R.id.rest_title, if (paused) "休息已暂停" else "组间休息")
-            setTextViewText(R.id.rest_paused, time)
-            setViewVisibility(R.id.rest_paused, if (paused) View.VISIBLE else View.GONE)
-            // Android 12+ wraps custom expanded content in a system header
-            // which already runs the original template's chronometer.
-            val headerClock = layout == R.layout.rest_original && Build.VERSION.SDK_INT >= 31
-            val showClock = !paused && !headerClock
-            setViewVisibility(R.id.rest_clock, if (showClock) View.VISIBLE else View.GONE)
-            setChronometerCountDown(R.id.rest_clock, true)
-            setChronometer(R.id.rest_clock, base, null, showClock)
+            // SystemUI chronometers continue below zero if delivery stalls.
+            // Render the same bounded frame as the progress bar instead.
+            setTextViewText(R.id.rest_clock, time)
+            setViewVisibility(R.id.set_log, if (action == null) View.GONE else View.VISIBLE)
+            setOnClickPendingIntent(R.id.set_log, action)
             if (layout == R.layout.rest_compact) return@apply
-            fit(R.id.rest_detail, 14, 18)
             val max = if (config.screenWidthDp < 360) 12 else 16
             for (view in intArrayOf(R.id.rest_minus, R.id.rest_plus, R.id.rest_toggle, R.id.rest_skip)) {
                 fit(view, 14, max)
             }
-            setTextViewText(R.id.rest_detail, next)
             setTextViewText(R.id.rest_toggle, if (paused) "继续" else "暂停")
             setOnClickPendingIntent(R.id.rest_toggle, RestReminder.action(c, state, if (paused) "resume" else "pause"))
             setOnClickPendingIntent(R.id.rest_minus, RestReminder.action(c, state, "subtract"))
@@ -114,9 +104,10 @@ internal object RestMotionView {
         // SystemUI only exposes three standard actions. Keep its compact
         // template and use native widgets with all four controls when open.
         if (id == RestMotion.ORIGINAL) {
-            b.setProgress(frame.total, frame.progress, false)
-                .setShowWhen(!paused).setUsesChronometer(!paused)
-                .setChronometerCountDown(true).setWhen(state.getLong("end") + 999)
+            if (action != null) {
+                b.setStyle(Notification.DecoratedCustomViewStyle())
+                b.setCustomContentView(SetControl.view(c, action, if (paused) "暂停  $time" else "休息  $time"))
+            } else b.setProgress(frame.total, frame.progress, false)
             b.setCustomBigContentView(panel(R.layout.rest_original).apply {
                 setProgressBar(R.id.rest_progress, frame.total, frame.progress, false)
             })

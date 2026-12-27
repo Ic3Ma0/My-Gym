@@ -49,7 +49,16 @@ void main() {
       TrainingFocus.back,
     );
     expect(configured.focusOn(4), isNull);
-    final legs = d.ranked({}, {TrainingFocus.legs}).map(primaryMuscle).toSet();
+    final ranked = d.ranked({}, {TrainingFocus.legs});
+    expect(ranked.map(exerciseFocus).toSet(), {TrainingFocus.legs});
+    expect(
+      ranked
+          .where((e) => primaryMuscle(e) == null)
+          .map((e) => e.details!.primaryMuscle)
+          .toSet(),
+      {'内收肌群', '髋屈肌群'},
+    );
+    final legs = ranked.map(primaryMuscle).whereType<Muscle>().toSet();
     expect(legs, {Muscle.quads, Muscle.hamstrings, Muscle.calves});
     expect(GymOptions.fromJson({}).focusOn(1), isNull);
   });

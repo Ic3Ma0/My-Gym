@@ -22,6 +22,39 @@ void main() {
     workout: start?.toUtc().toIso8601String(),
     finished: end?.toUtc(),
   );
+
+  HomeOverview overview(List<TrainingSet> rows) =>
+      HomeOverview(rows, now, TrainingOverview(rows, now));
+  test('跨年六个七天窗口按本地日期分界，旧记录只进累计，未来记录排除', () {
+    final home = overview([
+      for (final age in [0, 6, 7, 13, 14, 21, 28, 35, 41, 42, -1])
+        set(DateTime(2027, 1, 3 - age), kg: age + 2.0),
+    ]);
+    expect(home.weekly, [640, 240, 184, 128, 192, 80]);
+    expect(home.totalDays, 10);
+    expect(home.totalVolume, 1816);
+    expect(home.weekEnds.first, DateTime(2026, 11, 29));
+    expect(home.comparison, '较前 7 天 ↓ 58.3%');
+    expect(home.hasTrend, isTrue);
+  });
+  test('缺历史、零基数、持平和旧记录间隔分开处理', () {
+    final first = set(now);
+    final old = now.subtract(const Duration(days: 7));
+    expect(overview([first]).hasTrend, isFalse);
+    expect(overview([first]).comparison, '前 7 天无记录');
+    expect(overview([first, set(old, kg: 0)]).comparison, '前 7 天为 0');
+    expect(overview([first, set(old)]).comparison, '较前 7 天持平');
+    final home = overview([
+      first,
+      set(old),
+      set(old.add(const Duration(minutes: 14))),
+      set(now, start: now.subtract(const Duration(minutes: 5)), end: now),
+    ]);
+    expect(home.totalTime.estimated, isTrue);
+    expect(home.totalTime.duration, const Duration(minutes: 19));
+    expect(home.totalDays, 2);
+    expect(home.totalVolume, 1600);
+  });
   test('空态和单组没有可推断时长，负重按单位转换', () {
     expect(metrics([]).timeText, '—');
     final one = metrics([set(now)]);

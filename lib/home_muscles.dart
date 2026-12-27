@@ -218,7 +218,7 @@ class HomeMuscles extends StatelessWidget {
                     for (final row in group.value.reversed)
                       Text(
                         options.pounds
-                            ? '${options.weight(row.kg)} lb × ${row.reps} 次'
+                            ? '${options.weight(row.kg)} lb × ${row.reps} ${row.unit}'
                             : row.summary,
                       ),
                   ],

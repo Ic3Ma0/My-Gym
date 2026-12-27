@@ -47,7 +47,7 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  Future<void> mount(WidgetTester t, MemoryLog log) async {
+  Future<void> mount(WidgetTester t, MemoryLog log, {DateTime? at}) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(320, 568);
     addTearDown(t.view.reset);
@@ -57,7 +57,7 @@ void main() {
         home: NavigationHome(
           figure: DemoFigure.male,
           onSaveFigure: (_) async {},
-          currentTime: () => now,
+          currentTime: () => at ?? now,
           log: log,
           gymStore: MemoryGym(),
         ),
@@ -74,6 +74,72 @@ void main() {
     await t.drag(f, offset);
     await t.pumpAndSettle();
   }
+
+  testWidgets('跨年周一仅计当日，时间区分同名卡片，改早场不影响晚场', (t) async {
+    final log = MemoryLog();
+    for (final (day, hour, reps) in [
+      (23, 8, [7, 6, 6]),
+      (28, 7, [8, 8, 8]),
+      (28, 19, [9, 8, 8]),
+    ]) {
+      final start = DateTime(2026, 12, day, hour);
+      for (final (i, count) in reps.indexed) {
+        log.rows.insert(
+          0,
+          TrainingSet(
+            bench,
+            20,
+            count,
+            start.add(Duration(minutes: i + 1)),
+            workout: start.toIso8601String(),
+          ),
+        );
+      }
+    }
+    await mount(t, log, at: DateTime(2026, 12, 28, 22));
+    expect(find.text('12/28   –   1/3'), findsOneWidget);
+    expect(find.text('12/28'), findsOneWidget);
+    expect(find.text('12/21'), findsOneWidget);
+    expect(find.text('980'), findsOneWidget);
+    await tap(t, find.text('28'));
+    expect(find.text('19:00'), findsOneWidget);
+    await tap(t, find.text('07:00'));
+    await tap(t, find.byTooltip('增加次数').first);
+    expect(rich('1,000 kg'), findsOneWidget);
+    expect(log.rows.where((s) => s.time.hour == 19).map((s) => s.reps), [
+      8,
+      8,
+      9,
+    ]);
+    await tap(t, find.text('关闭'));
+    expect(find.text('1,000'), findsOneWidget);
+  });
+
+  testWidgets('跨午夜两日均显示本场组数，当日只含本地日期内的组', (t) async {
+    final start = DateTime(2026, 12, 26, 23, 59, 49);
+    final log = MemoryLog()
+      ..rows = [
+        for (final seconds in [12, 0])
+          TrainingSet(
+            bench,
+            30,
+            7,
+            start.add(Duration(seconds: seconds)),
+            workout: start.toIso8601String(),
+          ),
+      ];
+    await mount(t, log, at: DateTime(2026, 12, 27, 12));
+    expect(find.text('420'), findsOneWidget);
+    for (final day in ['26', '27']) {
+      await tap(t, find.text(day));
+      expect(rich('当日 210 kg'), findsOneWidget);
+      expect(find.text('12/26 → 12/27 · 本场 2 组'), findsOneWidget);
+      expect(find.textContaining('23:59'), findsNothing);
+      await tap(t, find.text(bench));
+      expect(find.byTooltip('增加次数'), findsOneWidget);
+      await tap(t, find.text('关闭'));
+    }
+  });
 
   testWidgets('日期与按天看每次进入都收起，同名动作和单组动作独立展开', (t) async {
     await mount(t, MemoryLog()..rows = seed());

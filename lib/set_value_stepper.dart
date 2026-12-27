@@ -57,7 +57,7 @@ class SetValueStepper extends StatelessWidget {
                     ? double.tryParse(raw)
                     : int.tryParse(raw)?.toDouble();
                 if (parsed == null || !parsed!.isFinite || parsed! < minimum) {
-                  return weight ? '重量须为非负数' : '次数须为正整数';
+                  return weight ? '重量须为非负数' : '$label须为正整数';
                 }
                 return null;
               },

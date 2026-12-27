@@ -24,8 +24,10 @@ class FloorLastSet extends StatelessWidget {
       fontWeight: FontWeight.w500,
       color: c.onSurfaceVariant,
     );
+    if (last.measured && last.kg == 0) return Text(last.summary, style: number);
     return Semantics(
-      label: '末组 ${unit.isEmpty ? load : '$load $unit'}，${last.reps} 次',
+      label:
+          '末组 ${unit.isEmpty ? load : '$load $unit'}，${last.reps} ${last.unit}',
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.only(top: 4),
@@ -50,7 +52,7 @@ class FloorLastSet extends StatelessWidget {
                     color: c.onSurfaceVariant.withValues(alpha: .35),
                   ),
                   Text('${last.reps}', style: number),
-                  Text(' 次', style: small),
+                  Text(' ${last.unit}', style: small),
                 ],
               ),
             ),

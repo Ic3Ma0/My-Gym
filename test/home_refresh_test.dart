@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/brand_theme.dart';
 import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/home_dashboard.dart';
-import 'package:forty_five_lb/home_muscles.dart';
+import 'package:forty_five_lb/home_trend.dart';
 import 'package:forty_five_lb/home_overview.dart';
 import 'package:forty_five_lb/home_records.dart';
 import 'package:forty_five_lb/home_target.dart';
@@ -63,36 +63,22 @@ void main() {
     );
   }
 
-  testWidgets('近七天两次训练，统计在日历上方，目标在人体下方', (t) async {
+  testWidgets('跨年七天和累计覆盖相同记录时只显示一次容量，并标明周期', (t) async {
     await t.pumpWidget(page([rows[1], lift(45, DateTime(2027, 1, 1), 'c')]));
     await t.pumpAndSettle();
-    final summary = find
-        .ancestor(of: find.text('近 7 天'), matching: find.byType(InkWell))
-        .first;
-    final labels = t.widgetList<Text>(
-      find.descendant(of: summary, matching: find.byType(Text)),
-    );
-    expect(labels.map((t) => t.data ?? t.textSpan!.toPlainText()), [
-      '近 7 天',
-      '2 次训练',
-      '时长',
-      '—',
-      '容量',
-      '680 kg',
-    ]);
+    expect(find.text('680 kg'), findsOneWidget);
+    expect(find.text('12/27–1/2'), findsOneWidget);
+    expect(find.text('2 组'), findsOneWidget);
+    expect(find.text('2 天'), findsOneWidget);
+    expect(find.text('2 场训练'), findsOneWidget);
+    expect(find.byType(HomeTrend), findsNothing);
     expect(
-      t.getTopLeft(find.byType(HomeTarget)).dy,
-      greaterThan(t.getBottomLeft(find.byType(HomeMuscles)).dy),
-    );
-    expect(find.textContaining('天有记录'), findsNothing);
-    expect(find.textContaining('二头'), findsNothing);
-    expect(
-      find.bySemanticsLabel(RegExp('近 7 天 2 次训练，2 天有记录，训练部位：')),
-      findsOneWidget,
+      t.getTopLeft(find.text('累计训练')).dy,
+      greaterThan(t.getBottomLeft(find.text('近 7 天训练容量')).dy),
     );
   });
 
-  testWidgets('长名称、大容量和大字号保留目标与展开详情', (t) async {
+  testWidgets('长名称、大容量和大字号保留累计与成绩单', (t) async {
     await t.binding.setSurfaceSize(const Size(320, 640));
     addTearDown(() => t.binding.setSurfaceSize(null));
     t.platformDispatcher.textScaleFactorTestValue = 1.8;
@@ -114,18 +100,16 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.text('432,075 kg'), findsOneWidget);
-    expect(find.text('35 / 36 次'), findsOneWidget);
-    expect(find.text('2 h'), findsOneWidget);
+    expect(find.text(name), findsOneWidget);
+    expect(find.text('2 小时'), findsOneWidget);
     expect(find.textContaining('%'), findsNothing);
-    await t.ensureVisible(find.text('下次目标'));
-    await t.tap(find.text('下次目标'));
+    await t.ensureVisible(find.text('查看成绩单'));
+    await t.tap(find.text('查看成绩单'));
     await t.pumpAndSettle();
-    expect(find.text('末组差 1 次'), findsOneWidget);
     expect(
-      find.descendant(of: find.byType(BottomSheet), matching: find.text(name)),
-      findsOneWidget,
+      t.widget<WorkoutSummary>(find.byType(WorkoutSummary)).visits.single.sets,
+      hasLength(3),
     );
-    expect(t.takeException(), isNull);
   });
 
   testWidgets('跨年点日期，休息日、同日多场和今天只显示截至当前的记录', (t) async {
@@ -135,14 +119,14 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('2 天有记录'), findsNothing);
     expect(find.textContaining('上次'), findsNothing);
-    expect(find.bySemanticsLabel(RegExp('近 7 天 3 次训练，2 天有记录')), findsOneWidget);
+    expect(find.text('3 天'), findsOneWidget);
     expect(
       t.widget<HomeDashboard>(find.byType(HomeDashboard)).home.sessions,
       3,
     );
     expect(find.semantics.byLabel('12 月 31 日，周四，2 场，2 组'), findsOneWidget);
     expect(find.byType(HomeRecords), findsNothing);
-    expect(find.byType(HomeTarget), findsOneWidget);
+    expect(find.byType(HomeTarget), findsNothing);
     expect(
       t.getBottomLeft(find.byType(HomeDashboard)).dy,
       closeTo(
@@ -168,23 +152,17 @@ void main() {
     expect(today.visits.single.sets.single.kg, 45);
     expect(today.rows.length, 4);
   });
-  testWidgets('点按肌群后可关闭明细并返回首页', (t) async {
+  testWidgets('全部记录打开训练月历，返回首页仍可开始另一场', (t) async {
     await t.pumpWidget(page(rows));
     await t.pumpAndSettle();
-    final back = t.getRect(
-      find
-          .descendant(
-            of: find.byType(HomeMuscles),
-            matching: find.byType(AspectRatio),
-          )
-          .last,
-    );
-    await t.tapAt(back.topLeft + Offset(back.width * .4, back.height * .25));
+    await t.ensureVisible(find.text('全部记录'));
+    await t.tap(find.text('全部记录'));
     await t.pumpAndSettle();
-    expect(find.text('主练'), findsWidgets);
-    await t.tap(find.byType(CloseButton));
+    expect(find.text('训练月历'), findsOneWidget);
+    await t.pageBack();
     await t.pumpAndSettle();
     expect(find.text('开始训练'), findsOneWidget);
+    expect(find.text('查看成绩单'), findsOneWidget);
   });
 
   testWidgets('独立突破组件按场次保留回落，点次数查看全部新高', (t) async {

@@ -34,11 +34,30 @@ enum Muscle {
   };
 }
 
+// Floor groups the legs together. The body map has no separate adductor
+// or hip flexor zone, so those sets must not inflate the quadriceps.
+TrainingFocus? exerciseFocus(Exercise e) =>
+    primaryMuscle(e)?.floorFocus ??
+    (e.region == '腿臀' ? TrainingFocus.legs : null);
+
 Muscle? primaryMuscle(Exercise e) {
-  if (e.name.contains('腿弯举') || e.name.contains('罗马尼亚')) {
+  if (e.expanded) {
+    if (e.region == '有氧' || e.region == '颈部' || e.region == '前臂') return null;
+    switch (e.details?.primaryMuscle) {
+      case '腘绳肌':
+        return Muscle.hamstrings;
+      case '小腿三头肌':
+      case '胫骨前肌':
+        return Muscle.calves;
+      case '内收肌群':
+      case '髋屈肌群':
+        return null;
+    }
+  }
+  if (!e.expanded && (e.name.contains('腿弯举') || e.name.contains('罗马尼亚'))) {
     return Muscle.hamstrings;
   }
-  if (e.name.contains('提踵')) return Muscle.calves;
+  if (!e.expanded && e.name.contains('提踵')) return Muscle.calves;
   return switch (guideCategory(e)) {
     GuideCategory.chest => Muscle.chest,
     GuideCategory.back => Muscle.back,
@@ -89,6 +108,27 @@ const _assistants = <String, List<Muscle>>{
   '杠铃罗马尼亚硬拉': [Muscle.glutes],
 };
 
+const _extraMuscles = {
+  '股四头肌': Muscle.quads,
+  '胸大肌': Muscle.chest,
+  '臀大肌': Muscle.glutes,
+  '髋外展肌群': Muscle.glutes,
+  '三角肌前束': Muscle.shoulders,
+  '三角肌中束': Muscle.shoulders,
+  '三角肌后束': Muscle.shoulders,
+  '腹直肌': Muscle.abs,
+  '腹斜肌': Muscle.abs,
+  '腘绳肌': Muscle.hamstrings,
+  '肱三头肌': Muscle.triceps,
+  '肱二头肌': Muscle.biceps,
+  '背阔肌': Muscle.back,
+  '斜方肌': Muscle.back,
+  '竖脊肌': Muscle.back,
+  '上背肌群': Muscle.back,
+  '小腿三头肌': Muscle.calves,
+  '胫骨前肌': Muscle.calves,
+};
+
 String setCount(num n) =>
     n == n.truncate() ? n.toInt().toString() : n.toString();
 
@@ -110,19 +150,19 @@ Iterable<({TrainingSet set, Muscle muscle, bool primary})> muscleContributions(
   Iterable<TrainingSet> rows,
   GymOptions options,
 ) sync* {
-  final entries = {
-    for (final e in exerciseChoices(rows.map((s) => s.exercise))) e.name: e,
-  };
   for (final s in rows) {
-    final custom = options.custom[s.exercise];
-    final muscle = primaryMuscle(
-      custom == null
-          ? entries[s.exercise]!
-          : Exercise(s.exercise, custom.region, '自定义'),
-    );
-    if (muscle == null) continue;
-    yield (set: s, muscle: muscle, primary: true);
-    for (final other in _assistants[s.exercise] ?? const <Muscle>[]) {
+    final entry = options.recordedEntry(s);
+    final muscle = primaryMuscle(entry);
+    if (muscle != null) yield (set: s, muscle: muscle, primary: true);
+    final assistants = entry.equipment == '自定义'
+        ? const <Muscle>[]
+        : entry.expanded
+        ? entry.details!.secondaryMuscles
+              .map((name) => _extraMuscles[name])
+              .whereType<Muscle>()
+              .toSet()
+        : _assistants[s.exercise] ?? const <Muscle>[];
+    for (final other in assistants) {
       if (other != muscle) yield (set: s, muscle: other, primary: false);
     }
   }
