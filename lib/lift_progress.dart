@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'session_report.dart';
 import 'training_log.dart';
 import 'workout.dart';
@@ -10,10 +8,13 @@ String? openingHint(
   double kg,
   GymOptions options,
 ) {
-  if (kg != advice.kg || previous <= 0) return null;
+  if (kg != advice.kg || previous <= 0 || advice.status == '自重') return null;
   final range =
       '${options.weight(previous)} → ${options.weight(kg)} ${options.unit}';
   return switch (advice.status) {
+    '可尝试自重' => '已沿用上次重量，也可尝试自重引体向上',
+    '可减少辅助' => '上次各组都达到 ${options.goal.high} 次\n可以减少辅助 $range',
+    '可增加辅助' => '连续两场各组都不足 ${options.goal.low} 次\n可以增加辅助 $range',
     '可加重' => '上次同重各组都达到 ${options.goal.high} 次\n可以试试 $range',
     '回调' => '连续两场同重各组都不足 ${options.goal.low} 次\n可回调 $range',
     _ => advice.near ? '上次接近目标上限，这次保持重量' : '沿用上次重量，按状态调整',
@@ -26,17 +27,17 @@ typedef LiftBest = ({double previous, int visit});
 LiftBest? weightBest(TrainingSet saved, Iterable<TrainingSet> before) {
   final current = workoutKey(saved);
   final visits = <String>{};
-  var peak = 0.0;
+  double? peak;
   for (final row in before) {
-    if (row.exercise != saved.exercise) continue;
+    if (row.exercise != saved.exercise || !row.hasComparableLoad) continue;
     final id = workoutKey(row);
     if (id != current) {
       if (!row.time.isBefore(saved.time)) continue;
       visits.add(id);
     }
-    peak = math.max(peak, row.kg);
+    if (peak == null || row.improvesLoad(peak)) peak = row.kg;
   }
-  if (visits.isEmpty || saved.kg <= peak) return null;
+  if (visits.isEmpty || peak == null || !saved.improvesLoad(peak)) return null;
   return (previous: peak, visit: visits.length + 1);
 }
 

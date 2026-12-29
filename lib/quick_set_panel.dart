@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'bench_motion/panel.dart';
 import 'bench_preferences.dart';
 import 'design_system.dart';
-import 'exercise_catalog.dart';
 import 'figure_picker.dart';
 import 'floor_controls.dart';
 import 'floor_rest_panel.dart';
@@ -26,6 +25,7 @@ class QuickSetPanel extends StatelessWidget {
     required this.completed,
     required this.goal,
     required this.justSaved,
+    this.previous,
     required this.onRest,
     required this.onExpired,
     this.restClock,
@@ -51,7 +51,7 @@ class QuickSetPanel extends StatelessWidget {
   final String name;
   final double kg;
   final int reps, completed, goal;
-  final TrainingSet? justSaved;
+  final TrainingSet? justSaved, previous;
   final ValueChanged<String> onRest;
   final VoidCallback onExpired;
   final RestClock? restClock;
@@ -65,7 +65,7 @@ class QuickSetPanel extends StatelessWidget {
   final Animation<double> feedback;
   final bool bodyweight;
 
-  String get weightTitle => perDumbbell(name) ? '单只重量' : '重量';
+  String get weightTitle => options.entry(name)?.loadLabel ?? '重量';
 
   Future<void> chooseWeight(BuildContext context) async {
     final weights = <double>{
@@ -213,6 +213,16 @@ class QuickSetPanel extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
 
     final compact = bench == null && restClock == null;
+    final prior = previous;
+    final saved = justSaved;
+    final gain =
+        prior != null &&
+            saved != null &&
+            saved.assisted &&
+            saved.reps == prior.reps &&
+            saved.kg < prior.kg
+        ? '同样 ${saved.reps} 次，少用 ${options.weight(prior.kg - saved.kg)} ${options.unit} 辅助'
+        : null;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
@@ -233,10 +243,32 @@ class QuickSetPanel extends StatelessWidget {
                   rest: restClock == null ? null : restBody,
                 ),
               ),
+              if (restClock == null &&
+                  options.entry(name)?.stableId == 'builtin.016')
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    '填写机器配重。同样次数下，辅助越少越好。',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: values(context),
               ),
+              if (gain != null && error == null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    gain,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: colors.tertiary, fontSize: 13),
+                  ),
+                ),
               if (error != null)
                 Text(error!, style: TextStyle(color: colors.error)),
               SetCompletionButton(
@@ -252,6 +284,7 @@ class QuickSetPanel extends StatelessWidget {
                   options,
                   bodyweight,
                   options.unitFor(name),
+                  name,
                 ),
                 onExtra: writing ? null : onExtra,
                 onSave: writing ? null : onSave,

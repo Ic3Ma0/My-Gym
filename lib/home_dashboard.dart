@@ -273,6 +273,10 @@ class HomeDashboard extends StatelessWidget {
     final progress = Text(switch (next.status) {
       '回调' => '建议回调',
       '可加重' => '已达标 · 可加重',
+      '可减少辅助' => '已达标 · 可减少辅助',
+      '可增加辅助' => '可增加辅助',
+      '可尝试自重' => '可尝试自重',
+      _ when last.assisted => '减少辅助进度 $done/$total',
       _ => '加重进度 $done/$total',
     }, style: TextStyle(color: colors.tertiary, fontWeight: FontWeight.w600));
     return InkWell(
@@ -294,7 +298,7 @@ class HomeDashboard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (last.kg > 0) progress,
+                  if (last.kg > 0 && !last.bodyweightPullUp) progress,
                 ],
               ),
             Row(
@@ -308,7 +312,7 @@ class HomeDashboard extends StatelessWidget {
                 const Icon(Icons.chevron_right, size: 20),
               ],
             ),
-            if (!showName && last.kg > 0) progress,
+            if (!showName && last.kg > 0 && !last.bodyweightPullUp) progress,
           ],
         ),
       ),

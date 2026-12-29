@@ -42,11 +42,15 @@ class _Trend {
   final Set<String> partialIds;
   bool partial(int i) => partialIds.contains(visits[i].id);
   bool comparable(int a, int b) => !partial(a) && !partial(b);
+  bool knownLoads(int a, int b) =>
+      visits[a].sets.last.hasComparableLoad &&
+      visits[b].sets.last.hasComparableLoad;
   bool get completeEndpoints => comparable(0, visits.length - 1);
 
   final String name;
   final List<Workout> visits;
-  String get unit => visits.last.sets.last.unit;
+  TrainingSet get latest => visits.last.sets.last;
+  String get unit => latest.unit;
   bool get measured => unit != '次';
   late final days = [for (final v in visits) v.sets.last.time.toLocal()];
   late final weights = [for (final v in visits) v.sets.last.kg];
@@ -59,21 +63,31 @@ class _Trend {
   String conditions(int i, GymOptions options) {
     final sets = visits[i].sets.where((s) => s.kg == weights[i]).length;
     if (measured && weights[i] == 0) return '$sets 组 · 末组';
-    return '${options.weight(weights[i])} ${options.unit} · $sets 组';
+    final set = visits[i].sets.last;
+    return '${set.loadLabel(options.weight(set.kg), options.unit)} · $sets 组';
   }
 
   late final delta = weights.last - weights.first;
   late final reps = completeEndpoints
       ? repChange(visits.first.sets, visits.last.sets)
       : null;
-  bool get byReps => measured || reps != null && reps != 0;
-  bool get improved => completeEndpoints && (delta > 0 || (reps ?? 0) > 0);
+  bool get byReps =>
+      measured || !latest.supportsLoad || reps != null && reps != 0;
+  bool get improved =>
+      completeEndpoints &&
+      knownLoads(0, visits.length - 1) &&
+      (latest.improvesLoad(weights.first) || (reps ?? 0) > 0);
 
   String change(GymOptions options) {
     if (!completeEndpoints) return '部分记录';
     if (visits.length == 1) return '仅 1 场';
+    if (!knownLoads(0, visits.length - 1)) return '条件变化';
     if (byReps && reps != null) return '${signed(reps!)} $unit';
     if (measured) return '条件变化';
+    if (latest.assisted && delta != 0) {
+      return '辅助${delta < 0 ? "减少" : "增加"} ${options.weight(delta.abs())} ${options.unit}';
+    }
+    if (!latest.supportsLoad) return '条件变化';
     if (delta == 0) return reps == null ? '重量持平' : '持平';
     if (weights.first == 0) return '+${options.weight(delta)} ${options.unit}';
     final percent = delta / weights.first * 100;
@@ -475,7 +489,10 @@ class _ProgressViewState extends State<ProgressView> {
             ? null
             : exerciseThumbnail(trend.name, widget.figure)) ??
         (id == null ? null : 'assets/equipment-clay/list/$id.webp');
-    final weight = '${options.weight(trend.weights.last)} ${options.unit}';
+    final weight = trend.latest.loadLabel(
+      options.weight(trend.weights.last),
+      options.unit,
+    );
     final change = Row(
       mainAxisSize: MainAxisSize.min,
       spacing: 6,
@@ -538,10 +555,6 @@ class _ProgressViewState extends State<ProgressView> {
                       : Image.asset(
                           asset,
                           fit: BoxFit.contain,
-                          color: colors.brightness == Brightness.dark
-                              ? const Color(0x70ffffff)
-                              : null,
-                          colorBlendMode: BlendMode.srcATop,
                           excludeFromSemantics: true,
                           errorBuilder: (_, _, _) =>
                               const Icon(Icons.fitness_center),
@@ -639,6 +652,7 @@ class _ProgressViewState extends State<ProgressView> {
                 : '${metric == 2 ? "≈ " : ""}${options.weight(v)} ${options.unit}';
             String comparison(int from, int to) {
               if (!trend.comparable(from, to)) return '仅含部分组，暂不比较';
+              if (!trend.knownLoads(from, to)) return '条件变化';
               if (metric == 1) {
                 final change = repChange(
                   trend.visits[from].sets,
@@ -650,6 +664,9 @@ class _ProgressViewState extends State<ProgressView> {
               final delta = values[to] - values[from];
               final amount = options.weight(delta.abs());
               if (amount == '0') return '持平';
+              if (trend.latest.assisted) {
+                return '辅助${delta < 0 ? "减少" : "增加"} $amount ${options.unit}';
+              }
               return '${delta > 0 ? '+' : '-'}$amount ${options.unit}';
             }
 
@@ -707,9 +724,12 @@ class _ProgressViewState extends State<ProgressView> {
                             spacing: 6,
                             children: [
                               for (final (i, title) in [
-                                '重量',
+                                trend.latest.loadTitle,
                                 measureLabel(trend.unit),
-                                if (!trend.measured) '预估 1RM',
+                                if (!trend.measured &&
+                                    !trend.latest.assisted &&
+                                    !trend.latest.bodyweightPullUp)
+                                  '预估 1RM',
                               ].indexed)
                                 if (i != 0 ||
                                     trend.visits.last.sets.last.supportsLoad)
@@ -774,11 +794,11 @@ class _ProgressViewState extends State<ProgressView> {
                                   ),
                               ],
                             ),
-                          if (!trend.measured)
+                          if (!trend.measured && !trend.latest.bodyweightPullUp)
                             Text(
                               active
                                   ? '本场记录中 · 结束训练后更新下次建议'
-                                  : '下次起始建议 · ${options.weight(advice.kg)} ${options.unit} · ${advice.status}',
+                                  : '下次起始建议 · ${trend.latest.loadLabel(options.weight(advice.kg), options.unit)} · ${advice.status}',
                               style: TextStyle(color: colors.onSurfaceVariant),
                             ),
                           Align(

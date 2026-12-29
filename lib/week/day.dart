@@ -108,7 +108,9 @@ class _ActionState extends State<_Action> {
     final options = widget.h.options;
     final weights = sets.map((s) => s.kg).toSet();
     final mixed = weights.length > 1;
-    final hideWeight = sets.first.measured && weights.every((w) => w == 0);
+    final hideWeight =
+        (sets.first.measured || sets.first.bodyweightPullUp) &&
+        weights.every((w) => w == 0);
     final name = sets.first.exercise;
     final changes = [
       for (final (i, s) in sets.indexed)
@@ -220,7 +222,7 @@ class _ActionState extends State<_Action> {
                                     Text(
                                       hideWeight
                                           ? '${sets.length} 组'
-                                          : '$prefix$range ${options.unit}',
+                                          : '$prefix${sets.first.loadPrefix}$range ${options.unit}',
                                       style: TextStyle(
                                         fontSize: 13,
                                         color: c.onSurfaceVariant,
@@ -228,7 +230,7 @@ class _ActionState extends State<_Action> {
                                     ),
                                     if (widget.best)
                                       Text(
-                                        '新高',
+                                        sets.first.assisted ? '辅助新低' : '新高',
                                         style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.bold,

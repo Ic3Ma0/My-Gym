@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show mergeSort;
 
+import '../exercise_catalog.dart';
 import '../figure_picker.dart';
 import '../muscle_map.dart';
 import '../training_log.dart';
@@ -25,13 +26,14 @@ class ReportHistory {
     for (final s in records.reversed) {
       final day = trainingDay(s.time);
       (days[day] ??= []).add(s);
+      if (!s.hasComparableLoad) continue;
       final name = s.exercise;
       final visit = workoutKey(s);
       if (firstVisits.putIfAbsent(name, () => visit) != visit) {
         multiple.add(name);
       }
       final previous = peaks[name];
-      if (previous == null || s.kg > previous) {
+      if (previous == null || s.improvesLoad(previous)) {
         if (previous != null && multiple.contains(name)) {
           (bests[day] ??= {})[name] = s.kg;
         }
@@ -45,6 +47,20 @@ class ReportHistory {
   final List<TrainingSet> records;
   final days = <DateTime, List<TrainingSet>>{};
   final bests = <DateTime, Map<String, double>>{};
+  String? recordSummary(DateTime day, {bool includeWeight = true}) {
+    final records = bests[day];
+    if (records == null) return null;
+    if (records.keys.any(isAssistedPullUp)) {
+      if (records.length > 1) return '${records.length} 项突破';
+      return includeWeight
+          ? '辅助 ${options.weight(records.values.single)} ${options.unit} 新低'
+          : '辅助重量新低';
+    }
+    if (!includeWeight) return '重量新高';
+    final peak = records.values.reduce((a, b) => a > b ? a : b);
+    return '${options.weight(peak)} ${options.unit} 新高';
+  }
+
   late final today = trainingDay(now);
   late final visits = Workout.group(records);
   WorkoutDuration duration(DateTime from, int length) => WorkoutDuration(

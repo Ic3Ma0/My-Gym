@@ -5,8 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'exercise_catalog.dart';
 import 'figure_picker.dart';
 import 'floor_theme.dart';
-import 'gym_equipment.dart';
-import 'pose_demo.dart';
+import 'exercise_variants.dart';
 import 'training_log.dart';
 import 'training_overview.dart';
 
@@ -160,49 +159,10 @@ class _FloorSetsState extends State<FloorSets> {
 
   void toggle(String name) => setState(() => open = open == name ? null : name);
 
-  Widget thumbnail(String name) {
-    var asset = exerciseThumbnail(name, widget.figure);
-    if (asset == null) {
-      final exercise = catalog.where((e) => e.name == name).firstOrNull;
-      final id = exercise == null ? null : equipmentImage(exercise);
-      if (id != null) asset = 'assets/equipment-clay/list/$id.webp';
-    }
-    final fallback = Icon(
-      Icons.fitness_center,
-      color: context.floorColors.onSurfaceVariant,
-    );
-    return asset == null
-        ? fallback
-        : ColorFiltered(
-            colorFilter: const ColorFilter.matrix([
-              1.45,
-              0,
-              0,
-              0,
-              22,
-              0,
-              1.45,
-              0,
-              0,
-              22,
-              0,
-              0,
-              1.45,
-              0,
-              22,
-              0,
-              0,
-              0,
-              1,
-              0,
-            ]),
-            child: Image.asset(
-              asset,
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => fallback,
-            ),
-          );
-  }
+  Widget thumbnail(String name) => ExercisePicture(
+    widget.data.options.entry(name) ?? Exercise(name, '未分类', '未分类'),
+    widget.figure,
+  );
 
   Widget details(List<TrainingSet> sets) {
     final edit = widget.onEdit;

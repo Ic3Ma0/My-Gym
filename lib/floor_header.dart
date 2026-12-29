@@ -145,9 +145,15 @@ class _RenderHeaderWrap extends RenderWrap {
 }
 
 class FloorActions extends StatelessWidget {
-  const FloorActions({super.key, required this.count, required this.onClear});
+  const FloorActions({
+    super.key,
+    required this.count,
+    required this.onClear,
+    this.onSearch,
+  });
   final int? count;
   final VoidCallback onClear;
+  final VoidCallback? onSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -163,16 +169,28 @@ class FloorActions extends StatelessWidget {
           color: c.onSurface,
           heading: true,
         ),
-        if (count != null)
-          TextButton(
-            style: TextButton.styleFrom(
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(48, 48),
-              foregroundColor: c.onSurfaceVariant,
-            ),
-            onPressed: onClear,
-            child: FloorHeaderText('清空', 14, color: c.onSurfaceVariant),
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (onSearch != null)
+              IconButton(
+                tooltip: '搜索动作',
+                style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+                icon: const Icon(Icons.search_rounded),
+                onPressed: onSearch,
+              ),
+            if (count != null)
+              TextButton(
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(48, 48),
+                  foregroundColor: c.onSurfaceVariant,
+                ),
+                onPressed: onClear,
+                child: FloorHeaderText('清空', 14, color: c.onSurfaceVariant),
+              ),
+          ],
+        ),
       ],
     );
   }

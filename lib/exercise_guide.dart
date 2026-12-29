@@ -153,12 +153,18 @@ class _ExerciseGuideState extends State<ExerciseGuide> {
                         ),
                     ] else if (poseDemos[e.name] case final demo?)
                       PoseDemo(demo: demo, figure: widget.figure),
+                    if (isAssistedPullUp(e.name) || e.name == '引体向上')
+                      Text(
+                        isAssistedPullUp(e.name)
+                            ? '记录机器的辅助重量。同样次数下，辅助越少越好。'
+                            : '自重只记次数。额外挂重时，请选「负重引体向上」。',
+                      ),
                     if (e.expanded) ...[
                       if (!interactive) const Text('当前形象暂无演示，仍可正常记录。'),
                       const SizedBox(height: 16),
                       Text('记录方式', style: theme.textTheme.titleLarge),
                       Text(
-                        '${e.supportsLoad ? "重量 × " : ""}${measureLabel(e.unit)}',
+                        '${e.supportsLoad ? "${e.loadLabel} × " : ""}${measureLabel(e.unit)}',
                       ),
                       if (e.details!.secondaryMuscles.isNotEmpty)
                         Text('协同肌群 · ${e.details!.secondaryMuscles.join("、")}'),

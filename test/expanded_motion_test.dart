@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:crypto/crypto.dart';
 
@@ -9,9 +10,38 @@ import 'package:forty_five_lb/bench_motion.dart';
 import 'package:forty_five_lb/exercise_catalog.dart';
 import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/pose_demo.dart';
-import 'package:forty_five_lb/gym_equipment.dart';
 
 void main() {
+  test('内置动作逐形象提供独立且可解码的正方形缩略图，重名时仍指向原图', () async {
+    final hashes = <String>{};
+    for (final figure in DemoFigure.values) {
+      expect(exerciseThumbnail('我的自定义引体', figure), isNull);
+      for (final e in catalog) {
+        final path = exerciseThumbnail(e.name, figure)!;
+        if (e.expanded) {
+          expect(exerciseThumbnail('${e.name}（内置）', figure), path);
+        } else {
+          final id = poseDemos[e.name]!;
+          expect(
+            path,
+            'assets/exercise-thumbnails/classic-$id-${figure.name}.webp',
+          );
+        }
+        final bytes = File(path).readAsBytesSync();
+        expect(
+          hashes.add(sha256.convert(bytes).toString()),
+          isTrue,
+          reason: path,
+        );
+        final codec = await ui.instantiateImageCodec(bytes);
+        final frame = await codec.getNextFrame();
+        expect(frame.image.width, frame.image.height, reason: path);
+        frame.image.dispose();
+        codec.dispose();
+      }
+    }
+  });
+
   test('新旧离线索引不冲突，每段引用的哈希与实际随包骨架相符', () {
     String script(String id) =>
         File('assets/motion-b/$id.js').readAsStringSync().trim();
@@ -68,15 +98,10 @@ void main() {
         final status = parts[figure == DemoFigure.male ? 2 : 3];
         expect(status, isNot(anyOf('pending', 'load error', '')));
         final path = exerciseThumbnail(name, figure);
-        if (path != null) expect(File(path).existsSync(), isTrue, reason: path);
+        expect(File(path!).existsSync(), isTrue, reason: path);
         if (status != 'ok') {
           expect(motionClip(name, figure), isNull);
-          expect(
-            path,
-            equipmentImage(e) == null
-                ? isNull
-                : startsWith('assets/equipment-clay/list/'),
-          );
+          expect(path, 'assets/exercise-thumbnails/still-$code.webp');
           continue;
         }
         expect(motionClip(name, figure), id);

@@ -53,7 +53,7 @@ void main() {
 
   testWidgets('无历史只显示名称，点缩略图直接训练', (t) async {
     await launch(t, []);
-    expect(t.widget<Text>(labels).data, name);
+    expect(t.widgetList<Text>(labels).map((w) => w.data), [name, '5 种']);
     expect(
       find.descendant(of: card, matching: find.byType(Image)),
       findsOneWidget,
@@ -109,6 +109,7 @@ void main() {
         name,
         '上次重量',
         '45 kg',
+        '5 种',
       ]);
       await t.tap(find.text(name));
       await t.binding.setSurfaceSize(const Size(320, 740));
@@ -171,6 +172,7 @@ void main() {
       name,
       '上次重量',
       '80 kg',
+      '5 种',
     ]);
   });
 
@@ -184,6 +186,7 @@ void main() {
       name,
       '上次重量',
       '127.5 kg',
+      '5 种',
     ]);
     expect(
       t.getCenter(find.text('上次重量')).dy,
@@ -197,6 +200,7 @@ void main() {
       name,
       '上次重量',
       '44.1 lb',
+      '5 种',
     ]);
   });
 
@@ -206,6 +210,7 @@ void main() {
       name,
       '上次重量',
       '无负重',
+      '5 种',
     ]);
   });
 }

@@ -55,7 +55,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byIcon(Icons.fitness_center), findsWidgets);
+    expect(find.byIcon(Icons.fitness_center_rounded), findsWidgets);
     expect(find.text('80 kg × 5 次'), findsOneWidget);
     expect(find.text('3 组'), findsOneWidget);
     expect(find.text('第 1 组'), findsNothing);

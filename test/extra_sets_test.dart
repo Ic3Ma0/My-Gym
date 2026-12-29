@@ -8,7 +8,7 @@ import 'package:forty_five_lb/training_log.dart';
 import 'memory_training_stores.dart';
 import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
 
-const name = '引体向上';
+const name = '俯卧撑';
 const extra = '加练一组';
 
 class _Log extends MemoryLog {

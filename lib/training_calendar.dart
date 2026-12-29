@@ -156,7 +156,7 @@ class _TrainingCalendarState extends State<TrainingCalendar> {
     final count = days.fold(0, (n, d) => n + h.days[d]!.length);
     final focus = h.focus(selected);
     final minutes = h.minutes(selected, 1);
-    final best = h.bests[selected];
+    final best = h.recordSummary(selected);
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
@@ -289,7 +289,7 @@ class _TrainingCalendarState extends State<TrainingCalendar> {
                           ),
                           if (best != null)
                             Text(
-                              '${h.options.weight(best.values.reduce((a, b) => a > b ? a : b))} ${h.options.unit} 新高',
+                              best,
                               style: TextStyle(
                                 fontSize: 12,
                                 color: gold(context),

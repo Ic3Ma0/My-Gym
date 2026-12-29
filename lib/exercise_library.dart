@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'design_system.dart';
-import 'pose_demo.dart';
+import 'exercise_variants.dart';
+import 'training_log.dart';
+import 'workout.dart';
 import 'exercise_catalog.dart';
 import 'exercise_guide.dart';
 import 'equipment_guide.dart';
@@ -16,15 +18,21 @@ class ExerciseLibrary extends StatefulWidget {
     this.planned,
     this.planFigure = DemoFigure.male,
     this.logged = const {},
+    this.latest = const {},
+    this.options = const GymOptions(),
   }) : figure = null;
   final DemoFigure planFigure;
   final Set<String>? planned;
   final Set<String> logged;
+  final Map<String, TrainingSet> latest;
+  final GymOptions options;
   const ExerciseLibrary.guides({super.key, required DemoFigure this.figure})
     : choices = catalog,
       planned = null,
       planFigure = figure,
-      logged = const {};
+      logged = const {},
+      options = const GymOptions(),
+      latest = const {};
   final DemoFigure? figure;
   bool get guidance => figure != null;
   final List<Exercise> choices;
@@ -129,7 +137,7 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
         .push(MaterialPageRoute<void>(builder: (_) => const EquipmentGuide()));
   }
 
-  Widget guidanceResults(List<Exercise> rows) {
+  Widget guidanceResults(List<ExerciseFamily> rows) {
     final colors = Theme.of(context).colorScheme;
     final compact = compactControls;
     return Column(
@@ -189,8 +197,7 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
                       setState(() => equipment = v.isEmpty ? null : v),
                   itemBuilder: (_) => [
                     const PopupMenuItem(value: '', child: Text('全部器械')),
-                    for (final v
-                        in widget.choices.expand((e) => e.equipmentSet).toSet())
+                    for (final v in equipmentFilters(widget.choices).toSet())
                       PopupMenuItem(value: v, child: Text(v)),
                   ],
                   child: ConstrainedBox(
@@ -262,12 +269,23 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
     );
   }
 
-  Widget guideRow(Exercise e, ColorScheme colors, bool first, bool last) {
-    final asset = exerciseThumbnail(e.name, widget.figure!);
-    final fallback = Icon(
-      Icons.fitness_center_rounded,
-      color: colors.onSurfaceVariant,
-    );
+  void select(Exercise e) {
+    FocusScope.of(context).unfocus();
+    if (widget.guidance) {
+      openExerciseGuide(context, e, widget.figure!);
+    } else {
+      Navigator.pop(context, e.name);
+    }
+  }
+
+  Widget guideRow(
+    ExerciseFamily family,
+    ColorScheme colors,
+    bool first,
+    bool last,
+  ) {
+    final e = family.preferred;
+    final title = exerciseRowTitle(family);
     const corner = Radius.circular(20);
     return Material(
       color: colors.surfaceContainerLow,
@@ -276,71 +294,81 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
         bottom: last ? corner : Radius.zero,
       ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () {
-          FocusScope.of(context).unfocus();
-          openExerciseGuide(context, e, widget.figure!);
-        },
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                children: [
-                  Container(
-                    width: 80,
-                    height: 68,
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: colors.brightness == Brightness.dark
-                          ? const Color(0xffaaaeb4)
-                          : colors.surface,
-                      borderRadius: BorderRadius.circular(13),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: () => select(e),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
                     ),
-                    child: asset == null
-                        ? fallback
-                        : Image.asset(
-                            asset,
-                            fit: BoxFit.contain,
-                            cacheWidth: 240,
-                            excludeFromSemantics: true,
-                            errorBuilder: (_, _, _) => fallback,
-                          ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
                       children: [
-                        Text(e.name, style: GymDesign.title),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${e.region} · ${e.equipment}',
-                          style: GymDesign.caption.copyWith(
-                            color: colors.onSurfaceVariant,
+                        ExercisePicture(
+                          e,
+                          widget.planFigure,
+                          size: compactControls ? 46 : 58,
+                          cacheWidth: 200,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(title, style: GymDesign.title),
+                              const SizedBox(height: 4),
+                              exerciseDetail(
+                                e,
+                                widget.latest[e.name],
+                                widget.options,
+                                color: colors.onSurfaceVariant,
+                                today: widget.logged.contains(e.name),
+                                title: title,
+                              ),
+                            ],
                           ),
                         ),
+                        if (family.members.length == 1)
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 20,
+                            color: colors.onSurfaceVariant,
+                          ),
                       ],
                     ),
                   ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ],
+                ),
               ),
+              if (family.members.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: VariantButton(family, () async {
+                    final choice = await chooseVariant(
+                      context,
+                      family,
+                      widget.planFigure,
+                      latest: widget.latest,
+                      today: widget.logged,
+                      options: widget.options,
+                    );
+                    if (mounted && choice != null) select(choice);
+                  }),
+                ),
+            ],
+          ),
+          if (!last)
+            Divider(
+              indent: 80,
+              endIndent: 16,
+              height: 1,
+              thickness: .5,
+              color: colors.outlineVariant,
             ),
-            if (!last)
-              Divider(
-                indent: 106,
-                endIndent: 16,
-                height: 1,
-                thickness: .5,
-                color: colors.outlineVariant,
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -353,7 +381,10 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
   ) => PopupMenuButton<String>(
     tooltip: '筛选$label',
     initialValue: selected ?? '',
-    onSelected: (v) => setState(() => change(v == '' ? null : v)),
+    onSelected: (v) {
+      FocusScope.of(context).unfocus();
+      setState(() => change(v == '' ? null : v));
+    },
     itemBuilder: (_) => [
       PopupMenuItem(value: '', child: Text('全部$label')),
       for (final v in values.toSet()) PopupMenuItem(value: v, child: Text(v)),
@@ -371,15 +402,18 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
         planned: plan,
         logged: widget.logged,
         figure: widget.planFigure,
+        recent: widget.latest.keys,
       );
     }
-    final rows = widget.choices
-        .where(
-          (e) =>
-              matchesExercise(e, query, region, equipment) &&
-              (category == null || guideCategory(e) == category),
-        )
-        .toList();
+    final rows = groupExercises(
+      widget.choices.where(
+        (e) =>
+            matchesExercise(e, '', region, equipment) &&
+            (category == null || guideCategory(e) == category),
+      ),
+      search: query,
+      recent: widget.latest.keys,
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.guidance ? '动作指导' : '中文动作库'),
@@ -409,37 +443,53 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
     );
   }
 
-  Widget results(List<Exercise> rows) => Column(
+  Widget results(List<ExerciseFamily> rows) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         child: TextField(
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search),
-            hintText: '搜索动作，例如「卧推」',
+          autofocus: true,
+          controller: search,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            suffixIcon: query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: '清空搜索',
+                    icon: const Icon(Icons.cancel_rounded),
+                    onPressed: () => setState(() {
+                      search.clear();
+                      query = '';
+                    }),
+                  ),
+            prefixIcon: const Icon(Icons.search),
+            hintText: '动作、肌群或器械',
           ),
           onChanged: (v) => setState(() => query = v),
         ),
       ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Wrap(
-          spacing: 8,
-          children: [
-            filter(
-              '部位',
-              region,
-              widget.choices.map((e) => e.region),
-              (v) => region = v,
-            ),
-            filter(
-              '器械',
-              equipment,
-              widget.choices.expand((e) => e.equipmentSet),
-              (v) => equipment = v,
-            ),
-          ],
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            spacing: 8,
+            children: [
+              filter(
+                '部位',
+                region,
+                widget.choices.map((e) => e.region),
+                (v) => region = v,
+              ),
+              filter(
+                '器械',
+                equipment,
+                equipmentFilters(widget.choices),
+                (v) => equipment = v,
+              ),
+            ],
+          ),
         ),
       ),
       Expanded(
@@ -450,19 +500,13 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 itemCount: rows.length,
-                itemBuilder: (context, i) {
-                  final e = rows[i];
-                  return ListTile(
-                    title: Text(e.name),
-                    subtitle: Text(
-                      e.region == '未分类'
-                          ? '历史动作'
-                          : '${e.region} · ${e.equipment}',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.pop(context, e.name),
-                  );
-                },
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 20),
+                itemBuilder: (context, i) => guideRow(
+                  rows[i],
+                  Theme.of(context).colorScheme,
+                  i == 0,
+                  i == rows.length - 1,
+                ),
               ),
       ),
     ],

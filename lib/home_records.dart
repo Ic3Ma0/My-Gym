@@ -7,9 +7,10 @@ import 'workout.dart';
 
 String _gain(WeightRecord record) {
   if (record.previous <= 0) return '';
-  final percent = (record.peak.kg - record.previous) / record.previous * 100;
+  final percent =
+      (record.peak.kg - record.previous).abs() / record.previous * 100;
   if (percent < .05) return '<0.1%';
-  return '+${percent.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '')}%';
+  return '${record.peak.assisted ? "辅助 −" : "+"}${percent.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '')}%';
 }
 
 class HomeRecords extends StatelessWidget {
@@ -168,7 +169,7 @@ class HomeRecords extends StatelessWidget {
                 Semantics(
                   container: true,
                   label:
-                      '${peak.exercise}各场最高重量，${points.map(options.weight).join("、")} ${options.unit}',
+                      '${peak.exercise}各场${peak.assisted ? "最低辅助重量" : "最高重量"}，${points.map(options.weight).join("、")} ${options.unit}',
                   child: CustomPaint(
                     size: const Size(76, 36),
                     painter: _Trend(Theme.of(context).colorScheme, points),

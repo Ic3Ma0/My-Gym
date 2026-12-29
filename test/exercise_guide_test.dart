@@ -59,6 +59,8 @@ void main() {
       expect(find.text(item.label), findsOneWidget);
     }
     Future<void> tap(String label) async {
+      await t.ensureVisible(find.text(label));
+      await t.pumpAndSettle();
       await t.tap(find.text(label));
       await t.pumpAndSettle();
     }

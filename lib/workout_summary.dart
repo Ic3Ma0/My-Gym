@@ -295,6 +295,11 @@ class _LiftDetail extends StatelessWidget {
                     width: 48,
                     height: 40,
                     fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const SizedBox(
+                      width: 48,
+                      height: 40,
+                      child: Icon(Icons.fitness_center),
+                    ),
                   ),
                   const SizedBox(width: 10),
                 ],
@@ -338,7 +343,7 @@ class _LiftDetail extends StatelessWidget {
             if (report.best || change != null) const SizedBox(height: 5),
             if (report.best)
               Text(
-                '个人重量新高 · ${options.weight(report.peak)} ${options.unit}',
+                '${report.sets.last.recordLabel} · ${options.weight(report.peak)} ${options.unit}',
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurface,
                 ),
@@ -358,7 +363,9 @@ class _LiftDetail extends StatelessWidget {
                 color: Theme.of(context).colorScheme.outlineVariant,
               ),
               Text(
-                '下次     ${sessionTarget(report.sets, options, next.kg, report.sets.last.targetSets ?? 3)}',
+                next.status == '可尝试自重'
+                    ? '下次     可尝试自重引体向上'
+                    : '下次     ${sessionTarget(report.sets, options, next.kg, report.sets.last.targetSets ?? 3)}',
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurface,
                 ),

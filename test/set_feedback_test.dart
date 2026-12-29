@@ -24,7 +24,7 @@ class _Log extends MemoryLog {
 void main() {
   late _Log log;
   late List<Object?> calls;
-  Future<void> open(WidgetTester t, {String name = '引体向上'}) async {
+  Future<void> open(WidgetTester t, {String name = '俯卧撑'}) async {
     calls = [];
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,

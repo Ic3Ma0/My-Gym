@@ -72,13 +72,43 @@ class TrainingSet {
   // Only explicit IDs carry measurement semantics. Old personal names stay reps.
   String get unit =>
       exerciseId == null ? '次' : exerciseById(exerciseId!)?.unit ?? '次';
-  bool get supportsLoad =>
-      exerciseId == null || (exerciseById(exerciseId!)?.supportsLoad ?? true);
+  // Expanded names without an ID may be personal exercises from an old backup.
+  bool get _builtin => exerciseId != null || originalNames.contains(exercise);
+  bool get assisted => _builtin && isAssistedPullUp(exercise);
+  bool get bodyweightPullUp => _builtin && isBodyweightPullUp(exercise);
+  bool get weightedPullUp => _builtin && isWeightedPullUp(exercise);
+  bool get requiresPositiveLoad =>
+      _builtin && (catalogEntry(exercise)?.requiresPositiveLoad ?? false);
+  // Keep old weighted sets editable without adding weight to new bodyweight sets.
+  bool get supportsLoad => bodyweightPullUp
+      ? kg != 0
+      : exerciseId == null || (exerciseById(exerciseId!)?.supportsLoad ?? true);
+  // Older versions allowed a blank (zero) assistance. Keep the set, but
+  // don't give it an unbeatable record or use it as a comparison baseline.
+  bool get hasComparableLoad => kg > 0 || !requiresPositiveLoad;
+  bool improvesLoad(double previous) =>
+      hasComparableLoad && (assisted ? kg < previous : kg > previous);
+  String get recordLabel => assisted ? '辅助重量新低' : '个人重量新高';
+  String get loadTitle => assisted
+      ? '辅助重量'
+      : weightedPullUp
+      ? '额外负重'
+      : '重量';
+  String get loadPrefix => assisted
+      ? '辅助 '
+      : weightedPullUp
+      ? '负重 '
+      : '';
+  String loadLabel(String weight, String weightUnit) {
+    if (bodyweightPullUp && kg == 0) return '自重';
+    return '$loadPrefix$weight $weightUnit';
+  }
+
   bool get measured => unit != '次';
-  String get summary =>
-      measured && kg == 0 ? '$reps $unit' : '$weight kg × $reps $unit';
-  String result(String weight, String weightUnit) =>
-      measured && kg == 0 ? '$reps $unit' : '$weight $weightUnit × $reps $unit';
+  String get summary => result(weight, 'kg');
+  String result(String weight, String weightUnit) => measured && kg == 0
+      ? '$reps $unit'
+      : '${loadLabel(weight, weightUnit)} × $reps $unit';
 
   Map<String, Object> toJson() => {
     'exercise': exercise,

@@ -102,6 +102,7 @@ void main() {
     expect(find.text('目标 1 组'), findsOneWidget);
     await t.pageBack();
     await t.pumpAndSettle();
+    await tap(t, find.bySemanticsLabel(RegExp('^哑铃卧推，')));
     await tap(t, find.text('上斜哑铃卧推'));
     expect(find.text('目标 3 组'), findsOneWidget);
     await tap(t, find.byTooltip('加一组'));

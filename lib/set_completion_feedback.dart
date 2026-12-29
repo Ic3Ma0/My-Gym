@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'design_system.dart';
+import 'exercise_catalog.dart';
 import 'floor_theme.dart';
 import 'training_log.dart';
 import 'workout.dart';
@@ -13,11 +14,18 @@ String setResult(
   GymOptions options,
   bool bodyweight, [
   String unit = '次',
+  String name = '',
 ]) {
   if (kg == 0 && unit != '次') return '$reps $unit';
-  final load = kg == 0 && bodyweight
+  final builtin = options.entry(name)?.stableId != null;
+  final prefix = builtin && isAssistedPullUp(name)
+      ? '辅助 '
+      : builtin && isWeightedPullUp(name)
+      ? '负重 '
+      : '';
+  final load = kg == 0 && (bodyweight || builtin && isBodyweightPullUp(name))
       ? '自重'
-      : '${options.weight(kg)} ${options.unit}';
+      : '$prefix${options.weight(kg)} ${options.unit}';
   return '$load × $reps $unit';
 }
 
@@ -111,7 +119,14 @@ class SetCompletionButton extends StatelessWidget {
     final reached = set != null && completed == set.targetSets;
     final result = set == null
         ? ''
-        : setResult(set.kg, set.reps, options, bodyweight, set.unit);
+        : setResult(
+            set.kg,
+            set.reps,
+            options,
+            bodyweight,
+            set.unit,
+            set.exercise,
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,

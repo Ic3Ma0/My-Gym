@@ -4,7 +4,7 @@ import 'design_system.dart';
 import 'exercise_catalog.dart';
 import 'figure_picker.dart';
 import 'floor_theme.dart';
-import 'pose_demo.dart';
+import 'exercise_variants.dart';
 
 /// Keep the draft local to the route. Only the explicit save action returns it.
 class PlannedExercisePicker extends StatefulWidget {
@@ -14,10 +14,12 @@ class PlannedExercisePicker extends StatefulWidget {
     required this.planned,
     required this.logged,
     required this.figure,
+    this.recent = const [],
   });
   final List<Exercise> choices;
   final Set<String> planned, logged;
   final DemoFigure figure;
+  final Iterable<String> recent;
   @override
   State<PlannedExercisePicker> createState() => _PlannedExercisePickerState();
 }
@@ -26,6 +28,7 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
   late final selected = {...widget.planned};
   final search = TextEditingController();
   String? region, equipment;
+  final expanded = <String>{};
 
   @override
   void dispose() {
@@ -142,24 +145,46 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
         filter(
           '器械',
           equipment,
-          widget.choices.expand((e) => e.equipmentSet),
+          equipmentFilters(widget.choices),
           (v) => equipment = v,
         ),
       ],
     ),
   );
 
-  Widget row(Exercise e) {
+  Widget familyRow(ExerciseFamily family) {
+    final e = family.preferred;
+    if (family.members.length == 1) return row(e);
+    final open = expanded.contains(family.title);
+    final others = family.members.where((v) => v != e);
+    final chosen = others.where(
+      (v) => selected.contains(v.name) || widget.logged.contains(v.name),
+    );
+    return Column(
+      children: [
+        row(
+          e,
+          more: VariantButton(family, () {
+            FocusScope.of(context).unfocus();
+            setState(() {
+              if (!expanded.remove(family.title)) expanded.add(family.title);
+            });
+          }, expanded: open),
+          extra: !open && chosen.isNotEmpty ? '另选 ${chosen.length} 种' : null,
+        ),
+        if (open)
+          for (final other in others)
+            Padding(
+              padding: const EdgeInsets.only(left: 18),
+              child: row(other),
+            ),
+      ],
+    );
+  }
+
+  Widget row(Exercise e, {Widget? more, String? extra}) {
     final locked = widget.logged.contains(e.name);
     final chosen = locked || selected.contains(e.name);
-    final asset = e.stableId == null
-        ? null
-        : exerciseThumbnail(e.name, widget.figure);
-    final fallback = Icon(
-      Icons.fitness_center_rounded,
-      size: 24,
-      color: context.floorColors.onSurfaceVariant,
-    );
     void toggle() {
       FocusScope.of(context).unfocus();
       setState(() {
@@ -178,7 +203,7 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
             : GymDesign.response,
         color: chosen && !locked
             ? context.floorColors.surfaceContainerHigh
-            : Colors.transparent,
+            : context.floorColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -187,48 +212,12 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
             padding: const EdgeInsets.fromLTRB(8, 9, 12, 9),
             child: Row(
               children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: context.floorColors.surfaceContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: asset == null
-                      ? fallback
-                      : ColorFiltered(
-                          colorFilter: const ColorFilter.matrix([
-                            1.45,
-                            0,
-                            0,
-                            0,
-                            22,
-                            0,
-                            1.45,
-                            0,
-                            0,
-                            22,
-                            0,
-                            0,
-                            1.45,
-                            0,
-                            22,
-                            0,
-                            0,
-                            0,
-                            1,
-                            0,
-                          ]),
-                          child: Image.asset(
-                            asset,
-                            fit: BoxFit.contain,
-                            excludeFromSemantics: true,
-                            errorBuilder: (_, _, _) => fallback,
-                          ),
-                        ),
+                ExercisePicture(
+                  e,
+                  widget.figure,
+                  size: MediaQuery.sizeOf(context).width < 360 ? 40 : 54,
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,9 +225,7 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
                       Text(e.name, style: GymDesign.title),
                       const SizedBox(height: 3),
                       Text(
-                        e.region == '未分类'
-                            ? '历史动作'
-                            : '${e.region} · ${e.equipment}',
+                        extra ?? exerciseHint(e),
                         style: GymDesign.caption.copyWith(
                           color: context.floorColors.onSurfaceVariant,
                         ),
@@ -246,7 +233,8 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                ?more,
+                const SizedBox(width: 6),
                 if (locked)
                   Text(
                     '已练',
@@ -333,9 +321,11 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
 
   @override
   Widget build(BuildContext context) {
-    final rows = widget.choices
-        .where((e) => matchesExercise(e, search.text, region, equipment))
-        .toList();
+    final rows = groupExercises(
+      widget.choices.where((e) => matchesExercise(e, '', region, equipment)),
+      search: search.text,
+      recent: widget.recent,
+    );
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final controls = Padding(
       padding: const EdgeInsets.fromLTRB(18, 2, 18, 6),
@@ -403,7 +393,7 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
                               endIndent: 12,
                               color: context.floorColors.surfaceContainerHigh,
                             ),
-                            itemBuilder: (_, i) => row(rows[i]),
+                            itemBuilder: (_, i) => familyRow(rows[i]),
                           ),
                         ),
                     ],

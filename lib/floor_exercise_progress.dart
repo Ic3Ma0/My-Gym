@@ -12,8 +12,11 @@ class FloorLastSet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.floorColors;
-    final load = last.kg == 0 ? '自重' : options.weight(last.kg);
-    final unit = last.kg == 0 ? '' : options.unit;
+    final unloaded = last.kg == 0 && !last.requiresPositiveLoad;
+    final load = unloaded
+        ? '自重'
+        : '${last.loadPrefix}${options.weight(last.kg)}';
+    final unit = unloaded ? '' : options.unit;
     final number = TextStyle(
       fontSize: 13,
       fontWeight: FontWeight.w700,

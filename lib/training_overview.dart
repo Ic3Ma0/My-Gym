@@ -1,7 +1,6 @@
 import 'exercise_catalog.dart';
 import 'muscle_map.dart';
 import 'workout.dart';
-import 'gym_equipment.dart';
 import 'training_log.dart';
 
 DateTime trainingDay(DateTime time) {

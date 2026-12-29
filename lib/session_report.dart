@@ -24,12 +24,16 @@ String signed(int n) => n > 0 ? '+$n' : '$n';
 String setLine(List<TrainingSet> sets, GymOptions options) {
   final groups = <String>[];
   for (var i = 0; i < sets.length;) {
-    final kg = sets[i].kg;
+    final set = sets[i];
+    final kg = set.kg;
     final reps = <int>[];
     while (i < sets.length && sets[i].kg == kg) {
       reps.add(sets[i++].reps);
     }
-    final load = kg == 0 ? '无负重' : '${options.weight(kg)} ${options.unit}';
+    final load =
+        kg == 0 && !set.assisted && !set.bodyweightPullUp && !set.weightedPullUp
+        ? '无负重'
+        : set.loadLabel(options.weight(kg), options.unit);
     if (sets.first.measured) {
       groups.add(
         '${kg == 0 ? "" : "$load × "}${reps.join(" / ")} ${sets.first.unit}',
@@ -48,7 +52,7 @@ class LiftReport {
   final LoadAdvice? next;
   String get name => sets.first.exercise;
   int? get change => sets.last.measured ? null : repChange(previous, sets);
-  double get peak => sets.map((s) => s.kg).reduce((a, b) => a > b ? a : b);
+  double get peak => bestLoad(sets) ?? 0;
   List<TrainingSet> working(List<TrainingSet> rows) =>
       rows.where((s) => s.kg == sets.last.kg).toList();
 
@@ -71,8 +75,9 @@ class LiftReport {
       final current = sets.where((s) => s.exercise == name).toList();
       final past = earlier.where((s) => s.exercise == name).toList();
       final last = single ? Workout.group(past).firstOrNull : null;
+      final previous = bestLoad(past);
       final best =
-          past.isNotEmpty && current.any((s) => past.every((p) => s.kg > p.kg));
+          previous != null && current.any((s) => s.improvesLoad(previous));
       reports.add(
         LiftReport(
           current,
@@ -89,7 +94,7 @@ class LiftReport {
 }
 
 double loadVolume(Iterable<TrainingSet> sets) => sets
-    .where((s) => !s.measured)
+    .where((s) => !s.measured && !s.assisted)
     .fold<double>(0, (sum, s) => sum + s.kg * s.reps);
 
 String sessionTarget(
@@ -113,6 +118,8 @@ String sessionTarget(
         ? '同重 $count 组 · 共 ${total + 1} 次'
         : '同重 $count 组 × ${target.low}–${target.high} 次';
   }
-  final load = kg == 0 ? '' : '${options.weight(kg)} ${options.unit} · ';
+  final load = kg == 0
+      ? ''
+      : '${last.lastOrNull?.loadPrefix ?? ""}${options.weight(kg)} ${options.unit} · ';
   return '$load$count 组 · ${addRep ? '争取合计 ${total + 1} 次' : '每组 ${target.low}–${target.high} 次'}';
 }

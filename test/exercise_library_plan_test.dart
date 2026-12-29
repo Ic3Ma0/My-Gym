@@ -71,6 +71,8 @@ void main() {
     await tap(t, find.byTooltip('筛选器械'));
     await tap(t, find.text('杠铃').last);
     expect(find.text(c), findsNothing);
+    expect(find.text(b), findsNothing);
+    await tap(t, find.bySemanticsLabel(RegExp('^杠铃卧推，')));
     await tap(t, find.text(b));
     await tap(t, find.byTooltip('筛选部位'));
     await tap(t, find.text('背部').last);
@@ -90,6 +92,7 @@ void main() {
   });
   testWidgets('整行切换，返回放弃草稿', (t) async {
     await open(t);
+    await tap(t, find.bySemanticsLabel(RegExp('^杠铃卧推，')));
     final p = t.getCenter(find.text(b));
     for (final n in [2, 1, 2]) {
       await t.tapAt(

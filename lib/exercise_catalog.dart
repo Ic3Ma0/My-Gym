@@ -1,4 +1,6 @@
 part 'expanded_catalog.dart';
+part 'exercise_equipment.dart';
+part 'exercise_families.dart';
 
 const legacyBench = '卧推（未细分）';
 
@@ -52,12 +54,22 @@ class Exercise {
   bool get expanded => stableId != null && !originalNames.contains(name);
   String get unit => details?.unit ?? '次';
   bool get supportsLoad =>
-      unit == '次' ||
+      (unit == '次' && !_unloadedPullUps.contains(stableId)) ||
       const {'杠铃', '哑铃', '壶铃', '六角杠', '杠铃片', '雪橇'}.contains(equipment);
+
+  bool get requiresPositiveLoad =>
+      stableId == 'builtin.016' || stableId == 'builtin.503';
+  String get loadLabel => switch (stableId) {
+    'builtin.016' => '辅助重量',
+    'builtin.503' => '额外负重',
+    _ => equipment == '哑铃' ? '单只重量' : '重量',
+  };
 
   // 首次速记的可调录入值，不是训练处方。
   double get presetKg => unit != '次'
       ? 0
+      : stableId == 'builtin.503'
+      ? 5
       : switch (equipment) {
           '杠铃' => 20,
           '哑铃' || '固定器械' || '绳索' => 5,
@@ -74,7 +86,10 @@ enum GuideCategory {
   shoulders('肩'),
   biceps('二头'),
   triceps('三头'),
-  abs('腹');
+  abs('腹'),
+  forearms('前臂'),
+  neck('颈部'),
+  cardio('有氧');
 
   const GuideCategory(this.label);
   final String label;
@@ -86,6 +101,9 @@ GuideCategory? guideCategory(Exercise e) => switch ((e.region, e.name)) {
   ('腿臀', '杠铃臀推' || '器械臀推' || '坐姿髋外展' || '器械后踢腿') => GuideCategory.glutes,
   ('肩部', _) => GuideCategory.shoulders,
   ('核心', _) => GuideCategory.abs,
+  ('前臂', _) => GuideCategory.forearms,
+  ('颈部', _) => GuideCategory.neck,
+  ('有氧', _) => GuideCategory.cardio,
   ('腿臀', _)
       when e.details?.primaryMuscle == '臀大肌' ||
           e.details?.primaryMuscle == '髋外展肌群' =>
@@ -681,6 +699,23 @@ String exerciseName(String input) {
 
 bool sameExerciseName(String a, String b) => _key(a) == _key(b);
 
+// Only the machine records assistance. Band and foot assistance use reps.
+const _unloadedPullUps = {
+  'builtin.015',
+  'builtin.500',
+  'builtin.501',
+  'builtin.502',
+  'builtin.504',
+  'builtin.505',
+  'builtin.507',
+};
+bool isBodyweightPullUp(String name) =>
+    _unloadedPullUps.contains(catalogEntry(name)?.stableId);
+bool isAssistedPullUp(String name) =>
+    catalogEntry(name)?.stableId == 'builtin.016';
+bool isWeightedPullUp(String name) =>
+    catalogEntry(name)?.stableId == 'builtin.503';
+
 bool perDumbbell(String name) => catalogEntry(name)?.equipment == '哑铃';
 
 List<Exercise> exerciseChoices(
@@ -714,13 +749,7 @@ bool matchesExercise(
   String? region,
   String? equipment,
 ) {
-  final q = _key(search);
   return (region == null || region == e.region) &&
-      (equipment == null || e.equipmentSet.contains(equipment)) &&
-      (q.isEmpty ||
-          [
-            e.name,
-            ...e.aliases,
-            if (e.stableId != null) ...?expandedSearch[e.name],
-          ].any((n) => _key(n).contains(q)));
+      (equipment == null || exerciseFilters(e).contains(equipment)) &&
+      matchesExerciseSearch(e, search);
 }

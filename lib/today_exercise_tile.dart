@@ -116,9 +116,9 @@ class TodayExerciseTile extends StatelessWidget {
     String session,
   ) {
     final edit = onEdit == null ? null : () => onEdit!(row, number, target);
-    final weight = row.kg == 0
+    final weight = row.kg == 0 && !row.requiresPositiveLoad
         ? '自重'
-        : '${perDumbbell(name) ? "单只" : ""}${options.weight(row.kg)} ${options.unit}';
+        : '${perDumbbell(name) ? "单只" : ""}${row.loadLabel(options.weight(row.kg), options.unit)}';
     return Semantics(
       container: true,
       button: true,
@@ -180,13 +180,15 @@ class TodayExerciseTile extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text.rich(
                   TextSpan(
-                    text: kg == 0 ? '自重' : options.weight(kg),
+                    text: kg == 0 && !rows[start].requiresPositiveLoad
+                        ? '自重'
+                        : '${rows[start].loadPrefix}${options.weight(kg)}',
                     style: const TextStyle(
                       fontSize: 19,
                       fontWeight: FontWeight.bold,
                     ),
                     children: [
-                      if (kg != 0)
+                      if (kg != 0 || rows[start].requiresPositiveLoad)
                         TextSpan(
                           text: ' $unit',
                           style: TextStyle(

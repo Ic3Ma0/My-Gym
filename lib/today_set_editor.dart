@@ -165,7 +165,11 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
             .where((s) => s.exercise == widget.name)
             .lastOrNull ??
         widget.records.where((s) => s.exercise == widget.name).firstOrNull;
-    kg = seed?.kg ?? 0;
+    final entry = widget.options.entry(widget.name);
+    kg = !editing && entry?.supportsLoad == false
+        ? 0
+        : seed?.kg ??
+              (entry?.requiresPositiveLoad == true ? entry!.presetKg : 0);
     reps = seed?.reps ?? widget.options.goal.low;
     error = null;
   }
@@ -193,6 +197,14 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
   Future<void> submit({bool delete = false}) async {
     if (busy || confirming) return;
     final original = widget.original;
+    final entry = widget.options.entry(widget.name);
+    if (!delete &&
+        kg == 0 &&
+        original?.kg != 0 &&
+        entry?.requiresPositiveLoad == true) {
+      setState(() => error = '请填写${entry!.loadLabel}');
+      return;
+    }
     SetCorrection change;
     if (delete && original != null) {
       confirming = true;
@@ -337,7 +349,9 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
   Widget values() {
     final weight = SetValueStepper(
       compact: !editing,
-      label: '重量',
+      label: widget.options.entry(widget.name)?.requiresPositiveLoad == true
+          ? widget.options.entry(widget.name)!.loadLabel
+          : '重量',
       unit: widget.options.unit,
       value: kg,
       minimum: 0,
@@ -357,7 +371,9 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
       onChanged: busy ? null : (v) => setState(() => reps = v.round()),
     );
 
-    if (widget.options.entry(widget.name)?.supportsLoad == false) {
+    if (widget.original?.supportsLoad == false ||
+        (!editing &&
+            widget.options.entry(widget.name)?.supportsLoad == false)) {
       return repsControl;
     }
     return editing

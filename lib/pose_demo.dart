@@ -4,7 +4,6 @@ import 'bench_motion/controls.dart';
 import 'figure_picker.dart';
 import 'exercise_catalog.dart';
 import 'expanded_motion.dart';
-import 'gym_equipment.dart';
 
 const poseDemos = {
   '平板杠铃卧推': 'flat-bench-press',
@@ -64,36 +63,25 @@ const poseDemos = {
   '站姿提踵': 'standing-calf-raise',
 };
 
-const _staticThumbnails = {
-  '俯卧撑': 'push-up',
-  '徒手深蹲': 'bodyweight-squat',
-  '卷腹': 'crunch',
-  '上斜杠铃卧推': 'incline-barbell-press',
-  '平板哑铃卧推': 'flat-dumbbell-press',
-  '上斜哑铃卧推': 'incline-dumbbell-press',
-};
-
+// Static poses do not imply that the full movement is approved for playback.
+// classic-* and still-* use the bundled player and cihataykas/talktofit-3d-exercises
+// at f28f0b3bc43bdb826dd366a48aceba1b00261d20. See assets/motion-b/{LICENSE,
+// PROVENANCE.md,gym3d-LICENSE.txt}. The EZ curl uses the bent bar, and the
+// kneeling and seated crunch scenes use adjusted equipment and body positions.
 String? exerciseThumbnail(String name, DemoFigure figure) {
-  final extra = expandedMotion[sourceName(name)];
-  if (extra != null && (figure == DemoFigure.male ? extra.$2 : extra.$3)) {
-    return 'assets/exercise-thumbnails/extra-${extra.$1}-${figure.name}.webp';
+  const root = 'assets/exercise-thumbnails';
+  final source = sourceName(name);
+  final original = poseDemos[source];
+  if (original != null) {
+    return '$root/classic-$original-${figure.name}.webp';
   }
-  final entry = catalogEntry(name);
-  if (entry != null && entry.expanded) {
-    final gear = equipmentImage(entry);
-    return gear == null ? null : 'assets/equipment-clay/list/$gear.webp';
-  }
-  if (name == '哑铃过顶臂屈伸') {
-    return 'assets/exercise-thumbnails/overhead-dumbbell-extension-${figure.name}.png';
-  }
-  final thumbnail = _staticThumbnails[name];
-  if (thumbnail != null) {
-    return 'assets/exercise-thumbnails/$thumbnail-${figure.name}.webp';
-  }
-  final demo = poseDemos[name];
-  return demo == null
-      ? null
-      : 'assets/exercise-poses/$demo-${figure.name}-1.webp';
+  final entry = catalogEntry(source);
+  if (entry == null || !entry.expanded) return null;
+  final clip = expandedMotion[source];
+  final playable =
+      clip != null && (figure == DemoFigure.male ? clip.$2 : clip.$3);
+  final prefix = playable ? 'extra' : 'still';
+  return '$root/$prefix-${entry.aliases.first}-${figure.name}.webp';
 }
 
 String motionAsset(String demo, DemoFigure figure) =>

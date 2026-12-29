@@ -396,7 +396,7 @@ class WeekVolume extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 10),
-      Text('容量为每组重量 × 次数之和。', style: caption),
+      Text('容量为每组负重 × 次数之和，不计辅助重量。', style: caption),
     ];
   }
 
