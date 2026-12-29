@@ -9,7 +9,7 @@ import 'package:forty_five_lb/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  const name = '引体向上';
+  const name = '俯卧撑';
   const options = GymOptions(steps: {name: 1.25}, pounds: true);
   final weight = find.byKey(const ValueKey('编辑重量'));
   final count = find.byKey(const ValueKey('编辑次数'));

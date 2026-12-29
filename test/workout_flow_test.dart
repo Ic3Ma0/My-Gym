@@ -205,7 +205,9 @@ void main() {
     );
     await t.tap(find.byTooltip('训练$a'));
     await t.pumpAndSettle();
-    await tap(t, '记下 10 kg × 8 次');
+    await tap(t, '记下 自重 × 8 次');
+    expect(log.rows.first.kg, 0);
+    expect(log.rows.last.kg, 10);
     await t.tap(find.text('今日训练'));
     await t.pumpAndSettle();
     await deleteLatestSetAndClose(t);

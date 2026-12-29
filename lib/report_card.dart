@@ -178,7 +178,7 @@ class ReportCard extends StatelessWidget {
                       child: Row(
                         children: [
                           Text(
-                            record != null ? '个人重量新高' : '同重量突破',
+                            record?.sets.last.recordLabel ?? '同重量突破',
                             style: TextStyle(
                               color: export ? gold : scheme.tertiary,
                               fontWeight: FontWeight.bold,

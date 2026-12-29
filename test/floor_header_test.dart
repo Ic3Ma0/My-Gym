@@ -180,7 +180,12 @@ void main() {
         greaterThanOrEqualTo(t.getRect(find.text('今日训练')).bottom),
       );
       final actions = find.byType(FloorActions);
-      expect(t.getSize(actions).height, t.getSize(find.text('常用动作')).height);
+      final search = find.widgetWithIcon(IconButton, Icons.search_rounded);
+      expect(find.byTooltip('搜索动作'), findsOneWidget);
+      expect(t.getSize(search).width, greaterThanOrEqualTo(48));
+      expect(t.getSize(search).height, greaterThanOrEqualTo(48));
+      expect(t.getSize(actions).height, t.getSize(search).height);
+      expect(t.getRect(search).overlaps(t.getRect(find.text('常用动作'))), isFalse);
       await tap('胸部');
       final clear = find.widgetWithText(TextButton, '清空');
       expect(t.getSize(clear).width, greaterThanOrEqualTo(48));

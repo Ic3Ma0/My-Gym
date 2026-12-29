@@ -18,6 +18,7 @@ import 'floor_training_session.dart';
 import 'lift_progress.dart';
 import 'next_exercise.dart';
 import 'quick_set_panel.dart';
+import 'set_completion_feedback.dart' show setResult;
 import 'rest_notification.dart';
 import 'system_workout.dart';
 import 'floor_progress_bar.dart';
@@ -289,7 +290,8 @@ class TrainingPageState extends State<TrainingPage>
         ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
-    if (options.unitFor(exercise!) != '次') {
+    if (options.unitFor(exercise!) != '次' ||
+        (kg == 0 && selectedEntry?.requiresPositiveLoad == true)) {
       clearLockSet().catchError((_) {});
       return;
     }
@@ -319,7 +321,7 @@ class TrainingPageState extends State<TrainingPage>
           'targetSets': goals[exercise] ?? 3,
           'workout': workoutId,
           'label':
-              '${perDumbbell(exercise!) ? '单只 ' : ''}${options.weight(kg)} ${options.unit} × $reps 次',
+              '${perDumbbell(exercise!) ? '单只 ' : ''}${setResult(kg, reps, options, selectedEntry?.equipment == "自重", "次", exercise!)}',
         })
         .catchError((_) => null);
   }
@@ -499,7 +501,7 @@ class TrainingPageState extends State<TrainingPage>
         });
         select(widget.initialExercise);
         if (resume != null && resume.name == exercise) {
-          kg = resume.kg;
+          kg = selectedEntry?.supportsLoad == false ? 0 : resume.kg;
           reps = resume.reps;
         }
         readRest();
@@ -524,8 +526,17 @@ class TrainingPageState extends State<TrainingPage>
       exercise = name;
       best = null;
       goals.putIfAbsent(name, () => (last?.targetSets ?? 3).clamp(1, 12));
-      kg = same ? last!.kg : advice.kg;
-      reps = !same && last != null && kg != last.kg
+      kg = selectedEntry?.supportsLoad == false
+          ? 0
+          : same &&
+                !(last!.kg == 0 && selectedEntry?.requiresPositiveLoad == true)
+          ? last.kg
+          : advice.kg;
+      reps =
+          selectedEntry?.supportsLoad != false &&
+              !same &&
+              last != null &&
+              kg != last.kg
           ? options.goal.low
           : last?.reps ??
                 (options.unitFor(name) == '秒'
@@ -629,7 +640,7 @@ class TrainingPageState extends State<TrainingPage>
       best = null;
       error = null;
       if (last != null && last != before) {
-        kg = last.kg;
+        kg = selectedEntry?.supportsLoad == false ? 0 : last.kg;
         reps = last.reps;
       }
     });
@@ -720,6 +731,10 @@ class TrainingPageState extends State<TrainingPage>
         extraGuard.isAnimating) {
       return;
     }
+    if (kg == 0 && selectedEntry?.requiresPositiveLoad == true) {
+      setState(() => error = '请填写${selectedEntry!.loadLabel}，无负重时选择自重引体。');
+      return;
+    }
     final now = widget.currentTime();
     final last = sets.where((r) => r.workout == workoutId).firstOrNull;
     final anchor = last?.time ?? DateTime.tryParse(workoutId!);
@@ -777,7 +792,7 @@ class TrainingPageState extends State<TrainingPage>
       insight = previous == null ? null : '上次末组 ${previous.sets.last.summary}';
     } else if (personalBest != null && saved != null) {
       insight =
-          '第 ${personalBest.visit} 次练这个动作，创下个人重量新高！\n'
+          '第 ${personalBest.visit} 次练这个动作，创下${saved.recordLabel}！\n'
           '${options.weight(personalBest.previous)} → ${options.weight(saved.kg)} ${options.unit}';
     } else if (previous != null && current.isEmpty) {
       insight = openingHint(
@@ -810,7 +825,9 @@ class TrainingPageState extends State<TrainingPage>
 
     return QuickSetPanel(
       feedback: feedback,
-      bodyweight: entry?.equipment == '自重',
+      bodyweight:
+          entry?.equipment == '自重' ||
+          entry?.stableId != null && isBodyweightPullUp(name),
       today: TodayTrainingCard(
         today: TodayTraining(sets, widget.currentTime()),
         onReduce: goal > 1 && goal > current.length && !writing
@@ -850,9 +867,13 @@ class TrainingPageState extends State<TrainingPage>
       step: options.stepFor(name),
       note: options.notes[name] ?? '',
       justSaved: saved,
+      previous: previous?.sets.last,
       writing: writing,
       error: error,
-      onWeight: (v) => setState(() => kg = v),
+      onWeight: (v) => setState(() {
+        kg = v;
+        if (error?.startsWith('请填写') == true) error = null;
+      }),
       onReps: (v) => setState(() => reps = v),
       onExtra: () {
         if (writing || extraGuard.isAnimating || exercise != name) return;

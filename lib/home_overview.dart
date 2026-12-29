@@ -64,12 +64,14 @@ class HomeOverview {
         if (!s.time.isBefore(start)) {
           (visitsByDay[day] ??= <String>{}).add(visit.id);
         }
-        if (s.kg > (peaks[s.exercise]?.kg ?? -1)) peaks[s.exercise] = s;
+        if (!s.hasComparableLoad) continue;
+        final prior = peaks[s.exercise];
+        if (prior == null || s.improvesLoad(prior.kg)) peaks[s.exercise] = s;
       }
       for (final peak in peaks.values) {
         (peaksByExercise[peak.exercise] ??= []).add(peak.kg);
         final previous = best[peak.exercise];
-        if (previous != null && peak.kg <= previous) continue;
+        if (previous != null && !peak.improvesLoad(previous)) continue;
         best[peak.exercise] = peak.kg;
         if (previous != null && !peak.time.isBefore(start)) {
           records.add((peak: peak, previous: previous));

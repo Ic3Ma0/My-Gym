@@ -99,7 +99,9 @@ class _HistoryDayState extends State<HistoryDay> {
         return AlertDialog(
           scrollable: true,
           title: Text(
-            weight ? '修改重量（${options.unit}）' : '修改${measureLabel(s.unit)}',
+            weight
+                ? '修改${s.loadTitle}（${options.unit}）'
+                : '修改${measureLabel(s.unit)}',
           ),
           content: Form(
             key: form,
@@ -118,6 +120,12 @@ class _HistoryDayState extends State<HistoryDay> {
                   validator: (text) {
                     final raw = text?.trim() ?? '';
                     parsed = double.tryParse(raw);
+                    if (weight &&
+                        s.requiresPositiveLoad &&
+                        parsed == 0 &&
+                        s.kg != 0) {
+                      return '${s.loadTitle}必须大于 0';
+                    }
                     if (!(weight
                                 ? RegExp(r'^\d+(?:\.\d{1,2})?$')
                                 : RegExp(r'^\d+$'))
@@ -174,8 +182,11 @@ class _HistoryDayState extends State<HistoryDay> {
         child: IconButton(
           padding: EdgeInsets.zero,
           tooltip:
-              '${sign > 0 ? "增加" : "减少"}${weight ? "重量" : measureLabel(row.unit)}',
-          onPressed: next == n || n > limit
+              '${sign > 0 ? "增加" : "减少"}${weight ? row.loadTitle : measureLabel(row.unit)}',
+          onPressed:
+              next == n ||
+                  n > limit ||
+                  (weight && row.requiresPositiveLoad && next <= 0)
               ? null
               : () => change(row, weight, next),
           icon: Icon(sign > 0 ? Icons.add : Icons.remove, size: 18),
@@ -200,7 +211,7 @@ class _HistoryDayState extends State<HistoryDay> {
                       fit: BoxFit.scaleDown,
                       child: Text.rich(
                         TextSpan(
-                          text: raw,
+                          text: weight ? '${row.loadPrefix}$raw' : raw,
                           style: TextStyle(
                             fontSize: compact ? 16 : 17,
                             fontWeight: FontWeight.w600,
@@ -229,24 +240,11 @@ class _HistoryDayState extends State<HistoryDay> {
   }
 
   Widget pose(String name) {
-    final image = thumbnail(
+    return thumbnail(
       context,
       name,
       widget.history.figure,
       size: compact ? 32 : 39,
-    );
-    if (colors.brightness == Brightness.light) return image;
-    // Match the dark prototype's brightness and contrast on transparent poses.
-    return ColorFiltered(
-      colorFilter: const ColorFilter.matrix([
-        // dart format off
-        1.512, 0, 0, 0, 20,
-        0, 1.512, 0, 0, 20,
-        0, 0, 1.512, 0, 20,
-        0, 0, 0, 1, 0,
-        // dart format on
-      ]),
-      child: image,
     );
   }
 
@@ -429,7 +427,7 @@ class _HistoryDayState extends State<HistoryDay> {
     final volume = loadVolume(rows);
     final totals = <String, int>{};
     for (final row in rows) {
-      if (!row.measured && row.kg > 0) continue;
+      if (!row.measured && !row.assisted && row.kg > 0) continue;
       // Mobility scores are individual readings, not cumulative work.
       if (row.unit == '厘米' || row.unit == '度') continue;
       totals.update(row.unit, (n) => n + row.reps, ifAbsent: () => row.reps);

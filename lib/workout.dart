@@ -218,23 +218,32 @@ class Workout {
   Set<String> bests(Iterable<TrainingSet> all) {
     final result = <String>{};
     for (final name in counts.keys) {
-      final old = all
-          .where(
-            (s) =>
-                s.exercise == name &&
-                workoutKey(s) != id &&
-                s.time.isBefore(sets.first.time),
-          )
-          .map((s) => s.kg);
-      if (old.isNotEmpty &&
-          sets
-              .where((s) => s.exercise == name)
-              .any((s) => s.kg > old.reduce(math.max))) {
+      final best = bestLoad(
+        all.where(
+          (s) =>
+              s.exercise == name &&
+              workoutKey(s) != id &&
+              s.time.isBefore(sets.first.time),
+        ),
+      );
+      if (best != null &&
+          sets.any((s) => s.exercise == name && s.improvesLoad(best))) {
         result.add(name);
       }
     }
     return result;
   }
+}
+
+/// Best recorded load for a single exercise, or null without a valid baseline.
+double? bestLoad(Iterable<TrainingSet> sets) {
+  double? best;
+  for (final s in sets) {
+    if (s.hasComparableLoad && (best == null || s.improvesLoad(best))) {
+      best = s.kg;
+    }
+  }
+  return best;
 }
 
 class LoadAdvice {
@@ -264,14 +273,20 @@ LoadAdvice adviceForVisits(
   GymOptions options, {
   int goalSets = 3,
 }) {
+  final entry = options.entry(name);
+  if (entry?.stableId != null && isBodyweightPullUp(name)) {
+    return const LoadAdvice(0, '自重', false);
+  }
   if (options.unitFor(name) != '次') {
     return LoadAdvice(visits.firstOrNull?.sets.last.kg ?? 0, '沿用上次', false);
   }
-  if (visits.isEmpty) {
-    final initial =
-        options.custom[name]?.kg ?? catalogEntry(name)?.presetKg ?? 0;
+  final needsWeight = entry?.requiresPositiveLoad ?? false;
+  if (visits.isEmpty || (needsWeight && visits.first.sets.last.kg <= 0)) {
+    final initial = options.custom[name]?.kg ?? entry?.presetKg ?? 0;
     return LoadAdvice(
-      options.experience == '刚开始' && !options.custom.containsKey(name)
+      !needsWeight &&
+              options.experience == '刚开始' &&
+              !options.custom.containsKey(name)
           ? 0
           : initial,
       '首次校准',
@@ -279,6 +294,7 @@ LoadAdvice adviceForVisits(
     );
   }
   final last = visits.first.sets;
+  final assisted = last.last.assisted;
   final weight = last.last.kg;
   final working = last.where((s) => s.kg == weight).toList();
   final goal = options.goal;
@@ -286,6 +302,11 @@ LoadAdvice adviceForVisits(
   final step = options.stepFor(name);
   final target = last.last.targetSets ?? goalSets;
   if (working.length >= target && working.every((s) => s.reps >= goal.high)) {
+    if (assisted) {
+      return weight <= step
+          ? LoadAdvice(weight, '可尝试自重', false)
+          : LoadAdvice(weight - step, '可减少辅助', false);
+    }
     return LoadAdvice(weight + step, '可加重', false);
   }
   bool rough(Workout w) {
@@ -295,6 +316,10 @@ LoadAdvice adviceForVisits(
   }
 
   if (visits.length >= 2 && rough(visits[0]) && rough(visits[1])) {
+    if (assisted) return LoadAdvice(weight + step, '可增加辅助', false);
+    if (last.last.weightedPullUp && weight <= step) {
+      return LoadAdvice(weight, '可尝试自重', false);
+    }
     return LoadAdvice(math.max(0, weight - step), '回调', false);
   }
   return LoadAdvice(

@@ -416,6 +416,10 @@ class _FloorEditorState extends State<FloorEditor> {
       await planRead;
       return;
     }
+    final latest = <String, TrainingSet>{};
+    for (final row in rows) {
+      latest[row.exercise] ??= row;
+    }
     final selected = await Navigator.push<Set<String>>(
       context,
       MaterialPageRoute(
@@ -428,6 +432,8 @@ class _FloorEditorState extends State<FloorEditor> {
             ]),
             planned: {...plan, ?current},
             planFigure: widget.figure,
+            options: widget.options,
+            latest: latest,
             logged: rows
                 .where((r) => workoutKey(r) == sessionId)
                 .map((r) => r.exercise)
@@ -593,6 +599,14 @@ class _FloorEditorState extends State<FloorEditor> {
   }) {
     final row = line.row;
     if (line.leaving || !rows.contains(row) || editsLocked) return;
+    if (copy && row.requiresPositiveLoad && row.kg <= 0) {
+      setState(() => error = '请先补上${row.loadTitle}再复制');
+      return;
+    }
+    if (copy && row.bodyweightPullUp && row.kg > 0) {
+      setState(() => error = '自重引体只记次数，挂重请另选「负重引体向上」');
+      return;
+    }
     if (!copy &&
         !remove &&
         (kg ?? row.kg) == row.kg &&
@@ -1157,7 +1171,9 @@ class _FloorEditorState extends State<FloorEditor> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: ColoredBox(
-                  color: const Color(0xffeeeeed),
+                  color: c.brightness == Brightness.dark
+                      ? const Color(0xffeeeeed)
+                      : Colors.transparent,
                   child: Image.asset(
                     asset,
                     width: 44,
@@ -1293,6 +1309,7 @@ class _FloorEditorState extends State<FloorEditor> {
                 child: _Nudge(
                   value: kg ? weight : row.reps.toString(),
                   unit: kg ? options.unit : row.unit,
+                  positive: kg && row.requiresPositiveLoad,
                   width: (w * .09).clamp(28.0, 44.0),
                   invalid: () => setState(() => error = '输入无效，已保留原值'),
                   update: (value) => kg
@@ -1327,11 +1344,13 @@ class _Nudge extends StatefulWidget {
     required this.width,
     required this.update,
     required this.invalid,
+    required this.positive,
   });
   final String value, unit;
   final double width;
   final ValueChanged<double> update;
   final VoidCallback invalid;
+  final bool positive;
   @override
   State<_Nudge> createState() => _NudgeState();
 }
@@ -1366,6 +1385,7 @@ class _NudgeState extends State<_Nudge> {
         !RegExp(weight ? r'^\d{1,4}(\.\d{1,2})?$' : r'^\d{1,4}$')
             .hasMatch(text) ||
         value < (weight ? 0 : 1) ||
+        (widget.positive && value == 0) ||
         value > 9999) {
       widget.invalid();
       return;
@@ -1383,7 +1403,9 @@ class _NudgeState extends State<_Nudge> {
       icon: Icon(sign > 0 ? Icons.add : Icons.remove, size: 17),
       onPressed: () {
         final next = double.parse(widget.value) + sign * (weight ? 0.5 : 1);
-        if (next >= (weight ? 0 : 1) && next <= 9999) {
+        if (next >= (weight ? 0 : 1) &&
+            (!widget.positive || next > 0) &&
+            next <= 9999) {
           widget.update(double.parse(next.toStringAsFixed(2)));
         }
       },

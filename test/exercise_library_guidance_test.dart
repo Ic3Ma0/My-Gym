@@ -25,13 +25,28 @@ void main() {
         images.take(4),
         [
           '平板杠铃卧推',
-          '上斜杠铃卧推',
           '平板哑铃卧推',
-          '上斜哑铃卧推',
+          '坐姿器械推胸',
+          '蝴蝶机夹胸',
         ].map((n) => exerciseThumbnail(n, figure)),
       );
       expect(images.any((p) => p.endsWith('.gif')), isFalse);
       expect(find.byType(PoseDemo), findsNothing);
+      for (final (family, variant) in [
+        ('杠铃卧推', '上斜杠铃卧推'),
+        ('哑铃卧推', '上斜哑铃卧推'),
+      ]) {
+        expect(find.text(variant), findsNothing);
+        await t.tap(find.bySemanticsLabel(RegExp('^$family，')));
+        await t.pumpAndSettle();
+        expect(find.text(variant), findsOneWidget);
+        expect(
+          find.image(AssetImage(exerciseThumbnail(variant, figure)!)),
+          findsOneWidget,
+        );
+        await t.tap(find.byTooltip('关闭'));
+        await t.pumpAndSettle();
+      }
     }
     await t.tap(find.text('胸'));
     await t.enterText(find.byType(TextField), '卧推');

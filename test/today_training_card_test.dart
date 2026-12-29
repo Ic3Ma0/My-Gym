@@ -426,6 +426,8 @@ void main() {
     await t.drag(find.text('今日训练'), const Offset(0, -75));
     await t.pumpAndSettle();
     await tap(t, '动作');
+    await t.tap(find.bySemanticsLabel(RegExp('杠铃卧推，')));
+    await t.pumpAndSettle();
     await tap(t, b);
     expect(find.text('已选 2 项'), findsOneWidget);
     await tap(t, '保存安排');
@@ -506,6 +508,8 @@ void main() {
     expect(log.rows.single.workout, 'done');
     plan.fail = true;
     await tap(t, '动作');
+    await t.tap(find.bySemanticsLabel(RegExp('杠铃卧推，')));
+    await t.pumpAndSettle();
     await tap(t, b);
     expect(find.text('已选 2 项'), findsOneWidget);
     await tap(t, '保存安排');

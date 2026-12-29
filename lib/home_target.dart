@@ -35,7 +35,12 @@ class HomeTarget extends StatelessWidget {
     for (final entry in byName.entries) {
       final visits = Workout.group(entry.value);
       final last = visits.first.sets.last;
-      if (last.measured || last.time.isBefore(start) || last.kg <= 0) continue;
+      if (last.measured ||
+          last.bodyweightPullUp ||
+          last.time.isBefore(start) ||
+          last.kg <= 0) {
+        continue;
+      }
       final advice = adviceForVisits(entry.key, visits, options);
       final candidate = _Target(last, advice, [
         for (final s in visits.first.sets)
@@ -166,8 +171,8 @@ class _Target {
   int get rank => advice.near
       ? 3
       : switch (advice.status) {
-          '可加重' => 2,
-          '回调' => 0,
+          '可加重' || '可减少辅助' || '可尝试自重' => 2,
+          '回调' || '可增加辅助' => 0,
           _ => 1,
         };
 
@@ -177,7 +182,8 @@ class _Target {
     Workout? active, {
     bool compact = false,
   }) {
-    String weight(double kg) => '${options.weight(kg)} ${options.unit}';
+    String weight(double kg) =>
+        last.loadLabel(options.weight(kg), options.unit);
     final name = last.exercise;
     final current = weight(last.kg);
     final emphasis = TextStyle(
@@ -215,14 +221,18 @@ class _Target {
         progress,
       ],
     );
-    if (advice.status == '回调') {
+    if (advice.status == '可尝试自重') {
+      return [headline(current, Text('可尝试自重', style: hint))];
+    }
+    if (advice.status == '回调' || advice.status == '可增加辅助') {
+      final suggestion = last.assisted ? '可增加辅助' : '建议回调';
       if (compact) {
-        return [headline(weight(advice.kg), Text('建议回调', style: hint))];
+        return [headline(weight(advice.kg), Text(suggestion, style: hint))];
       }
       return [
         Text('$name  $current → ${weight(advice.kg)}', style: emphasis),
         const SizedBox(height: 6),
-        Text('连续两场各组都低于 ${options.goal.low} 次，下次建议回调。', style: hint),
+        Text('连续两场各组都低于 ${options.goal.low} 次，下次$suggestion。', style: hint),
       ];
     }
 
@@ -244,16 +254,24 @@ class _Target {
     }
     final previous = reps.length > 5 ? '${reps.length} 组' : reps.join('/');
     if (goal > reps.length) gaps.add('还差 ${goal - reps.length} 组 × $high 次');
-    final ready = advice.status == '可加重';
-    final threshold = ready ? advice.kg : last.kg + options.stepFor(name);
-    final peak =
-        active?.sets
-            .where((s) => s.exercise == name)
-            .fold<double>(0, (kg, s) => math.max(kg, s.kg)) ??
-        0;
-    final reached = peak >= threshold;
+    final ready = advice.status == '可加重' || advice.status == '可减少辅助';
+    final step = options.stepFor(name);
+    final threshold = last.assisted ? last.kg - step : last.kg + step;
+    final attempt = active?.sets
+        .where((s) => s.exercise == name && s.hasComparableLoad)
+        .map((s) => s.kg);
+    final peak = attempt == null || attempt.isEmpty
+        ? null
+        : attempt.reduce(last.assisted ? math.min : math.max);
+    final reached =
+        peak != null &&
+        threshold > 0 &&
+        (last.assisted ? peak <= threshold : peak >= threshold);
+    final progressLabel = last.assisted ? '减少辅助进度' : '加重进度';
     final status = reached
         ? '本场已达 ${weight(peak)} · 结束后更新'
+        : threshold <= 0
+        ? '$current → 达标后可尝试自重'
         : '$current → ${ready ? "可尝试" : "达标后"} ${weight(threshold)}';
     if (compact) {
       return [
@@ -291,13 +309,13 @@ class _Target {
           borderRadius: BorderRadius.circular(3),
           color: Theme.of(context).colorScheme.tertiary,
           backgroundColor: Theme.of(context).colorScheme.outlineVariant,
-          semanticsLabel: '$name 加重进度',
+          semanticsLabel: '$name $progressLabel',
         ),
         if (reached || ready) const SizedBox(height: 6),
         if (reached)
           Text('本场已达 · 结束后更新', style: hint)
         else if (ready)
-          Text('已达标 · 可尝试加重', style: hint),
+          Text(last.assisted ? '已达标 · 可减少辅助' : '已达标 · 可尝试加重', style: hint),
       ];
     }
     return [
@@ -316,7 +334,7 @@ class _Target {
         borderRadius: BorderRadius.circular(3),
         color: Theme.of(context).colorScheme.onSurface,
         backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-        semanticsLabel: '$name 加重进度',
+        semanticsLabel: '$name $progressLabel',
       ),
       const SizedBox(height: 6),
       Wrap(

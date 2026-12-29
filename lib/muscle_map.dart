@@ -67,6 +67,9 @@ Muscle? primaryMuscle(Exercise e) {
     GuideCategory.glutes => Muscle.glutes,
     GuideCategory.biceps => Muscle.biceps,
     GuideCategory.triceps => Muscle.triceps,
+    GuideCategory.forearms ||
+    GuideCategory.neck ||
+    GuideCategory.cardio => null,
     null => switch (e.region) {
       '手臂' => Muscle.biceps,
       '小腿' => Muscle.calves,

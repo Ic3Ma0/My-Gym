@@ -24,7 +24,7 @@ import 'home_dashboard.dart';
 import 'home_overview.dart';
 import 'local_directory.dart';
 import 'muscle_map.dart';
-import 'pose_demo.dart';
+import 'exercise_variants.dart';
 import 'profile.dart';
 import 'rest_notification.dart';
 import 'progress_view.dart';
@@ -555,8 +555,10 @@ class NavigationHomeState extends State<NavigationHome>
   }
 
   Widget exerciseRow(
-    Exercise e,
+    ExerciseFamily family,
     List<TrainingSet> today, {
+    required VoidCallback variants,
+    required List<Widget> alsoLogged,
     required int pending,
     required VoidCallback open,
     required bool common,
@@ -564,29 +566,21 @@ class NavigationHomeState extends State<NavigationHome>
     bool top = false,
     bool bottom = false,
   }) {
+    final e = family.preferred;
+    final title = exerciseRowTitle(family);
     final custom = options.custom[e.name];
-    final image = equipmentImage(e);
-    final thumbnail = exerciseThumbnail(e.name, widget.figure);
-    Widget illustration = const Icon(Icons.fitness_center);
-    if (custom != null && custom.photo.isNotEmpty) {
-      illustration = FutureBuilder<Directory>(
-        future: localDirectory(),
-        builder: (_, state) => state.hasData
-            ? Image.file(
-                File('${state.requireData.path}/${custom.photo}'),
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Icon(Icons.fitness_center),
-              )
-            : const SizedBox.shrink(),
-      );
-    } else if (thumbnail != null) {
-      illustration = Image.asset(thumbnail, fit: BoxFit.contain);
-    } else if (image != null) {
-      illustration = Image.asset(
-        'assets/equipment-clay/list/$image.webp',
-        fit: BoxFit.contain,
-      );
-    }
+    final illustration = custom != null && custom.photo.isNotEmpty
+        ? FutureBuilder<Directory>(
+            future: localDirectory(),
+            builder: (_, state) => state.hasData
+                ? Image.file(
+                    File('${state.requireData.path}/${custom.photo}'),
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const Icon(Icons.fitness_center),
+                  )
+                : const SizedBox.shrink(),
+          )
+        : ExercisePicture(e, widget.figure, size: common ? 58 : 50);
     const radius = Radius.circular(16);
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -597,7 +591,8 @@ class NavigationHomeState extends State<NavigationHome>
         );
         final stackProgress =
             today.isNotEmpty &&
-            (constraints.maxWidth < 275 ||
+            (family.members.length > 1 ||
+                constraints.maxWidth < 275 ||
                 MediaQuery.textScalerOf(context).scale(14) > 18);
         final progress = FloorExerciseProgress(
           name: e.name,
@@ -618,64 +613,84 @@ class NavigationHomeState extends State<NavigationHome>
               ),
               side: edge,
             ),
-            child: InkWell(
-              onTap: () => train(e.name),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: common ? 80 : 71),
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(9, 7, today.isEmpty ? 12 : 0, 7),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: w * (today.isEmpty ? .2 : .17),
-                        height: common ? 56 : 48,
-                        decoration: c.brightness == Brightness.dark
-                            ? BoxDecoration(
-                                color: const Color(0xffeeeeed),
-                                borderRadius: BorderRadius.circular(12),
-                              )
-                            : null,
-                        child: illustration,
+            child: Column(
+              children: [
+                InkWell(
+                  key: ValueKey(e.name),
+                  onTap: () => train(e.name),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: common ? 80 : 71),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        9,
+                        7,
+                        today.isEmpty ? 12 : 0,
+                        7,
                       ),
-                      SizedBox(width: w * .03),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              e.name,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: common
-                                    ? (w * .044).clamp(14.0, 17.0)
-                                    : 15,
-                              ),
-                            ),
-                            if (today.isNotEmpty) ...[
-                              FloorLastSet(today.first, options),
-                              if (stackProgress) progress,
-                            ] else if (!common)
-                              Text(
-                                exerciseFocus(e)?.label ?? e.region,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: c.onSurfaceVariant,
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: w * .16,
+                            height: common ? 58 : 50,
+                            child: Center(child: illustration),
+                          ),
+                          SizedBox(width: w * .03),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: common
+                                        ? (w * .044).clamp(14.0, 17.0)
+                                        : 15,
+                                  ),
                                 ),
-                              )
-                            else if (previous != null)
-                              previousLine(c, previous),
-                          ],
-                        ),
+                                if (title != e.name)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 3),
+                                    child: exerciseDetail(
+                                      e,
+                                      today.firstOrNull ?? previous,
+                                      options,
+                                      color: c.onSurfaceVariant,
+                                      title: title,
+                                      today: today.isNotEmpty,
+                                    ),
+                                  ),
+                                if (today.isNotEmpty) ...[
+                                  if (title == e.name)
+                                    FloorLastSet(today.first, options),
+                                  if (stackProgress) progress,
+                                ] else if (title == e.name && !common)
+                                  Text(
+                                    exerciseFocus(e)?.label ?? e.region,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: c.onSurfaceVariant,
+                                    ),
+                                  )
+                                else if (title == e.name && previous != null)
+                                  previousLine(c, previous),
+                              ],
+                            ),
+                          ),
+                          if (family.members.length > 1)
+                            VariantButton(family, variants),
+                          if (today.isNotEmpty && !stackProgress)
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: w * .4),
+                              child: progress,
+                            ),
+                        ],
                       ),
-                      if (today.isNotEmpty && !stackProgress)
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: w * .4),
-                          child: progress,
-                        ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
+                ...alsoLogged,
+              ],
             ),
           ),
         );
@@ -684,6 +699,15 @@ class NavigationHomeState extends State<NavigationHome>
   }
 
   Widget previousLine(ColorScheme colors, TrainingSet last) {
+    if (last.measured ||
+        last.bodyweightPullUp ||
+        last.assisted ||
+        last.weightedPullUp) {
+      return Text(
+        '上次 ${last.result(options.weight(last.kg), options.unit)}',
+        style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
+      );
+    }
     final load = last.kg == 0
         ? '无负重'
         : '${perDumbbell(last.exercise) ? '单只 ' : ''}${options.weight(last.kg)} ${options.unit}';
@@ -760,37 +784,123 @@ class NavigationHomeState extends State<NavigationHome>
         return diff != 0 ? diff : rank[a]!.compareTo(rank[b]!);
       });
     }
-    final picks = filtered ? ranked : frequent.take(3).toList();
-    final others = filtered
-        ? <Exercise>[]
-        : ranked.where((e) => !picks.contains(e)).toList();
-    // Rows are newest first, so the first eligible set is the last load used.
-    final previous = <String, TrainingSet>{};
+    // Preserve recommendation order across families. Only saved sets can
+    // change the default movement within a family.
+    final latestSets = <String, TrainingSet>{};
     for (final row in rows) {
-      if (workoutKey(row) == visit?.id || row.time.isAfter(data.now)) continue;
-      previous[row.exercise] ??= row;
+      if (!row.time.isAfter(data.now)) latestSets[row.exercise] ??= row;
     }
+    final groups = groupExercises(
+      filtered ? ranked : frequent,
+      recent: latestSets.keys,
+    );
+    final picks = filtered ? groups : groups.take(3);
+    final others = filtered
+        ? const <ExerciseFamily>[]
+        : groups.skip(3).toList();
+    final logged = data.todayExercises.keys.toSet();
+
+    Future<void> search() async {
+      final choice = await Navigator.push<String>(
+        context,
+        MaterialPageRoute(
+          builder: floorRoute(
+            (_) => ExerciseLibrary(
+              choices: options
+                  .choices(latestSets.keys)
+                  .where(
+                    (e) =>
+                        !available!.contains(e.name) &&
+                        !requiredEquipment(e).any(available.contains),
+                  )
+                  .toList(),
+              planFigure: widget.figure,
+              latest: latestSets,
+              logged: logged,
+              options: options,
+            ),
+          ),
+        ),
+      );
+      if (mounted && choice != null) train(choice);
+    }
+
     final targets = SessionTargets.lookup(widget.log, visit?.id);
     final counts = visit?.counts ?? const <String, int>{};
+    int pending(String name) {
+      final done = counts[name] ?? 0;
+      if (done == 0) return 0;
+      final target = SessionTargets.goalFor(
+        targets,
+        name,
+        data.todayExercises[name]?.firstOrNull,
+      );
+      return target > done ? target - done : 0;
+    }
+
     Widget card(
-      Exercise e, {
+      ExerciseFamily family, {
       bool common = false,
       bool top = false,
       bool bottom = false,
     }) {
+      final e = family.preferred;
       final today = data.todayExercises[e.name] ?? const <TrainingSet>[];
-      final done = counts[e.name] ?? 0;
-      // Finished visits contribute actual sets only. Never carry their gaps forward.
-      final target = done == 0
-          ? 0
-          : SessionTargets.goalFor(targets, e.name, today.firstOrNull);
       return exerciseRow(
-        e,
+        family,
         today,
-        pending: target > done ? target - done : 0,
+        variants: () async {
+          final choice = await chooseVariant(
+            context,
+            family,
+            widget.figure,
+            latest: latestSets,
+            today: logged,
+            options: options,
+          );
+          if (mounted && choice != null) train(choice.name);
+        },
+        // Keep the editor for each movement already logged today one tap away.
+        alsoLogged: [
+          for (final v in family.members)
+            if (v != e && logged.contains(v.name))
+              Padding(
+                padding: const EdgeInsets.only(left: 18, right: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => train(v.name),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(v.name),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Flexible(
+                      child: FloorExerciseProgress(
+                        name: v.name,
+                        done: data.todayExercises[v.name]!.length,
+                        pending: pending(v.name),
+                        open: () => openToday(
+                          context,
+                          rows,
+                          data.now,
+                          onlyExercise: v.name,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+        ],
+        pending: pending(e.name),
         open: () => openToday(context, rows, data.now, onlyExercise: e.name),
         common: common,
-        previous: previous[e.name],
+        previous: latestSets[e.name],
         top: top,
         bottom: bottom,
       );
@@ -815,7 +925,8 @@ class NavigationHomeState extends State<NavigationHome>
         ),
       const SizedBox(height: 3),
       FloorActions(
-        count: filtered ? ranked.length : null,
+        count: filtered ? groups.length : null,
+        onSearch: available == null ? null : search,
         onClear: () => filter({}),
       ),
       if (available == null)
@@ -824,8 +935,7 @@ class NavigationHomeState extends State<NavigationHome>
         const Text('当前条件下没有可推荐的动作。'),
         TextButton(onPressed: editGym, child: const Text('调整可用器械')),
       ],
-      for (final e in picks)
-        KeyedSubtree(key: ValueKey(e.name), child: card(e, common: true)),
+      for (final e in picks) card(e, common: true),
       if (others.isNotEmpty) ...[
         Padding(
           padding: const EdgeInsets.only(top: 4, bottom: 7),

@@ -181,11 +181,19 @@ void main() {
     final now = DateTime.now();
     log.rows = [
       TrainingSet(down, 10, 8, now, workout: 'second'),
-      TrainingSet(pull, 7.125, 9, now, workout: 'first', finished: now),
+      TrainingSet(
+        '负重引体向上',
+        7.125,
+        9,
+        now,
+        workout: 'first',
+        finished: now,
+        exerciseId: 'builtin.503',
+      ),
     ];
     await start(t, pounds: true, scale: 1.5);
     await tap(t, '今日训练');
-    await tap(t, pull);
+    await tap(t, '负重引体向上');
     expect(find.bySemanticsLabel('15.7 lb'), findsOneWidget);
     t.view.viewInsets = const FakeViewPadding(bottom: 255);
     await t.pumpAndSettle();
@@ -198,7 +206,7 @@ void main() {
     expect(log.rows.last.kg, 7.125);
     expect(log.rows.last.reps, 12);
     await add(t, last: true);
-    await exact(t, '重量', '22');
+    await exact(t, '额外负重', '22');
     await tap(t, '补记一组');
     expect(log.rows.first.workout, 'first');
     expect(log.rows.first.finished, now);

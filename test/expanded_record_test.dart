@@ -53,7 +53,10 @@ void main() {
     expect(decoded.rows.map((r) => r.unit), choices.map((e) => e.unit));
     expect(
       loadVolume(decoded.rows),
-      130 * rows.where((r) => !r.measured).length,
+      130 *
+          rows
+              .where((r) => !r.measured && r.kg > 0 && r.exercise != '辅助引体向上')
+              .length,
     );
     for (final r in decoded.rows.where((r) => r.measured)) {
       expect(r.toJson().containsKey('reps'), isFalse);

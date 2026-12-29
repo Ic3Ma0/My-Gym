@@ -18,7 +18,7 @@ void main() {
         home: TrainingPage(
           log: log,
           figure: DemoFigure.male,
-          initialExercise: '引体向上',
+          initialExercise: '俯卧撑',
           options: GymOptions(rest: seconds),
         ),
       ),
@@ -124,7 +124,7 @@ void main() {
     await t.pump();
     expect(rest, findsNothing);
     expect(find.byType(BottomSheet), findsNothing);
-    expect(find.text('引体向上'), findsOneWidget);
+    expect(find.text('俯卧撑'), findsOneWidget);
     expect(find.text('目标 4 组'), findsOneWidget);
     expect(log.rows.single, same(saved));
     expect(saved.finished, isNull);

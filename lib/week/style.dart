@@ -44,11 +44,17 @@ Widget thumbnail(
   double size = 38,
 }) {
   final asset = exerciseThumbnail(name, figure);
+  final fallback = Icon(Icons.fitness_center, size: size * .65);
   return SizedBox.square(
     dimension: size,
     child: asset == null
-        ? Icon(Icons.fitness_center, size: size * .65)
-        : Image.asset(asset, fit: BoxFit.contain, excludeFromSemantics: true),
+        ? fallback
+        : Image.asset(
+            asset,
+            fit: BoxFit.contain,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => fallback,
+          ),
   );
 }
 
@@ -102,7 +108,7 @@ Widget dayTile(
 }) {
   final active = h.days.containsKey(date), enabled = !date.isAfter(h.today);
   final highlight = calendar ? selected : date == h.today;
-  final best = h.bests.containsKey(date);
+  final best = h.recordSummary(date, includeWeight: false);
   return Builder(
     builder: (context) {
       final c = Theme.of(context).colorScheme;
@@ -116,7 +122,8 @@ Widget dayTile(
         button: true,
         enabled: enabled,
         selected: highlight,
-        label: '${dayName(date)}${active ? "，训练日" : ""}${best ? "，重量新高" : ""}',
+        label:
+            '${dayName(date)}${active ? "，训练日" : ""}${best != null ? "，$best" : ""}',
         excludeSemantics: true,
         onTap: enabled ? onTap : null,
         child: Material(
@@ -210,7 +217,7 @@ Widget dayTile(
                     SizedBox(
                       height: 10,
                       child: Center(
-                        child: best
+                        child: best != null
                             ? Icon(
                                 Icons.emoji_events_rounded,
                                 color: gold(context),

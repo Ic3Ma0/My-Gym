@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/exercise_catalog.dart';
 import 'package:forty_five_lb/workout.dart';
 import 'package:forty_five_lb/training_log.dart';
-import 'package:forty_five_lb/gym_equipment.dart';
 
 void main() {
   test('全目录保留原 ID，中文名、原文与上游标识都可检索', () {
