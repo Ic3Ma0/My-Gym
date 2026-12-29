@@ -240,7 +240,7 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.text('L形引体向上').hitTestable(), findsOneWidget);
-    await tap(t, find.byTooltip('关闭'));
+    await tap(t, find.descendant(of: sheet, matching: find.byTooltip('关闭')));
     await t.enterText(find.byType(TextField), '高位下拉机');
     await t.pumpAndSettle();
     expect(find.bySemanticsLabel('高位下拉，5 种练法'), findsOneWidget);

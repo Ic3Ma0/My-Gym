@@ -11,13 +11,11 @@ class FloorRestPanel extends StatefulWidget {
     super.key,
     required this.clock,
     required this.compact,
-    this.inlineTitle,
     required this.onAction,
     required this.onExpired,
   });
   final RestClock clock;
   final bool compact;
-  final String? inlineTitle;
   final ValueChanged<String>? onAction;
   final VoidCallback onExpired;
   @override
@@ -109,33 +107,10 @@ class _FloorRestPanelState extends State<FloorRestPanel> {
       ),
     );
     return Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (widget.inlineTitle case final title?)
-          SizedBox(
-            height: 44,
-            child: Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(flex: 2, child: countdown),
-              ],
-            ),
-          )
-        else
-          countdown,
+        Flexible(child: countdown),
         SizedBox(height: widget.compact ? 4 : 12),
         Row(
           children: [

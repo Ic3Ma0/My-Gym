@@ -179,6 +179,7 @@ class UpdateCard extends StatelessWidget {
     builder: (context, _) {
       final u = update;
       final next = u.next;
+      final light = Theme.of(context).brightness == Brightness.light;
       return Card(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -235,8 +236,10 @@ class UpdateCard extends StatelessWidget {
                     ] else if (next != null && u.expanded)
                       FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xff38393b),
-                          foregroundColor: Colors.white,
+                          backgroundColor: light
+                              ? const Color(0xff38393b)
+                              : null,
+                          foregroundColor: light ? Colors.white : null,
                           minimumSize: const Size(0, 48),
                         ),
                         onPressed: u.busy

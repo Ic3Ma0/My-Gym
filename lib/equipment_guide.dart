@@ -2,10 +2,18 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'gym_equipment.dart' show equipmentArtwork;
+
 const _assets = 'assets/equipment-clay/';
-const _imageSurface = Color(0xffbfc2c7);
 
 typedef _Item = ({String name, String thumb, String image});
+
+Color _imageSurface(BuildContext context) {
+  final colors = Theme.of(context).colorScheme;
+  return colors.brightness == Brightness.dark
+      ? colors.surfaceContainerHigh
+      : const Color(0xffbfc2c7);
+}
 
 Future<Map<String, List<_Item>>> _readCatalog(AssetBundle bundle) async {
   final json = await bundle.loadString('${_assets}manifest.json');
@@ -172,14 +180,10 @@ class _EquipmentCard extends StatelessWidget {
         children: [
           Expanded(
             child: ColoredBox(
-              color: _imageSurface,
+              color: _imageSurface(context),
               child: Padding(
                 padding: const EdgeInsets.all(8),
-                child: Image.asset(
-                  item.thumb,
-                  fit: BoxFit.contain,
-                  excludeFromSemantics: true,
-                ),
+                child: equipmentArtwork(context, item.thumb),
               ),
             ),
           ),
@@ -210,13 +214,13 @@ class _ImagePage extends StatelessWidget {
         children: [
           Expanded(
             child: ColoredBox(
-              color: _imageSurface,
+              color: _imageSurface(context),
               child: InteractiveViewer(
                 maxScale: 4,
-                child: Image.asset(
+                child: equipmentArtwork(
+                  context,
                   item.image,
-                  semanticLabel: '${item.name}大图',
-                  fit: BoxFit.contain,
+                  label: '${item.name}大图',
                 ),
               ),
             ),

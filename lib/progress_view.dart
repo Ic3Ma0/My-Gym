@@ -484,11 +484,9 @@ class _ProgressViewState extends State<ProgressView> {
     final options = widget.options;
     final entry = options.entry(trend.name);
     final id = entry == null ? null : equipmentImage(entry);
-    final asset =
-        (entry?.stableId == null
-            ? null
-            : exerciseThumbnail(trend.name, widget.figure)) ??
-        (id == null ? null : 'assets/equipment-clay/list/$id.webp');
+    final asset = entry?.stableId == null
+        ? null
+        : exerciseThumbnail(trend.name, widget.figure);
     final weight = trend.latest.loadLabel(
       options.weight(trend.weights.last),
       options.unit,
@@ -550,14 +548,13 @@ class _ProgressViewState extends State<ProgressView> {
               children: [
                 SizedBox.square(
                   dimension: compact ? 44 : 54,
-                  child: asset == null
+                  child: asset != null
+                      ? exerciseThumbnailImage(context, asset)
+                      : id == null
                       ? const Icon(Icons.fitness_center)
-                      : Image.asset(
-                          asset,
-                          fit: BoxFit.contain,
-                          excludeFromSemantics: true,
-                          errorBuilder: (_, _, _) =>
-                              const Icon(Icons.fitness_center),
+                      : exerciseThumbnailImage(
+                          context,
+                          'assets/equipment-clay/list/$id.webp',
                         ),
                 ),
                 Expanded(

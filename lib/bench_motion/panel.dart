@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bench_motion.dart';
 import '../bench_preferences.dart';
-import '../exercise_motion.dart';
 import '../figure_picker.dart';
 
 class BenchPanel extends StatefulWidget {
@@ -24,8 +23,8 @@ class BenchPanel extends StatefulWidget {
 }
 
 class _BenchPanelState extends State<BenchPanel> {
-  // Move the same native player onto the root route so a paused pose,
-  // speed and bench angle survive both transitions.
+  // Move the same native player onto the root route so a paused pose
+  // and playback speed survive both transitions.
   final player = GlobalKey();
   bool fullscreen = false;
 
@@ -109,14 +108,9 @@ class _BenchPanelState extends State<BenchPanel> {
   Widget ready() => LayoutBuilder(
     builder: (context, bounds) {
       final demo = widget.preferences != null;
-      // Reserve room for the angle slider on adjustable presses.
-      final motion = exerciseMotions[widget.name];
-      final extra = motion?.demoAngle != null && motion?.equipment == 'bar'
-          ? MediaQuery.textScalerOf(context).scale(14) + 10
-          : 0.0;
       // The title and goal picker need 48 and 56 dp. Keep the playback
       // controls separate even when the user expands a short viewport.
-      final available = bounds.maxHeight - 48 - 56 - extra;
+      final available = bounds.maxHeight - 48 - 56;
       final height = available.clamp(100.0, 320.0);
       final hideDemo =
           collapsed == true || (!manuallyToggled && available < 100);

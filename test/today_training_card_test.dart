@@ -212,6 +212,9 @@ void main() {
     expect(find.byKey(const ValueKey('当前动作-$a')), findsOneWidget);
     await t.tap(find.byTooltip('关闭'));
     await t.pumpAndSettle();
+    expect(log.rows.single.exercise, a);
+    expect(find.text(a), findsNothing);
+    await tap(t, '跳过休息');
     expect(find.text(a), findsOneWidget);
   });
 

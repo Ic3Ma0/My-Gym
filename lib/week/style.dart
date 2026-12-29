@@ -9,7 +9,7 @@ import '../pose_demo.dart';
 
 Color gold(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
-    ? const Color(0xffd6bb87)
+    ? Theme.of(context).colorScheme.tertiary
     : const Color(0xff896421);
 
 const heading = TextStyle(fontSize: 17, fontWeight: FontWeight.w700);
@@ -49,12 +49,7 @@ Widget thumbnail(
     dimension: size,
     child: asset == null
         ? fallback
-        : Image.asset(
-            asset,
-            fit: BoxFit.contain,
-            excludeFromSemantics: true,
-            errorBuilder: (_, _, _) => fallback,
-          ),
+        : exerciseThumbnailImage(context, asset, fallback: fallback),
   );
 }
 

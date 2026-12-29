@@ -174,12 +174,20 @@ final class RestNotification {
   private func fallback(_ current: RestState) {
     center.getNotificationSettings { settings in
       guard settings.authorizationStatus != .authorized || settings.alertSetting != .enabled else { return }
+      // This in-app button sits above Flutter. Respect the app's explicit
+      // appearance even when the device is using the opposite theme.
+      let appearance = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
+        .first.flatMap { try? String(contentsOf: $0.appendingPathComponent("appearance.txt"), encoding: .utf8) }
       DispatchQueue.main.async {
         guard UIApplication.shared.applicationState == .active,
               self.state?.id == current.id, current.canExtend(at: RestState.now),
               let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return }
         var config = UIButton.Configuration.filled()
-        config.baseBackgroundColor = UIColor(white: 0.17, alpha: 1)
+        config.baseBackgroundColor = UIColor { traits in
+          let dark = appearance == "dark" || (appearance == "system" && traits.userInterfaceStyle == .dark)
+          return dark ? UIColor(red: 98/255, green: 108/255, blue: 121/255, alpha: 1)
+                      : UIColor(white: 0.17, alpha: 1)
+        }
         config.baseForegroundColor = .white
         config.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 18, bottom: 10, trailing: 18)
         let button = UIButton(configuration: config)

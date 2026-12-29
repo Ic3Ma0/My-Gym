@@ -220,8 +220,8 @@ Widget standingTint(bool back, Color color) => ColorFiltered(
   child: Image.asset(standingImage('relief', back), fit: BoxFit.fill),
 );
 
-class _StandingClip extends CustomClipper<Path> {
-  const _StandingClip(this.half);
+class StandingClip extends CustomClipper<Path> {
+  const StandingClip(this.half);
   final Path half;
   @override
   Path getClip(Size size) {
@@ -237,7 +237,7 @@ class _StandingClip extends CustomClipper<Path> {
   }
 
   @override
-  bool shouldReclip(_StandingClip old) => old.half != half;
+  bool shouldReclip(StandingClip old) => old.half != half;
 }
 
 // Coordinates follow the transparent silhouette of the packaged front/back renders.
@@ -274,7 +274,7 @@ class BodyMap extends StatelessWidget {
       else
         for (final entry in standingPaths(back).entries)
           ClipPath(
-            clipper: _StandingClip(entry.value),
+            clipper: StandingClip(entry.value),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               excludeFromSemantics: true,
@@ -330,9 +330,9 @@ class BodyMap extends StatelessWidget {
                           for (final m in Muscle.values)
                             if (!summary || (counts[m] ?? 0) > 0)
                               ClipPath(
-                                clipper: _MuscleClip(m, back, figure),
+                                clipper: MuscleClip(m, back, figure),
                                 child: ColorFiltered(
-                                  colorFilter: _light(
+                                  colorFilter: clayTint(
                                     summary
                                         ? Theme.of(context).colorScheme.primary
                                         : balanceColor(m, counts[m] ?? 0),
@@ -353,13 +353,13 @@ class BodyMap extends StatelessWidget {
 }
 
 // Tint the luminance of the original clay, retaining the lighting and texture.
-ColorFilter _light(Color c) => ColorFilter.matrix([
+ColorFilter clayTint(Color c, {double offset = 56}) => ColorFilter.matrix([
   for (final channel in [c.r, c.g, c.b]) ...[
     channel * 3.0,
     0.0,
     0.0,
     0.0,
-    channel * 56,
+    channel * offset,
   ],
   0,
   0,
@@ -368,8 +368,8 @@ ColorFilter _light(Color c) => ColorFilter.matrix([
   0,
 ]);
 
-class _MuscleClip extends CustomClipper<Path> {
-  const _MuscleClip(this.m, this.back, this.figure);
+class MuscleClip extends CustomClipper<Path> {
+  const MuscleClip(this.m, this.back, this.figure);
   final Muscle m;
   final bool back;
   final DemoFigure figure;
@@ -460,6 +460,6 @@ class _MuscleClip extends CustomClipper<Path> {
   }
 
   @override
-  bool shouldReclip(_MuscleClip old) =>
+  bool shouldReclip(MuscleClip old) =>
       m != old.m || back != old.back || figure != old.figure;
 }

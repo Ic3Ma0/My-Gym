@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'appearance.dart';
 import 'app_update.dart';
+import 'design_system.dart';
 import 'figure_picker.dart';
+import 'floor_header_type.dart';
 import 'training_effects.dart';
 import 'rest_motion_picker.dart';
 
@@ -121,27 +123,119 @@ class ProfilePage extends StatelessWidget {
   );
 }
 
-class ProfileButton extends StatelessWidget {
+class ProfileButton extends StatefulWidget {
   const ProfileButton(this.open, {super.key});
   final VoidCallback open;
 
   @override
+  State<ProfileButton> createState() => _ProfileButtonState();
+}
+
+class _ProfileButtonState extends State<ProfileButton> {
+  static const target = Size.square(46);
+  final states = WidgetStatesController();
+
+  @override
+  void dispose() {
+    states.dispose();
+    super.dispose();
+  }
+
+  void showAppearance() {
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      sheetAnimationStyle: GymDesign.sheetMotion(context),
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: AppearancePicker(onSelected: () => Navigator.pop(sheet)),
+        ),
+      ),
+    );
+  }
+
+  Widget face(BuildContext context, Set<WidgetState> active, Widget? icon) {
+    final colors = Theme.of(context).colorScheme;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final side = MediaQuery.sizeOf(context).width < 374 ? 31.0 : 34.0;
+    final pressed = active.contains(WidgetState.pressed);
+    final focus = active.contains(WidgetState.focused);
+    final hover = active.contains(WidgetState.hovered);
+    return AnimatedContainer(
+      width: side,
+      height: side,
+      duration: reduce || pressed ? Duration.zero : GymDesign.response,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: pressed ? colors.selectedFill : colors.surfaceContainer,
+        border: Border.all(
+          color: pressed || focus
+              ? colors.tertiary
+              : hover
+              ? colors.outline
+              : colors.outlineVariant,
+          width: focus ? 2 : 1,
+        ),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: AnimatedRotation(
+        duration: reduce ? Duration.zero : GymDesign.response,
+        turns: pressed && !reduce ? 1 / 16 : 0,
+        curve: Curves.easeOutCubic,
+        child: IconTheme.merge(
+          data: IconThemeData(
+            color: pressed ? colors.tertiary : colors.onSurface,
+          ),
+          child: icon!,
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final hasAppearance =
+        context.getInheritedWidgetOfExactType<Appearance>() != null;
     return Tooltip(
       message: '个人中心',
-      child: IconButton(
-        onPressed: open,
-        style: IconButton.styleFrom(
-          minimumSize: const Size.square(46),
-          fixedSize: const Size.square(46),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: EdgeInsets.zero,
-          foregroundColor: Theme.of(context).colorScheme.onSurface,
-        ),
-        icon: const Icon(
-          Icons.settings_outlined,
-          size: 23,
-          semanticLabel: '设置',
+      triggerMode: TooltipTriggerMode.manual,
+      // The scroll view can defer tap recognition. Paint contact immediately,
+      // but leave activation and gesture cancellation to the button.
+      child: Listener(
+        onPointerDown: (_) => states.update(WidgetState.pressed, true),
+        onPointerMove: (event) {
+          if (!target.contains(event.localPosition)) {
+            states.update(WidgetState.pressed, false);
+          }
+        },
+        onPointerCancel: (_) => states.update(WidgetState.pressed, false),
+        onPointerUp: (_) => states.update(WidgetState.pressed, false),
+        child: IconButton(
+          statesController: states,
+          onPressed: () {
+            if (ModalRoute.of(context)?.isCurrent != false) widget.open();
+          },
+          onLongPress: hasAppearance ? showAppearance : null,
+          style: ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(target),
+            fixedSize: const WidgetStatePropertyAll(target),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+            foregroundBuilder: face,
+          ),
+          icon: Semantics(
+            onLongPressHint: hasAppearance ? '切换外观' : null,
+            child: const Icon(
+              Icons.settings_rounded,
+              size: 21,
+              semanticLabel: '设置',
+            ),
+          ),
         ),
       ),
     );

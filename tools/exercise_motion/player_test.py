@@ -22,7 +22,7 @@ with sync_playwright() as runtime:
         assert page.evaluate('messages') == ['load','ready'], name
         result = page.evaluate("""()=>{
           const run=(t,play,slow)=>{
-            updateBench(angle,play,2,.2,1.8,false,slow);
+            updateBench(play,2,.2,1.8,false,slow);
             step(t);
             return phase;
           };
@@ -33,10 +33,10 @@ with sync_playwright() as runtime:
           const paused=run(170,false,false);
           canvas.dispatchEvent(new Event('webglcontextlost'));
           closeBench();
-          return [fast,slow,stopped,paused,zoom,closed,model,messages.at(-1)];
+          return [fast,slow,stopped,paused,zoom,incline,closed,model,messages.at(-1)];
         }""")
         fast,slow,stopped,paused,*tail = result
         assert fast>0 and abs(fast-2*slow)<1e-8 and stopped==paused
-        assert tail==[1.8,True,None,'failed'],name
+        assert tail==[1.8,angle or 0,True,None,'failed'],name
         print(name, 'OK')
     browser.close()

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'floor_header_type.dart';
 import 'rest_motion.dart';
 
 class RestMotionPicker extends StatefulWidget {
@@ -88,16 +89,22 @@ class _RestMotionPickerState extends State<RestMotionPicker>
     ),
   );
   Widget tile(RestMotion motion) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
     final active = motion == selected;
-    final color = active ? const Color(0xffedc982) : const Color(0xffd1d2d6);
+    final accent = dark ? colors.tertiary : const Color(0xffedc982);
+    final label = dark ? colors.onSurfaceVariant : const Color(0xffd1d2d6);
+    final selectedFill = dark ? colors.selectedFill : const Color(0xff322c22);
+    final fill = dark ? colors.surfaceContainer : const Color(0xff1b1c20);
+    final edge = dark ? colors.outlineVariant : const Color(0xff36383d);
     return Semantics(
       selected: active,
       button: true,
       child: Material(
-        color: active ? const Color(0xff322c22) : const Color(0xff1b1c20),
+        color: active ? selectedFill : fill,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: active ? color : const Color(0xff36383d)),
+          side: BorderSide(color: active ? accent : edge),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -111,7 +118,7 @@ class _RestMotionPickerState extends State<RestMotionPicker>
                   motion.label,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: color,
+                    color: active ? accent : label,
                     fontSize: 13,
                     fontWeight: active ? FontWeight.w600 : FontWeight.w400,
                   ),
@@ -127,6 +134,7 @@ class _RestMotionPickerState extends State<RestMotionPicker>
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
     const groups = ['训练器械', '力量与体能', '运动节奏'];
     return Scaffold(
       appBar: AppBar(title: const Text('休息动效')),
@@ -143,7 +151,9 @@ class _RestMotionPickerState extends State<RestMotionPicker>
                     children: [
                       DecoratedBox(
                         decoration: BoxDecoration(
-                          color: const Color(0xff2b2d31),
+                          color: dark
+                              ? colors.surfaceContainerHigh
+                              : const Color(0xff2b2d31),
                           borderRadius: BorderRadius.circular(22),
                         ),
                         child: Padding(
@@ -153,17 +163,21 @@ class _RestMotionPickerState extends State<RestMotionPicker>
                             children: [
                               Text(
                                 '组间休息  ·  ${selected!.label}',
-                                style: const TextStyle(
-                                  color: Color(0xfff1f3f6),
+                                style: TextStyle(
+                                  color: dark
+                                      ? colors.onSurface
+                                      : const Color(0xfff1f3f6),
                                   fontSize: 17,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                               preview(selected!),
-                              const Text(
+                              Text(
                                 '平板杠铃卧推 · 已达目标',
                                 style: TextStyle(
-                                  color: Color(0xffd1d2d6),
+                                  color: dark
+                                      ? colors.onSurfaceVariant
+                                      : const Color(0xffd1d2d6),
                                   fontSize: 14,
                                 ),
                               ),

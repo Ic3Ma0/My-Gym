@@ -69,6 +69,23 @@ void main() {
       expect(icons.map((i) => i.focus), FloorFocusStrip.order);
       expect(icons.where((i) => i.selected).single.focus, TrainingFocus.chest);
       final chest = find.widgetWithText(TextButton, '胸部');
+      final selected = t
+          .widgetList<Container>(
+            find.descendant(of: chest, matching: find.byType(Container)),
+          )
+          .map((c) => c.decoration)
+          .whereType<BoxDecoration>()
+          .single;
+      expect(
+        selected.color,
+        narrow ? const Color(0xff362e20) : const Color(0xfffff5df),
+      );
+      expect(
+        t.widget<Text>(find.text('3 组')).style!.color,
+        narrow
+            ? Theme.of(t.element(chest)).colorScheme.tertiary
+            : const Color(0xff755523),
+      );
       expect(
         t.getSemantics(
           find.ancestor(of: chest, matching: find.byType(MergeSemantics)).first,

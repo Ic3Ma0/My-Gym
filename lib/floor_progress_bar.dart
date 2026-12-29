@@ -44,56 +44,53 @@ class _FloorProgressBarState extends State<FloorProgressBar> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 5, 16, 0),
-    child: GestureDetector(
-      onVerticalDragStart: (_) => dy = 0,
-      onVerticalDragUpdate: (d) => dy += d.delta.dy,
-      onVerticalDragEnd: (d) {
-        if (dy < -16 || (d.primaryVelocity ?? 0) < -220) expand();
-      },
-      child: Material(
-        color: const Color(0xff202124),
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: expand,
-          child: Container(
-            height: 46,
-            padding: const EdgeInsets.symmetric(horizontal: 13),
-            child: Row(
-              spacing: 6,
-              children: [
-                const Icon(
-                  Icons.monitor_heart_outlined,
-                  size: 16,
-                  color: Color(0xffebcb89),
-                ),
-                Expanded(
-                  child: FittedBox(
-                    alignment: Alignment.centerLeft,
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      '已练 ${widget.today.count} 组 · ${widget.today.actual.length} 个动作',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+  Widget build(BuildContext context) {
+    final c = context.floorColors;
+    final dark = c.brightness == Brightness.dark;
+    final accent = dark ? c.tertiary : const Color(0xffebcb89);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 5, 16, 0),
+      child: GestureDetector(
+        onVerticalDragStart: (_) => dy = 0,
+        onVerticalDragUpdate: (d) => dy += d.delta.dy,
+        onVerticalDragEnd: (d) {
+          if (dy < -16 || (d.primaryVelocity ?? 0) < -220) expand();
+        },
+        child: Material(
+          color: dark ? c.surfaceContainerHigh : const Color(0xff202124),
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: expand,
+            child: Container(
+              height: 46,
+              padding: const EdgeInsets.symmetric(horizontal: 13),
+              child: Row(
+                spacing: 6,
+                children: [
+                  Icon(Icons.monitor_heart_outlined, size: 16, color: accent),
+                  Expanded(
+                    child: FittedBox(
+                      alignment: Alignment.centerLeft,
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '已练 ${widget.today.count} 组 · ${widget.today.actual.length} 个动作',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: dark ? c.onSurface : Colors.white,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const Icon(
-                  Icons.chevron_right,
-                  size: 16,
-                  color: Color(0xffebcb89),
-                ),
-              ],
+                  Icon(Icons.chevron_right, size: 16, color: accent),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _TodayTotals extends StatelessWidget {
@@ -1036,11 +1033,11 @@ class _FloorEditorState extends State<FloorEditor> {
           SizedBox(
             width: double.infinity,
             child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: c.brightness == Brightness.dark
-                    ? const Color(0xff404145)
-                    : const Color(0xff202124),
-              ),
+              style: c.brightness == Brightness.dark
+                  ? null
+                  : FilledButton.styleFrom(
+                      backgroundColor: const Color(0xff202124),
+                    ),
               onPressed: savingPlan ? null : () => close(finish: true),
               child: FittedBox(
                 child: Text(
@@ -1168,20 +1165,7 @@ class _FloorEditorState extends State<FloorEditor> {
         Row(
           children: [
             if (asset != null)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: ColoredBox(
-                  color: c.brightness == Brightness.dark
-                      ? const Color(0xffeeeeed)
-                      : Colors.transparent,
-                  child: Image.asset(
-                    asset,
-                    width: 44,
-                    height: 44,
-                    excludeFromSemantics: true,
-                  ),
-                ),
-              ),
+              exerciseThumbnailImage(context, asset, width: 44, height: 44),
             const SizedBox(width: 8),
             Expanded(
               child: Text(

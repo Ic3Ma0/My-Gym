@@ -448,9 +448,12 @@ class _TodaySetEditorState extends State<TodaySetEditor> {
                   : FilledButton.styleFrom(
                       backgroundColor:
                           context.floorColors.brightness == Brightness.dark
-                          ? const Color(0xff404145)
+                          ? null
                           : const Color(0xff202124),
-                      foregroundColor: Colors.white,
+                      foregroundColor:
+                          context.floorColors.brightness == Brightness.dark
+                          ? null
+                          : Colors.white,
                       minimumSize: const Size(48, 50),
                       textStyle: const TextStyle(
                         fontSize: 18,

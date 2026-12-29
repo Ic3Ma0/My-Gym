@@ -4,7 +4,7 @@ const { pathToFileURL } = require('node:url');
 const assert = require('node:assert/strict');
 
 async function measure(sex) {
-  startMotion('selectorized-overhead-press-machine',sex,0,false,0xd6bb87);
+  startMotion('selectorized-overhead-press-machine',sex,false,0xd6bb87);
   while (!ready) {
     if (closed) throw Error('load failed');
     await new Promise(resolve => setTimeout(resolve,20));

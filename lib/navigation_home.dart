@@ -355,6 +355,7 @@ class NavigationHomeState extends State<NavigationHome>
     );
   }
 
+  final searchSession = ExerciseSearchSession();
   final trainingKey = GlobalKey<TrainingPageState>();
   FloorTrainingSession? draft;
   // Visiting a Home challenge before the first set must not replace the
@@ -381,6 +382,8 @@ class NavigationHomeState extends State<NavigationHome>
     setState(() {
       training = TrainingPage(
         key: trainingKey,
+        searchSession: searchSession,
+        excluded: excluded,
         historyUndo: historyUndo,
         log: widget.log,
         figure: widget.figure,
@@ -805,16 +808,10 @@ class NavigationHomeState extends State<NavigationHome>
         context,
         MaterialPageRoute(
           builder: floorRoute(
-            (_) => ExerciseLibrary(
-              choices: options
-                  .choices(latestSets.keys)
-                  .where(
-                    (e) =>
-                        !available!.contains(e.name) &&
-                        !requiredEquipment(e).any(available.contains),
-                  )
-                  .toList(),
-              planFigure: widget.figure,
+            (_) => ExerciseLibrary.training(
+              session: searchSession,
+              excluded: available!,
+              figure: widget.figure,
               latest: latestSets,
               logged: logged,
               options: options,
@@ -1083,10 +1080,10 @@ class NavigationHomeState extends State<NavigationHome>
                                       equipmentImage(e),
                                 }.whereType<String>().take(4))
                                   Expanded(
-                                    child: Image.asset(
+                                    child: equipmentArtwork(
+                                      context,
                                       'assets/equipment-clay/list/$id.webp',
                                       height: 50,
-                                      fit: BoxFit.contain,
                                     ),
                                   ),
                               ],
@@ -1110,6 +1107,7 @@ class NavigationHomeState extends State<NavigationHome>
                   context,
                   MaterialPageRoute(
                     builder: (_) => ExerciseLibrary.guides(
+                      session: searchSession,
                       figure: editedFigure ?? widget.figure,
                     ),
                   ),
@@ -1316,7 +1314,10 @@ class _HomeHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final heading = PageHeading(title);
-    final date = HomeDate(now);
+    final date = Padding(
+      padding: const EdgeInsetsDirectional.only(end: 6),
+      child: HomeDate(now),
+    );
     final settings = ProfileButton(openProfile);
     if (MediaQuery.textScalerOf(context).scale(14) > 14) {
       return HeaderWrap(

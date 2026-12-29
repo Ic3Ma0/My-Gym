@@ -69,7 +69,7 @@ const wanted=filter?new Set(fs.readFileSync(filter,'utf8').trim().split(/\s+/)):
    try {
      const result=await p.evaluate(async code=>{
        const i=code.lastIndexOf('-'),id=code.slice(0,i),figure=code.slice(i+1);
-       startMotion(id,figure,0,false,0xd6bb87);
+       startMotion(id,figure,false,0xd6bb87);
        const begin=performance.now();
        while(!ready && !closed && performance.now()-begin<15000)await new Promise(r=>setTimeout(r,10));
        if(!ready||current!==id)throw Error('load');

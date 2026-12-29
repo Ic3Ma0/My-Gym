@@ -1,15 +1,15 @@
 # My Gym 动作覆盖
 
-55 项，男版 36 项、女版 40 项使用 B。34 个组合保留原演示。可调凳角为 0° 至 45°，每格 5°。序号按 guides.json，性别例外见 exceptions.txt。
+55 项，男版 36 项、女版 40 项使用 B。34 个组合保留原演示。卧推按动作使用固定的平板或上斜片段。序号按 guides.json，性别例外见 exceptions.txt。
 
 B 表示使用新播放器。旧 3D 或 GIF 表示沿用相同性别的原演示。下方列出 28 个原审查提示和本轮全部自由重量片段的逐项复核。
 
 | # | 动作 | B 片段 | 男 | 女 | 器械、姿势与回退原因 | 高亮区域（按上游顺序） |
 |---|---|---|---|---|---|---|
 | 1 | 平板杠铃卧推 | barbell-bench-press | B | B | 正握杠铃、平凳和卧推架，固定 0° | Chest、Front Delts、Triceps |
-| 2 | 上斜杠铃卧推 | barbell-incline-bench-press | B | B | 正握杠铃、上斜架，默认 30° 可调 | Chest、Front Delts、Triceps |
-| 3 | 平板哑铃卧推 | dumbbell-bench-press | B | B | 双哑铃、平凳，默认 0° 可调 | Chest、Front Delts、Triceps |
-| 4 | 上斜哑铃卧推 | dumbbell-incline-bench-press | B | B | 双哑铃、上斜凳，默认 30° 可调 | Chest、Front Delts、Triceps |
+| 2 | 上斜杠铃卧推 | barbell-incline-bench-press | B | B | 正握杠铃、上斜架，固定 30° | Chest、Front Delts、Triceps |
+| 3 | 平板哑铃卧推 | dumbbell-bench-press | B | B | 双哑铃、平凳，固定 0° | Chest、Front Delts、Triceps |
+| 4 | 上斜哑铃卧推 | dumbbell-incline-bench-press | B | B | 双哑铃、上斜凳，固定 30° | Chest、Front Delts、Triceps |
 | 5 | 坐姿器械推胸 | machine-chest-press | GIF | GIF | 双臂推胸机，男上臂、女前臂与机架相交 | Chest、Front Delts、Triceps |
 | 6 | 上斜器械推胸 | incline-machine-chest-press | B | B | 上斜双臂推胸机 | Chest、Front Delts、Triceps |
 | 7 | 蝴蝶机夹胸 | machine-pec-fly | B | B | 坐姿蝴蝶机 | Chest、Front Delts |

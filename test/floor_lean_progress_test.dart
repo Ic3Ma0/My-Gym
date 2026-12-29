@@ -57,10 +57,13 @@ void main() {
           matching: find.byType(ClipRRect),
         );
         expect(find.text('目标 $n 组'), findsOneWidget);
-        expect(
-          t.getSize(find.byTooltip('减一组')).shortestSide,
-          greaterThanOrEqualTo(48),
-        );
+        for (final label in ['减一组', '加一组']) {
+          final button = find.ancestor(
+            of: find.byTooltip(label),
+            matching: find.byType(IconButton),
+          );
+          expect(t.getSize(button).shortestSide, greaterThanOrEqualTo(48));
+        }
         expect(bars, findsNWidgets(n));
         for (int i = 1; i < n; i++) {
           expect(
@@ -92,6 +95,10 @@ void main() {
       await t.ensureVisible(picker);
       await t.tapAt(t.getRect(picker).centerRight - const Offset(4, 0));
       await t.pumpAndSettle();
+      check(4);
+      await t.tapAt(t.getRect(picker).centerLeft + const Offset(4, 0));
+      await t.pumpAndSettle();
+      check(3);
       expect(find.byType(BottomSheet), findsNothing);
       final bar = find.bySemanticsLabel(RegExp('本场已完成 .*，目标 .* 组'));
       await t.ensureVisible(bar);

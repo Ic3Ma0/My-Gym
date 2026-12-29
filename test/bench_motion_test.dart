@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:forty_five_lb/bench_motion.dart';
+import 'package:forty_five_lb/bench_motion/panel.dart';
 import 'package:forty_five_lb/bench_preferences.dart';
 import 'package:forty_five_lb/bench_motion/wheel.dart';
 import 'package:forty_five_lb/figure_picker.dart';
@@ -18,12 +19,49 @@ import 'floor_e_motion_test.dart' show deleteLatestSetAndClose;
 
 const flat = '平板哑铃卧推', incline = '上斜哑铃卧推';
 
+class _ExpandedDemo extends BenchPreferences {
+  @override
+  Future<bool> read() async => false;
+}
+
 void main() {
-  test('卧推按具体动作区分可调与固定凳角', () {
-    expect(benchAngle(flat), 0);
-    expect(benchAngle(incline), 30);
-    for (final name in ['卧推', '平板杠铃卧推', '上斜器械推胸']) {
-      expect(benchAngle(name), isNull);
+  test('平板和上斜分别使用对应器械和形象的固定演示', () {
+    for (final figure in DemoFigure.values) {
+      expect(motionClip(flat, figure), 'dumbbell-bench-press');
+      expect(motionClip(incline, figure), 'dumbbell-incline-bench-press');
+      expect(motionClip('平板杠铃卧推', figure), 'barbell-bench-press');
+      expect(motionClip('上斜杠铃卧推', figure), 'barbell-incline-bench-press');
+      expect(motionClip('上斜器械推胸', figure), 'incline-machine-chest-press');
+      expect(motionClip('卧推', figure), isNull);
+    }
+  });
+
+  testWidgets('短屏四种卧推演示高度一致，不预留调角空间或自动收起', (t) async {
+    for (final name in [flat, incline, '平板杠铃卧推', '上斜杠铃卧推']) {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 320,
+              height: 216,
+              child: BenchPanel(
+                key: ValueKey(name),
+                preferences: _ExpandedDemo(),
+                name: name,
+                figure: DemoFigure.male,
+                controls: const SizedBox(height: 56),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final demo = t.widget<BenchMotion>(find.byType(BenchMotion));
+      expect(demo.canvasHeight, 112);
+      expect(demo.name, name);
+      expect(find.byTooltip('收起演示'), findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
+      expect(find.bySemanticsLabel('演示凳角'), findsNothing);
     }
   });
   test('重建偏好对象恢复最后折叠状态，训练数据保持独立', () async {

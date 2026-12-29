@@ -101,7 +101,9 @@ class SetValueStepper extends StatelessWidget {
           disabledBackgroundColor: compact
               ? Colors.transparent
               : colors.surfaceContainerHigh,
-          disabledForegroundColor: colors.outlineVariant,
+          disabledForegroundColor: colors.brightness == Brightness.dark
+              ? colors.onSurface.withValues(alpha: .42)
+              : colors.outlineVariant,
         ),
         tooltip: '${add ? '增加' : '减少'}$label',
         onPressed: enabled && next.isFinite && next != value
