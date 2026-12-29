@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'floor_header_type.dart';
+
 enum DemoFigure {
   male('男性形象', 'body'),
   female('女性形象', 'female-body');
@@ -42,21 +44,27 @@ class _FigurePickerState extends State<FigurePicker> {
   Widget card(DemoFigure figure) {
     final active = choice == figure;
     final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    final image = Image.asset(
+      back ? figure.back : figure.front,
+      fit: BoxFit.contain,
+      excludeFromSemantics: true,
+    );
     return Expanded(
       child: Semantics(
         selected: active,
         button: true,
         child: Material(
           color: active
-              ? Theme.of(context).colorScheme.surfaceContainerHigh
-              : Theme.of(context).colorScheme.surfaceContainer,
+              ? (dark ? colors.selectedFill : colors.surfaceContainerHigh)
+              : colors.surfaceContainer,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
             side: BorderSide(
               width: 2,
               color: active
-                  ? colors.primary
-                  : Theme.of(context).colorScheme.outlineVariant,
+                  ? (dark ? focusBorder : colors.primary)
+                  : colors.outlineVariant,
             ),
           ),
           clipBehavior: Clip.antiAlias,
@@ -74,16 +82,26 @@ class _FigurePickerState extends State<FigurePicker> {
                     width: double.infinity,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: colors.outlineVariant,
+                        color: dark
+                            ? colors.surfaceContainerHigh
+                            : colors.outlineVariant,
                         borderRadius: BorderRadius.all(Radius.circular(10)),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Image.asset(
-                          back ? figure.back : figure.front,
-                          fit: BoxFit.contain,
-                          excludeFromSemantics: true,
-                        ),
+                        // The source figures are near black. Preserve their
+                        // shading while lifting the shadows above the panel.
+                        child: dark
+                            ? ColorFiltered(
+                                colorFilter: const ColorFilter.matrix([
+                                  3, 0, 0, 0, 50, // red
+                                  0, 3, 0, 0, 50, // green
+                                  0, 0, 3, 0, 50, // blue
+                                  0, 0, 0, 1, 0, // alpha
+                                ]),
+                                child: image,
+                              )
+                            : image,
                       ),
                     ),
                   ),
@@ -98,7 +116,7 @@ class _FigurePickerState extends State<FigurePicker> {
                             ? Icons.check_circle
                             : Icons.radio_button_unchecked,
                         color: active
-                            ? colors.primary
+                            ? (dark ? colors.tertiary : colors.primary)
                             : colors.onSurfaceVariant,
                         size: 18,
                       ),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'exercise_catalog.dart';
 import 'figure_picker.dart';
+import 'floor_header_type.dart';
 import 'pose_demo.dart';
 import 'training_log.dart';
 import 'workout.dart';
@@ -92,27 +93,25 @@ class ExercisePicture extends StatelessWidget {
       dimension: size,
       child: path == null
           ? fallback
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                color: c.brightness == Brightness.dark
-                    ? const Color(0xffeeeeed)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Image.asset(
-                path,
-                fit: BoxFit.contain,
-                cacheWidth: cacheWidth,
-                excludeFromSemantics: true,
-                errorBuilder: (_, _, _) => fallback,
-              ),
+          : exerciseThumbnailImage(
+              context,
+              path,
+              cacheWidth: cacheWidth,
+              fallback: fallback,
             ),
     );
   }
 }
 
 class VariantButton extends StatelessWidget {
-  const VariantButton(this.family, this.onTap, {super.key, this.expanded});
+  const VariantButton(
+    this.family,
+    this.onTap, {
+    super.key,
+    this.expanded,
+    this.compact = false,
+  });
+  final bool compact;
   final ExerciseFamily family;
   final VoidCallback onTap;
   final bool? expanded;
@@ -136,16 +135,20 @@ class VariantButton extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(12),
           child: SizedBox(
-            width: 62,
+            width: compact ? 54 : 62,
             height: 48,
             child: Center(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: c.tertiary.withValues(alpha: .09),
+                  color: compact
+                      ? c.selectedFill
+                      : c.tertiary.withValues(alpha: .09),
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 7, 3, 7),
+                  padding: compact
+                      ? const EdgeInsets.symmetric(horizontal: 7, vertical: 5)
+                      : const EdgeInsets.fromLTRB(8, 7, 3, 7),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(
@@ -156,18 +159,19 @@ class VariantButton extends StatelessWidget {
                           style: TextStyle(
                             color: c.tertiary,
                             fontWeight: FontWeight.w600,
-                            fontSize: 13,
+                            fontSize: compact ? 12 : 13,
                           ),
                         ),
-                        Icon(
-                          switch (expanded) {
-                            true => Icons.keyboard_arrow_up_rounded,
-                            false => Icons.keyboard_arrow_down_rounded,
-                            null => Icons.chevron_right_rounded,
-                          },
-                          size: 17,
-                          color: c.tertiary,
-                        ),
+                        if (!compact)
+                          Icon(
+                            switch (expanded) {
+                              true => Icons.keyboard_arrow_up_rounded,
+                              false => Icons.keyboard_arrow_down_rounded,
+                              null => Icons.chevron_right_rounded,
+                            },
+                            size: 17,
+                            color: c.tertiary,
+                          ),
                       ],
                     ),
                   ),
@@ -254,14 +258,14 @@ Future<Exercise?> chooseVariant(
                       shape: RoundedRectangleBorder(
                         side: BorderSide(
                           color: selected
-                              ? const Color(0xffd9b05a)
+                              ? (dark ? focusBorder : const Color(0xffd9b05a))
                               : Colors.transparent,
                         ),
                         borderRadius: BorderRadius.circular(16),
                       ),
                       color: selected
                           ? (dark
-                                ? const Color(0xff383328)
+                                ? colors.selectedFill
                                 : const Color(0xfffff5db))
                           : Colors.transparent,
                       child: InkWell(
@@ -302,7 +306,9 @@ Future<Exercise?> chooseVariant(
                                 size: 21,
                                 color: selected
                                     ? colors.tertiary
-                                    : colors.outlineVariant,
+                                    : (dark
+                                          ? colors.outline
+                                          : colors.outlineVariant),
                               ),
                             ],
                           ),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'design_system.dart';
 import 'exercise_catalog.dart';
 import 'figure_picker.dart';
+import 'floor_header_type.dart';
 import 'floor_theme.dart';
 import 'exercise_variants.dart';
 
@@ -185,6 +186,7 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
   Widget row(Exercise e, {Widget? more, String? extra}) {
     final locked = widget.logged.contains(e.name);
     final chosen = locked || selected.contains(e.name);
+    final colors = context.floorColors;
     void toggle() {
       FocusScope.of(context).unfocus();
       setState(() {
@@ -202,8 +204,10 @@ class _PlannedExercisePickerState extends State<PlannedExercisePicker> {
             ? Duration.zero
             : GymDesign.response,
         color: chosen && !locked
-            ? context.floorColors.surfaceContainerHigh
-            : context.floorColors.surfaceContainerLow,
+            ? (colors.brightness == Brightness.dark
+                  ? colors.selectedFill
+                  : colors.surfaceContainerHigh)
+            : colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

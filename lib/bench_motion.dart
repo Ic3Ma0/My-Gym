@@ -14,8 +14,6 @@ import 'expanded_motion.dart';
 import 'exercise_catalog.dart';
 import 'pose_demo.dart';
 
-int? benchAngle(String name) => exerciseMotions[name]?.demoAngle;
-
 String? motionClip(String name, DemoFigure figure) {
   final extra = expandedMotion[sourceName(name)];
   if (extra != null) {
@@ -68,7 +66,6 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
           'rdl' => 1.02,
           _ => .56,
         };
-  late double degrees = (benchAngle(widget.name) ?? 0).toDouble();
   Color? surface;
   bool light = false;
   bool reducedMotion = false;
@@ -181,7 +178,7 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
               try {
                 if (clip case final id?) {
                   await w.runJavaScript(
-                    "startMotion('$id','${widget.figure.name}',$degrees,$running,${gold.toARGB32() & 0xffffff})",
+                    "startMotion('$id','${widget.figure.name}',$running,${gold.toARGB32() & 0xffffff})",
                   );
                   return;
                 }
@@ -192,7 +189,7 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
                 );
                 if (web == w) {
                   await w.runJavaScript(
-                    "(()=>{$mesh\nstartBench(vertices,indices,$degrees,$running,$light,'${motion.family}','${motion.equipment}')})()",
+                    "(()=>{$mesh\nstartBench(vertices,indices,${motion.inclineDegrees},$running,$light,'${motion.family}','${motion.equipment}')})()",
                   );
                 }
               } catch (_) {
@@ -221,7 +218,7 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
     if (w == null || !ready) return;
     try {
       await w.runJavaScript(
-        'updateBench($degrees,$running,$yaw,$pitch,$zoom,$light,$slow)',
+        'updateBench($running,$yaw,$pitch,$zoom,$light,$slow)',
       );
     } catch (_) {
       if (web == w) fallback();
@@ -234,7 +231,6 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
     if (oldWidget.name != widget.name || oldWidget.figure != widget.figure) {
       release();
       failed = legacy = false;
-      degrees = (benchAngle(widget.name) ?? 0).toDouble();
       yaw = initialYaw;
       pitch = initialPitch;
       zoom = 1;
@@ -251,7 +247,6 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
 
   void reset() {
     setState(() {
-      degrees = (benchAngle(widget.name) ?? 0).toDouble();
       yaw = initialYaw;
       slow = false;
       pitch = initialPitch;
@@ -269,7 +264,7 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
           height: widget.canvasHeight ?? 200,
           child: asset == null
               ? const Center(child: Text('当前形象暂无演示'))
-              : Image.asset(asset, fit: BoxFit.contain),
+              : exerciseThumbnailImage(context, asset),
         );
       }
       return PoseDemo(
@@ -385,86 +380,9 @@ class _BenchMotionState extends State<BenchMotion> with WidgetsBindingObserver {
           Expanded(child: canvas)
         else
           SizedBox(height: height, child: canvas),
-        if (benchAngle(widget.name) != null)
-          Row(
-            children: [
-              if (widget.fullscreen) const SizedBox(width: 16),
-              Text(
-                '凳角',
-                style: TextStyle(color: context.floorColors.onSurfaceVariant),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 0,
-                    thumbShape: SliderComponentShape.noThumb,
-                    overlayShape: SliderComponentShape.noOverlay,
-                    tickMarkShape: SliderTickMarkShape.noTickMark,
-                    showValueIndicator: ShowValueIndicator.never,
-                  ),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          for (var n = 0; n <= 18; n++)
-                            Container(
-                              width: n * 2.5 == degrees ? 2.5 : 1,
-                              height: n * 2.5 == degrees
-                                  ? 18
-                                  : n.isEven
-                                  ? 11
-                                  : 6,
-                              color: n * 2.5 == degrees
-                                  ? context.accentGold
-                                  : context.floorColors.outline.withValues(
-                                      alpha: .6,
-                                    ),
-                            ),
-                        ],
-                      ),
-                      Semantics(
-                        label: '演示凳角',
-                        child: SizedBox(
-                          height: 46,
-                          child: Slider(
-                            value: degrees,
-                            max: 45,
-                            divisions: 9,
-                            padding: EdgeInsets.zero,
-                            semanticFormatterCallback: (v) => '${v.round()}°',
-                            onChanged: (v) {
-                              setState(() => degrees = v.roundToDouble());
-                              send();
-                            },
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: 64,
-                child: Text(
-                  '${degrees.round()}°',
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  textAlign: TextAlign.end,
-                ),
-              ),
-              if (widget.fullscreen) const SizedBox(width: 16),
-            ],
-          ),
         if (!widget.compact)
           Text(
-            benchAngle(widget.name) == null
-                ? '拖动旋转 · 双指缩放 · 点倍速慢放'
-                : '拖动旋转 · 双指缩放 · 调角仅供演示',
+            '拖动旋转 · 双指缩放 · 点倍速慢放',
             style: TextStyle(
               color: context.floorColors.onSurfaceVariant,
               fontSize: 12,

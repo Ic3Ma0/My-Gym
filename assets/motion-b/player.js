@@ -1,7 +1,7 @@
 'use strict';
 const canvas = document.querySelector('canvas');
 const urls = new Map(), scripts = new Map();
-let player, base, sex, current, requested, closed = false;
+let player, current, sex, observer, ready = false, closed = false;
 let playing, yaw, pitch, zoom, slow;
 function fail() {
   if (!closed) Bench.postMessage('failed');
@@ -80,55 +80,19 @@ function continuousShoulder(skin) {
     start = end;
   });
 }
-let observer;
-function clipFor(degrees) {
-  if (!['dumbbell-bench-press','dumbbell-incline-bench-press','barbell-incline-bench-press'].includes(base)) return base;
-  const kind = base.split('-')[0];
-  if (degrees === 0) return kind + '-bench-press';
-  if (degrees === 30) return kind + '-incline-bench-press';
-  return kind + '-press-' + degrees;
-}
-// Serialize angle changes so a slow file cannot replace the last chosen pose.
-let loading = false;
-async function switchClip() {
-  if (loading || closed) return;
-  loading = true;
-  try {
-    while (!closed && current !== requested) {
-      const id = requested, [shares, files] = clips[id + '-' + sex];
-      await Promise.all(files.map(loadFile));
-      if (closed || id !== requested) continue;
-      const phase = player.frames ? player.frame / player.frames : 0;
-      await player.load(id, sex, shares);
-      if (closed) return;
-      continuousShoulder(player.loaded.skin);
-      player.controls.autoRotate = false;
-      current = id;
-      player.seek(phase * player.frames);
-      applyView();
-      player.renderer.render(player.scene, player.camera);
-      if (!ready) {
-        ready = true;
-        Bench.postMessage('ready');
-      }
-    }
-  } catch (_) { fail(); }
-  finally { loading = false; }
-}
-let ready = false;
-function updateBench(degrees, play, azimuth, elevation, scale, light, half) {
+function updateBench(play, azimuth, elevation, scale, light, half) {
   playing = play;
   yaw = azimuth;
   pitch = elevation;
   zoom = scale;
   slow = half;
-  requested = clipFor(degrees);
   applyView();
-  if (current !== requested) switchClip();
 }
-function startMotion(id, figure, degrees, play, gold) {
-  if (closed) return;
-  base = id;
+
+// Each exercise has its own authored pose. Only the camera and playback
+// change while this WebView is open.
+async function startMotion(id, figure, play, gold) {
+  if (closed || player) return;
   sex = figure;
   player = new Motion.ExercisePlayer(canvas, {data:'data', accent:gold});
   player.controls.enabled = false;
@@ -136,6 +100,21 @@ function startMotion(id, figure, degrees, play, gold) {
   // Register after the engine so resize computes home before we restore zoom.
   observer = new ResizeObserver(applyView);
   observer.observe(canvas);
-  updateBench(degrees, play, 0, 0, 1, false, false);
+  updateBench(play, 0, 0, 1, false, false);
+  try {
+    const [shares, files] = clips[id + '-' + sex];
+    await Promise.all(files.map(loadFile));
+    if (closed) return;
+    await player.load(id, sex, shares);
+    if (closed) return;
+    continuousShoulder(player.loaded.skin);
+    player.controls.autoRotate = false;
+    current = id;
+    player.seek(0);
+    applyView();
+    player.renderer.render(player.scene, player.camera);
+    ready = true;
+    Bench.postMessage('ready');
+  } catch (_) { fail(); }
 }
 Bench.postMessage('load');

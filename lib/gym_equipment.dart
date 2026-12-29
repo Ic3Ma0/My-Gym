@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import 'exercise_catalog.dart';
+import 'floor_theme.dart';
 import 'local_directory.dart';
 import 'workout.dart';
 
@@ -68,6 +69,22 @@ final gymItemImages = {
   '杠铃架': 'squat-rack',
   '单杠': 'pull-up-bar',
 };
+
+Image equipmentArtwork(
+  BuildContext context,
+  String asset, {
+  String? label,
+  double? height,
+  BoxFit? fit = BoxFit.contain,
+}) => Image.asset(
+  asset,
+  height: height,
+  fit: fit,
+  semanticLabel: label,
+  excludeFromSemantics: label == null,
+  color: context.trainingImageTint,
+  colorBlendMode: BlendMode.srcATop,
+);
 
 String? equipmentImage(Exercise e) =>
     gymItemImages[requiredEquipment(e).firstOrNull];
@@ -174,7 +191,11 @@ class _GymEquipmentPageState extends State<GymEquipmentPage> {
                     width: 46,
                     child: id == null
                         ? const Icon(Icons.fitness_center_outlined)
-                        : Image.asset('assets/equipment-clay/list/$id.webp'),
+                        : equipmentArtwork(
+                            context,
+                            'assets/equipment-clay/list/$id.webp',
+                            fit: null,
+                          ),
                   );
                 },
               ),

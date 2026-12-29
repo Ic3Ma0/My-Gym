@@ -13,7 +13,7 @@ const gear={
  for(const [name,id] of Object.entries(gear)){
    await p.goto(pathToFileURL(path.resolve(process.argv[2],'index.html')).href);
    const img=await p.evaluate(async ([id,name])=>{
-     startMotion(id,'male',0,false,0xd6bb87);
+     startMotion(id,'male',false,0xd6bb87);
      while(!ready && !closed)await new Promise(r=>setTimeout(r,15));
      if(!ready)throw Error(id);
      const {group,body,props}=player.loaded;

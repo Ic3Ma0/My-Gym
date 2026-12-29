@@ -48,15 +48,27 @@ void main() {
     expect(guides['平板杠铃卧推']?.sourceId, '0025');
     expect(guides.containsKey(legacyBench), isFalse);
   });
-  testWidgets('指导页侧栏与搜索、器械取交集，速记选择器不使用侧栏', (t) async {
+  testWidgets('图鉴部位与搜索、器械取交集，指导与速记共用筛选', (t) async {
     expect(originalCatalog.every((e) => guideCategory(e) != null), isTrue);
     await t.pumpWidget(
       const MaterialApp(home: ExerciseLibrary.guides(figure: DemoFigure.male)),
     );
     expect(find.text('全部部位'), findsNothing);
     expect(find.text('平板杠铃卧推'), findsOneWidget);
-    for (final item in GuideCategory.values) {
-      expect(find.text(item.label), findsOneWidget);
+    for (final label in [
+      '胸部',
+      '背部',
+      '腿部',
+      '臀部',
+      '肩部',
+      '二头',
+      '三头',
+      '核心',
+      '前臂',
+      '颈部',
+      '有氧',
+    ]) {
+      expect(find.text(label), findsOneWidget);
     }
     Future<void> tap(String label) async {
       await t.ensureVisible(find.text(label));
@@ -65,7 +77,7 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    await tap('臀');
+    await tap('臀部');
     expect(find.text('杠铃臀推'), findsOneWidget);
     expect(find.text('坐姿腿屈伸'), findsNothing);
     await tap('二头');
@@ -73,8 +85,13 @@ void main() {
     await tap('三头');
     expect(find.text('绳索下压'), findsOneWidget);
     expect(find.text('杠铃弯举'), findsNothing);
-    await tap('全部器械');
-    await tap('哑铃');
+    await t.tap(find.bySemanticsLabel('筛选器械'));
+    await t.pumpAndSettle();
+    expect(find.text('全部器械'), findsOneWidget);
+    await t.tap(find.widgetWithText(TextButton, '哑铃'));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(FilledButton));
+    await t.pumpAndSettle();
     expect(find.text('绳索下压'), findsNothing);
     expect(find.text('哑铃过顶臂屈伸'), findsOneWidget);
     await t.enterText(find.byType(TextField), '卧推');
@@ -92,8 +109,9 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    expect(find.text('全部部位'), findsOneWidget);
-    expect(find.text('二头'), findsNothing);
+    expect(find.text('全部'), findsOneWidget);
+    expect(find.text('二头'), findsOneWidget);
+    expect(find.text('动作图鉴'), findsOneWidget);
   });
   test('每个内置动作都包含男女各一套可解码的多帧循环 GIF', () async {
     final assets = (await AssetManifest.loadFromAssetBundle(rootBundle))

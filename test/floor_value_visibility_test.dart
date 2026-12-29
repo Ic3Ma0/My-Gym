@@ -114,6 +114,9 @@ void main() {
           expect(log.rows.single.summary, '20 kg × 9 次');
           expect(find.byType(FloorRestPanel), findsOneWidget);
           expect(find.byTooltip('跳过休息').hitTestable(), findsOneWidget);
+          expect(find.text(name), findsNothing);
+          expect(find.text('上一组'), findsNothing);
+          expect(find.text('20 kg × 9 次'), findsNothing);
           check(2, 20, 9);
           await t.tap(find.byTooltip('增加重量'));
           await t.pumpAndSettle();
@@ -123,8 +126,10 @@ void main() {
           await t.tap(find.byTooltip('减少次数'));
           await t.pumpAndSettle();
           check(2, 25, 7);
+          expect(find.text('20 kg × 9 次'), findsNothing);
           await t.tap(find.text('第 2 组'));
           await t.pumpAndSettle();
+          expect(find.text('25 kg × 7 次'), findsNothing);
           expect(log.rows.map((s) => s.summary), [
             '25 kg × 7 次',
             '20 kg × 9 次',

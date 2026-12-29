@@ -71,8 +71,8 @@ class _ExerciseGuideState extends State<ExerciseGuide> {
     final interactive =
         motionClip(e.name, widget.figure) != null ||
         motionClips.containsKey(e.name) ||
-        exerciseMotions.containsKey(e.name) &&
-            (widget.figure == DemoFigure.male || benchAngle(e.name) != null);
+        (widget.figure == DemoFigure.male &&
+            exerciseMotions.containsKey(e.name));
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('动作指导')),

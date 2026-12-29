@@ -1,7 +1,10 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forty_five_lb/appearance.dart';
+import 'package:forty_five_lb/floor_header_type.dart';
+import 'package:forty_five_lb/floor_theme.dart';
 import 'package:forty_five_lb/main.dart';
 import 'package:forty_five_lb/profile.dart';
 import 'package:forty_five_lb/training_log.dart';
@@ -19,6 +22,41 @@ class _Preferences extends AppearanceStore {
 }
 
 void main() {
+  test('深色底板、弹层、按钮和提示保持炭灰层次与文字对比度', () {
+    final theme = FloorTheme.theme(Brightness.dark);
+    final colors = theme.colorScheme;
+    expect(colors.surface, const Color(0xff17191c));
+    expect(theme.scaffoldBackgroundColor, colors.surface);
+    expect(theme.appBarTheme.backgroundColor, colors.surface);
+    expect(theme.navigationBarTheme.backgroundColor, colors.surface);
+    expect(colors.surfaceContainer, const Color(0xff22252a));
+    expect(theme.cardTheme.color, colors.surfaceContainer);
+    expect(
+      theme.bottomSheetTheme.modalBackgroundColor,
+      colors.surfaceContainer,
+    );
+    expect(colors.surfaceContainerHigh, const Color(0xff30343a));
+    expect(theme.snackBarTheme.backgroundColor, colors.surfaceContainerHigh);
+    expect(colors.tertiary, const Color(0xffdfc18b));
+    final button = theme.filledButtonTheme.style!;
+    final fill = button.backgroundColor!.resolve({})!;
+    expect(fill, const Color(0xff626c79));
+    expect(
+      button.backgroundColor!.resolve({WidgetState.disabled}),
+      isNot(fill),
+    );
+    void readable(Color ink, Color background) {
+      final ratio =
+          (ink.computeLuminance() + .05) /
+          (background.computeLuminance() + .05);
+      expect(ratio, greaterThanOrEqualTo(4.5));
+    }
+
+    readable(button.foregroundColor!.resolve({})!, fill);
+    readable(colors.onSurfaceVariant, colors.surfaceContainerHigh);
+    readable(colors.tertiary, const Color(0xff362e20));
+  });
+
   test('缺少偏好、旧值无效均默认浅色，重启后读取独立设置', () async {
     final dir = await Directory.systemTemp.createTemp('gym-mode-');
     addTearDown(() => dir.delete(recursive: true));
@@ -48,6 +86,139 @@ void main() {
     if (!home) expect(find.bySemanticsLabel('个人中心'), findsNothing);
   }
 
+  for (final reduce in [false, true]) {
+    testWidgets('设置按下立即高亮，移出或取消即还原，减少动画=$reduce', (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: reduce);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await t.pumpWidget(
+        TrainingApp(
+          initialMode: reduce ? ThemeMode.dark : ThemeMode.light,
+          appearanceStore: _Preferences(),
+          log: MemoryLog(),
+          gymStore: MemoryGym(),
+          figureStore: MemoryFigureStore(),
+        ),
+      );
+      await t.pumpAndSettle();
+      final gear = find.byTooltip('个人中心');
+      final colors = Theme.of(t.element(gear)).colorScheme;
+      final bounds = t.getRect(gear);
+      final face = find.descendant(
+        of: gear,
+        matching: find.byType(AnimatedContainer),
+      );
+      final rotation = find.descendant(
+        of: gear,
+        matching: find.byType(AnimatedRotation),
+      );
+      Color? fill() =>
+          (t.widget<AnimatedContainer>(face).decoration as BoxDecoration).color;
+      expect(fill(), colors.surfaceContainer);
+      for (final drag in [false, true]) {
+        final touch = await t.startGesture(bounds.center);
+        await t.pump();
+        expect(fill(), colors.selectedFill);
+        expect(t.getRect(gear), bounds);
+        expect(
+          t.widget<AnimatedRotation>(rotation).turns,
+          reduce ? 0 : isPositive,
+        );
+        if (drag) {
+          await t.pump(const Duration(milliseconds: 160));
+          await touch.moveBy(const Offset(-80, 0));
+          await t.pumpAndSettle();
+          expect(fill(), colors.surfaceContainer);
+          await touch.up();
+        } else {
+          await touch.cancel();
+        }
+        await t.pumpAndSettle();
+        expect(fill(), colors.surfaceContainer);
+        expect(t.widget<AnimatedRotation>(rotation).turns, 0);
+        expect(find.byType(AppearancePicker), findsNothing);
+        checkProfile(true);
+      }
+      await t.tap(gear);
+      await t.tapAt(bounds.center);
+      await t.pumpAndSettle();
+      expect(find.text('我的健身房'), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      checkProfile(true);
+      final icon = find.byIcon(Icons.settings_rounded);
+      final focus = Focus.of(t.element(icon));
+      for (var i = 0; i < 8 && !focus.hasFocus; i++) {
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.pumpAndSettle();
+      }
+      expect(t.getSemantics(icon), isSemantics(isFocused: true));
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(find.text('我的健身房'), findsOneWidget);
+    });
+  }
+
+  testWidgets('小屏大字长按设置切换外观，取消不写入，选择与个人中心同步', (t) async {
+    await t.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    t.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final prefs = _Preferences();
+    await t.pumpWidget(
+      TrainingApp(
+        appearanceStore: prefs,
+        log: MemoryLog(),
+        gymStore: MemoryGym(),
+        figureStore: MemoryFigureStore(),
+      ),
+    );
+    await t.pumpAndSettle();
+    final gear = find.byTooltip('个人中心');
+    Future<void> quickSettings() async {
+      await t.longPress(gear);
+      await t.pumpAndSettle();
+      expect(find.text('外观'), findsOneWidget);
+      expect(find.text('我的健身房'), findsNothing);
+    }
+
+    await quickSettings();
+    await t.tapAt(const Offset(20, 20));
+    await t.pumpAndSettle();
+    expect(prefs.mode, ThemeMode.light);
+    for (final option in {
+      '深色': ThemeMode.dark,
+      '跟随系统': ThemeMode.system,
+      '浅色': ThemeMode.light,
+    }.entries) {
+      await quickSettings();
+      await tap(t, find.text(option.key));
+      expect(prefs.mode, option.value);
+      expect(find.byType(AppearancePicker), findsNothing);
+      checkProfile(true);
+    }
+    await quickSettings();
+    await tap(t, find.text('深色'));
+    await tap(t, gear);
+    await t.scrollUntilVisible(
+      find.text('深色'),
+      230,
+      scrollable: find.byType(Scrollable).first,
+    );
+    final chip = find.widgetWithText(ChoiceChip, '深色');
+    expect(t.widget<ChoiceChip>(chip).selected, isTrue);
+    await tap(t, find.text('浅色'));
+    expect(prefs.mode, ThemeMode.light);
+    expect(find.text('外观'), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    await quickSettings();
+    expect(
+      t.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '浅色')).selected,
+      isTrue,
+    );
+  });
+
   testWidgets('深色系统下默认浅色，五页共用，显式选择锁定，跟随即时响应', (t) async {
     final platform = t.platformDispatcher;
     platform.platformBrightnessTestValue = Brightness.dark;
@@ -62,8 +233,20 @@ void main() {
     );
     await t.pumpWidget(app());
     await t.pumpAndSettle();
-    Brightness current() =>
-        Theme.of(t.element(find.byType(Scaffold).first)).brightness;
+    Brightness current() {
+      final theme = Theme.of(t.element(find.byType(Scaffold).first));
+      final dark = theme.brightness == Brightness.dark;
+      expect(
+        theme.scaffoldBackgroundColor,
+        dark ? const Color(0xff17191c) : const Color(0xfff5f6f8),
+      );
+      expect(
+        theme.cardTheme.color,
+        dark ? const Color(0xff22252a) : Colors.white,
+      );
+      return theme.brightness;
+    }
+
     for (final name in ['Home', 'Floor', 'Week', 'Progress']) {
       await tap(t, find.text(name));
       checkProfile(name == 'Home');
@@ -80,6 +263,10 @@ void main() {
     await t.pumpWidget(app());
     await t.pumpAndSettle();
     expect(current(), Brightness.dark);
+    for (final name in ['Floor', 'Week', 'Progress', 'Home']) {
+      await tap(t, find.text(name));
+      expect(current(), Brightness.dark);
+    }
     await tap(t, find.byTooltip('个人中心'));
     await tap(t, find.text('跟随系统'));
     expect(current(), Brightness.light);

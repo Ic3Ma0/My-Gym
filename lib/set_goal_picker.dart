@@ -9,11 +9,13 @@ class SetGoalPicker extends StatefulWidget {
     super.key,
     required this.goal,
     required this.completed,
+    required this.resting,
     required this.onChanged,
     required this.summary,
   });
   final Widget Function(int) summary;
   final int goal, completed;
+  final bool resting;
   final ValueChanged<int>? onChanged;
   @override
   State<SetGoalPicker> createState() => _SetGoalPickerState();
@@ -50,11 +52,18 @@ class _SetGoalPickerState extends State<SetGoalPicker> {
     final enabled = widget.onChanged != null;
     final target = preview ?? base;
     final colors = Theme.of(context).colorScheme;
+    // The rest panel scales the entire row. Keep the padded hit area at 48
+    // logical pixels while reducing just the two visible circles and icons.
+    final size = Size.square(widget.resting ? 36 : 48);
     Widget button(String label, IconData icon, int delta, bool allowed) =>
         IconButton.filledTonal(
           tooltip: label,
           style: IconButton.styleFrom(
-            fixedSize: const Size.square(48),
+            minimumSize: size,
+            fixedSize: size,
+            iconSize: widget.resting ? 18 : null,
+            tapTargetSize: MaterialTapTargetSize.padded,
+            visualDensity: VisualDensity.standard,
             backgroundColor: colors.surfaceContainerHigh,
             foregroundColor: colors.onSurface,
           ),

@@ -304,66 +304,70 @@ class HistoryUndoBar extends StatelessWidget {
   final VoidCallback? onUndo;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      MediaQuery.sizeOf(context).width <= 360 ? 9 : 14,
-      6,
-      MediaQuery.sizeOf(context).width <= 360 ? 9 : 14,
-      12,
-    ),
-    child: Material(
-      color: Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xff36383d)
-          : const Color(0xff191a1c),
-      borderRadius: BorderRadius.circular(13),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 50),
-        child: Row(
-          children: [
-            const SizedBox(width: 13),
-            Expanded(
-              child: Semantics(
-                liveRegion: true,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${entry.visitTime} 场次',
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        MediaQuery.sizeOf(context).width <= 360 ? 9 : 14,
+        6,
+        MediaQuery.sizeOf(context).width <= 360 ? 9 : 14,
+        12,
+      ),
+      child: Material(
+        color: dark ? colors.surfaceContainerHigh : const Color(0xff191a1c),
+        borderRadius: BorderRadius.circular(13),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 50),
+          child: Row(
+            children: [
+              const SizedBox(width: 13),
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${entry.visitTime} 场次',
+                          style: TextStyle(
+                            color: dark
+                                ? colors.onSurfaceVariant
+                                : Colors.white70,
+                            fontSize: 12,
+                          ),
                         ),
-                      ),
-                      Text(
-                        entry.label,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
+                        Text(
+                          entry.label,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: dark ? colors.onSurface : Colors.white,
+                            fontSize: 14,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            TextButton(
-              onPressed: onUndo,
-              child: const Text(
-                '撤销',
-                style: TextStyle(
-                  color: Color(0xfff2d69d),
-                  fontWeight: FontWeight.w700,
+              TextButton(
+                onPressed: onUndo,
+                child: Text(
+                  '撤销',
+                  style: TextStyle(
+                    color: dark ? colors.tertiary : const Color(0xfff2d69d),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

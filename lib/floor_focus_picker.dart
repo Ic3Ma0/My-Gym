@@ -172,16 +172,10 @@ class _FloorFocusPickerState extends State<FloorFocusPicker> {
             child: FilledButton(
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                backgroundColor: light
-                    ? const Color(0xff202328)
-                    : const Color(0xff45474c),
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: light
-                    ? const Color(0xff595f69)
-                    : const Color(0xff333538),
-                disabledForegroundColor: light
-                    ? const Color(0xfff1f2f5)
-                    : const Color(0xff989aa1),
+                backgroundColor: light ? const Color(0xff202328) : null,
+                foregroundColor: light ? Colors.white : null,
+                disabledBackgroundColor: light ? const Color(0xff595f69) : null,
+                disabledForegroundColor: light ? const Color(0xfff1f2f5) : null,
               ),
               onPressed: saving || draft.isEmpty ? null : apply,
               child: Text(
@@ -303,16 +297,16 @@ class _FocusButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
     final reduce = MediaQuery.disableAnimationsOf(context);
-    // Only the page strip uses the overview palette. The sheet shows counts.
     final strip = count == null;
+    final lightSheet = !strip && c.brightness == Brightness.light;
     final label = switch (focus) {
       TrainingFocus.core => '腹部',
       TrainingFocus.triceps || TrainingFocus.biceps => focus.label,
       _ => '${focus.label}部',
     };
-    final ink = active && !strip ? const Color(0xff38220d) : c.onSurface;
-    final fill = strip ? c.selectedFill : const Color(0xfffff5df);
-    final edge = strip ? focusBorder : const Color(0xffd5a32b);
+    final ink = active && lightSheet ? const Color(0xff38220d) : c.onSurface;
+    final fill = lightSheet ? const Color(0xfffff5df) : c.selectedFill;
+    final edge = lightSheet ? const Color(0xffd5a32b) : focusBorder;
     return MergeSemantics(
       child: Semantics(
         selected: active,
@@ -371,7 +365,7 @@ class _FocusButton extends StatelessWidget {
                       height: 1.25,
                       fontWeight: FontWeight.w400,
                       color: active
-                          ? const Color(0xff755523)
+                          ? (lightSheet ? const Color(0xff755523) : c.tertiary)
                           : c.onSurfaceVariant,
                     ),
                   ),

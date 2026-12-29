@@ -10,7 +10,9 @@ import 'motion_clips.dart';
 import 'bench_motion.dart';
 import 'bench_preferences.dart';
 import 'brand_theme.dart';
+import 'design_system.dart';
 import 'exercise_catalog.dart';
+import 'exercise_library.dart';
 import 'exercise_guide.dart';
 import 'figure_picker.dart';
 import 'floor_theme.dart';
@@ -44,6 +46,8 @@ class TrainingPage extends StatefulWidget {
     this.plan,
     this.historyUndo,
     this.showNavigation = false,
+    this.searchSession,
+    this.excluded = const {},
     this.options = const GymOptions(),
   });
   final VoidCallback? onChooseNext;
@@ -53,6 +57,8 @@ class TrainingPage extends StatefulWidget {
   final void Function(int? tab, bool finished)? onLeave;
   final ValueChanged<List<TrainingSet>>? onHistory;
   final bool showNavigation;
+  final ExerciseSearchSession? searchSession;
+  final Set<String>? excluded;
   final GymOptions options;
   final DemoFigure figure;
   final String initialExercise;
@@ -155,6 +161,44 @@ class TrainingPageState extends State<TrainingPage>
       widget.onLeave!(tab, finished);
     } else {
       Navigator.pop(context, tab);
+    }
+  }
+
+  late final searchSession = widget.searchSession ?? ExerciseSearchSession();
+
+  Future<void> changeExercise() async {
+    final excluded = widget.excluded;
+    if (writing || loading || readFailed || excluded == null) return;
+    final latest = <String, TrainingSet>{};
+    final now = widget.currentTime();
+    for (final row in sets) {
+      if (!row.time.isAfter(now)) latest[row.exercise] ??= row;
+    }
+    final picker = ExerciseLibrary.training(
+      figure: figure,
+      options: options,
+      session: searchSession,
+      excluded: excluded,
+      latest: latest,
+      inTraining: true,
+      logged: {
+        for (final row in sets)
+          if (row.workout == workoutId) row.exercise,
+      },
+    );
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      enableDrag: false,
+      showDragHandle: false,
+      backgroundColor: Colors.transparent,
+      sheetAnimationStyle: GymDesign.sheetMotion(context),
+      builder: (_) => picker,
+    );
+    // Keep the live workout, rest timer and any draft when closing or reselecting.
+    if (mounted && !writing && chosen != null && chosen != exercise) {
+      select(chosen);
     }
   }
 
@@ -938,6 +982,12 @@ class TrainingPageState extends State<TrainingPage>
                 ),
               ),
         actions: [
+          if (!loading && !readFailed && widget.excluded != null)
+            IconButton(
+              tooltip: '换动作',
+              onPressed: writing ? null : changeExercise,
+              icon: const Icon(Icons.search_rounded),
+            ),
           if (selectedEntry case final entry? when entry.equipment != "自定义")
             TextButton(
               onPressed: writing

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'brand_theme.dart';
+import 'floor_header_type.dart';
 
 /// Floor routes share the application palette, including open sheets.
 class FloorTheme extends StatelessWidget {
@@ -10,12 +11,13 @@ class FloorTheme extends StatelessWidget {
 
   static ThemeData _theme(Brightness brightness) {
     final light = brightness == Brightness.light;
-    final surface = light ? const Color(0xfff5f6f8) : Colors.black;
-    final text = light ? const Color(0xff18191b) : const Color(0xfff5f5f6);
-    final subtle = light ? const Color(0xff565960) : const Color(0xffc3c4c8);
-    final card = light ? Colors.white : const Color(0xff1c1c1e);
-    final raised = light ? const Color(0xffe8e9ec) : const Color(0xff2c2c2e);
-    final line = light ? const Color(0xffd6d8dd) : const Color(0xff343436);
+    final surface = light ? const Color(0xfff5f6f8) : const Color(0xff17191c);
+    final text = light ? const Color(0xff18191b) : const Color(0xfff1f1f2);
+    final subtle = light ? const Color(0xff565960) : const Color(0xffaeb3bb);
+    final card = light ? Colors.white : const Color(0xff22252a);
+    final raised = light ? const Color(0xffe8e9ec) : const Color(0xff30343a);
+    final line = light ? const Color(0xffd6d8dd) : const Color(0xff363a40);
+    final accent = light ? const Color(0xff87641d) : const Color(0xffdfc18b);
     final scheme =
         ColorScheme.fromSeed(
           seedColor: text,
@@ -30,8 +32,11 @@ class FloorTheme extends StatelessWidget {
           onSecondary: surface,
           secondaryContainer: raised,
           onSecondaryContainer: text,
-          tertiary: light ? const Color(0xff87641d) : gold,
+          tertiary: accent,
+          onTertiary: light ? null : surface,
           surface: surface,
+          surfaceDim: light ? null : surface,
+          surfaceBright: light ? null : line,
           onSurface: text,
           onSurfaceVariant: subtle,
           surfaceTint: Colors.transparent,
@@ -39,7 +44,7 @@ class FloorTheme extends StatelessWidget {
           surfaceContainerLow: card,
           surfaceContainer: card,
           surfaceContainerHigh: raised,
-          surfaceContainerHighest: light ? line : const Color(0xff3a3a3c),
+          surfaceContainerHighest: line,
           outlineVariant: line,
           outline: subtle,
         );
@@ -68,10 +73,35 @@ class FloorTheme extends StatelessWidget {
         systemOverlayStyle: overlay,
       ),
       dividerColor: line,
+      chipTheme: light
+          ? null
+          : ChipThemeData(
+              backgroundColor: card,
+              selectedColor: scheme.selectedFill,
+              secondarySelectedColor: scheme.selectedFill,
+              checkmarkColor: accent,
+              side: WidgetStateBorderSide.resolveWith(
+                (states) => BorderSide(
+                  color: states.contains(WidgetState.selected)
+                      ? focusBorder
+                      : line,
+                ),
+              ),
+            ),
+      snackBarTheme: light
+          ? null
+          : SnackBarThemeData(
+              backgroundColor: raised,
+              contentTextStyle: TextStyle(color: text, fontSize: 14),
+              actionTextColor: accent,
+              closeIconColor: text,
+            ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: graphite,
+          backgroundColor: light ? graphite : const Color(0xff626c79),
           foregroundColor: bodyWhite,
+          disabledBackgroundColor: light ? null : raised,
+          disabledForegroundColor: light ? null : subtle,
           minimumSize: const Size(48, 48),
           shape: shape,
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
@@ -94,7 +124,7 @@ class FloorTheme extends StatelessWidget {
         dragHandleColor: subtle,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: light ? Colors.transparent : const Color(0xff0d0d0f),
+        backgroundColor: light ? Colors.transparent : surface,
         indicatorColor: Colors.transparent,
         iconTheme: WidgetStatePropertyAll(IconThemeData(color: text, size: 21)),
         labelTextStyle: WidgetStatePropertyAll(
@@ -120,9 +150,14 @@ class FloorTheme extends StatelessWidget {
 
 extension FloorColors on BuildContext {
   ColorScheme get floorColors => Theme.of(this).colorScheme;
+  // Applied with srcATop only to transparent exercise and equipment artwork.
+  Color? get trainingImageTint => floorColors.brightness == Brightness.dark
+      ? const Color(0x40ffffff)
+      : null;
+
   Color get accentGold => floorColors.brightness == Brightness.light
       ? const Color(0xffbd932d)
-      : const Color(0xffdfbe65);
+      : floorColors.tertiary;
 }
 
 WidgetBuilder floorRoute(WidgetBuilder builder) =>

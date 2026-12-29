@@ -290,12 +290,12 @@ class _LiftDetail extends StatelessWidget {
             Row(
               children: [
                 if (thumbnail != null) ...[
-                  Image.asset(
+                  exerciseThumbnailImage(
+                    context,
                     thumbnail,
                     width: 48,
                     height: 40,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const SizedBox(
+                    fallback: const SizedBox(
                       width: 48,
                       height: 40,
                       child: Icon(Icons.fitness_center),

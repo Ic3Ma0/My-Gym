@@ -88,9 +88,28 @@ const _searchAliases = {
   'builtin.001': ['平板卧推'],
 };
 
-final _separators = RegExp(r'[\s·_（）()\-]+');
-final _spaces = RegExp(r'\s+');
-final _chinese = RegExp(r'^[\u4e00-\u9fff]{3,}$');
+// 部位词匹配主练分类，不能把「胸托哑铃划船」里的「胸」当成胸部训练。
+const _partNames = {
+  GuideCategory.chest: {'胸', '胸部', '胸肌'},
+  GuideCategory.back: {'背', '背部', '背肌'},
+  GuideCategory.legs: {'腿', '腿部', '大腿', '臀腿', '腿臀'},
+  GuideCategory.glutes: {'臀', '臀部', '屁股', '臀腿', '腿臀'},
+  GuideCategory.shoulders: {'肩', '肩部', '肩膀'},
+  GuideCategory.biceps: {'二头', '肱二头', '手臂'},
+  GuideCategory.triceps: {'三头', '肱三头', '手臂'},
+  GuideCategory.abs: {'腹', '腹肌', '腹部', '核心'},
+  GuideCategory.forearms: {'前臂'},
+  GuideCategory.neck: {'颈', '颈部', '脖子'},
+  GuideCategory.cardio: {'有氧'},
+};
+final _partWords = _partNames.values.expand((words) => words).toSet();
+
+bool _matchesPart(Exercise e, String word) =>
+    e.region == word || (_partNames[guideCategory(e)]?.contains(word) ?? false);
+
+final _separators = RegExp(r'[\s·•/_（）()、，,+\-]+');
+final _wordBreaks = RegExp(r'[\s·•/、，,+]+');
+final _chinese = RegExp(r'^[\u4e00-\u9fff]{3,21}$');
 String _compact(String input) {
   final text = input.toLowerCase().replaceAll(_separators, '');
   // 自建名称可以只包含符号，这种输入不能当成空搜索。
@@ -116,6 +135,7 @@ List<String> _searchTerms(Exercise e) {
     if (e.details case final details?) details.primaryMuscle,
     ...gear,
     if (gear.contains('绳索')) '龙门架',
+    if (e.equipment.endsWith('机')) '固定器械',
   ].map(_compact).toList();
 }
 
@@ -124,7 +144,7 @@ class _ExerciseQuery {
     : text = _compact(search),
       words = search
           .trim()
-          .split(_spaces)
+          .split(_wordBreaks)
           .map(_compact)
           .where((w) => w.isNotEmpty)
           .toList();
@@ -139,22 +159,35 @@ class _ExerciseQuery {
     // 搜组名时整组同分，例如「高位下拉」沿用上次练法。
     if (_variants[e.stableId]?.title == text) return 8;
     if (name == text) return 9;
+    if (_partWords.contains(text)) {
+      if (_matchesPart(e, text)) return 7;
+      // 自建和未分类的旧动作仍可按原名片段查找。
+      if (e.stableId != null) return 0;
+    }
+    if (words.length > 1 &&
+        words.any((w) => _partWords.contains(w) && !_matchesPart(e, w))) {
+      return 0;
+    }
     if (terms.contains(text)) return 7;
     if (name.contains(text)) return 6;
     if (terms.any((t) => t.contains(text))) return 5;
-    if (words.length > 1 &&
-        words.every((w) => terms.any((t) => t.contains(w)))) {
-      return 4;
-    }
-    // 兼容「卧推杠铃」这类没有分词的反向输入。
-    if (text.length <= name.length && _chinese.hasMatch(text)) {
-      for (var i = 1; i < text.length; i++) {
-        final split = name.indexOf(text.substring(i));
-        if (split >= 0 &&
-            name.contains(text.substring(0, i), split + text.length - i)) {
-          return 2;
+    bool matches(String word) => _partWords.contains(word)
+        ? _matchesPart(e, word)
+        : terms.any((t) => t.contains(word));
+    if (words.length > 1) return words.every(matches) ? 4 : 0;
+    // 无空格的组合（如「卧推杠铃」「哑铃胸」「龙门架夹胸」）也可跨字段。
+    // 只允许部位单字独立成词，避免把任意汉字拼成命中。
+    if (_chinese.hasMatch(text)) {
+      final reached = List.filled(text.length + 1, false)..[0] = true;
+      for (var start = 0; start < text.length; start++) {
+        if (!reached[start]) continue;
+        for (var end = start + 1; end <= text.length; end++) {
+          final word = text.substring(start, end);
+          if (word.length == 1 && !_partWords.contains(word)) continue;
+          if (matches(word)) reached[end] = true;
         }
       }
+      if (reached.last) return 2;
     }
     return 0;
   }
@@ -164,10 +197,14 @@ bool matchesExerciseSearch(Exercise e, String query) =>
     query.isEmpty || _ExerciseQuery(query).score(e) > 0;
 
 /// [choices] 已按部位和可用器械过滤，[recent] 仅传入实际记组的名称，最近在前。
+/// [recentFirst] 让图墙在空搜索时也按最近训练排序，默认保持推荐顺序。
+/// [includeVariants] 保留命中组内的其余可选练法，不影响首选练法的匹配。
 List<ExerciseFamily> groupExercises(
   Iterable<Exercise> choices, {
   String search = '',
   Iterable<String> recent = const [],
+  bool recentFirst = false,
+  bool includeVariants = false,
 }) {
   final query = _ExerciseQuery(search);
   final visits = <String, int>{};
@@ -178,10 +215,11 @@ List<ExerciseFamily> groupExercises(
   final scores = <Exercise, int>{};
   for (final e in choices) {
     final score = query.score(e);
-    if (score == 0) continue;
+    final title = _variants[e.stableId]?.title;
+    if (score == 0 && (!includeVariants || title == null)) continue;
     scores[e] = score;
     // 自建或历史名称可能等于组名，不能按标题把它并入内置组。
-    final key = _variants[e.stableId]?.title ?? e;
+    final key = title ?? e;
     (groups[key] ??= []).add(e);
   }
   int last(Exercise e) =>
@@ -199,6 +237,7 @@ List<ExerciseFamily> groupExercises(
         preferred = e;
       }
     }
+    if (scores[preferred] == 0) continue;
     final title = members.length == 1
         ? preferred.name
         : _variants[preferred.stableId]?.title ?? preferred.name;
@@ -209,7 +248,7 @@ List<ExerciseFamily> groupExercises(
       order: ranked.length,
     ));
   }
-  if (query.text.isNotEmpty) {
+  if (query.text.isNotEmpty || (recentFirst && visits.isNotEmpty)) {
     ranked.sort((a, b) {
       final score = b.score.compareTo(a.score);
       if (score != 0) return score;

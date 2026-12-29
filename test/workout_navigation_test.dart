@@ -129,7 +129,7 @@ void main() {
       );
       await t.pumpAndSettle();
       final dark = mode == ThemeMode.dark;
-      final expected = dark ? const Color(0xff0d0d0f) : Colors.white;
+      final expected = dark ? const Color(0xff17191c) : Colors.white;
       final overlay = SystemChrome.latestStyle!;
       expect(overlay.systemNavigationBarColor, expected);
       expect(overlay.systemNavigationBarContrastEnforced, !dark);
@@ -149,7 +149,7 @@ void main() {
       // Sample beside the destinations and below them in the gesture inset.
       for (final y in [788, 835]) {
         final offset = (size.width.toInt() * y + 4) * 4;
-        expect(rgba.getUint32(offset), dark ? 0x0d0d0fff : 0xffffffff);
+        expect(rgba.getUint32(offset), dark ? 0x17191cff : 0xffffffff);
       }
     });
 
@@ -178,17 +178,22 @@ void main() {
       final bounds = t.getRect(background);
       void checkHome() {
         check(t, 3);
-        final gear = find.byIcon(Icons.settings_outlined);
+        final gear = find.byIcon(Icons.settings_rounded);
         expect(t.getSize(find.byTooltip('个人中心')), const Size.square(46));
         expect(
           t.getSemantics(gear),
-          isSemantics(label: '设置', isButton: true, hasTapAction: true),
+          isSemantics(
+            label: '设置',
+            isButton: true,
+            hasTapAction: true,
+            hasLongPressAction: true,
+          ),
         );
         expect(t.getRect(background), bounds);
         expect(bounds, Rect.fromLTRB(0, 844 - inset - 60, 390, 844));
         final box =
             t.widget<DecoratedBox>(background).decoration as BoxDecoration;
-        expect(box.color, dark ? const Color(0xff0d0d0f) : Colors.white);
+        expect(box.color, dark ? const Color(0xff17191c) : Colors.white);
         expect(box.borderRadius, isNull);
         final border = box.border! as Border;
         expect(border, Border(top: border.top));
@@ -204,7 +209,7 @@ void main() {
           );
           expect(find.text(name).hitTestable(), findsOneWidget);
         }
-        final color = dark ? gold : const Color(0xff87641d);
+        final color = dark ? const Color(0xffdfc18b) : const Color(0xff87641d);
         expect(
           t.getSemantics(find.widgetWithText(NavigationDestination, 'Home')),
           isSemantics(isSelected: true, hasTapAction: true),

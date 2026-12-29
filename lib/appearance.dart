@@ -45,7 +45,9 @@ class Appearance extends InheritedWidget {
 }
 
 class AppearancePicker extends StatelessWidget {
-  const AppearancePicker({super.key});
+  const AppearancePicker({super.key, this.onSelected});
+
+  final VoidCallback? onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +72,10 @@ class AppearancePicker extends StatelessWidget {
                   ChoiceChip(
                     label: Text(item.value),
                     selected: appearance.mode == item.key,
-                    onSelected: (_) => appearance.select(item.key),
+                    onSelected: (_) {
+                      appearance.select(item.key);
+                      onSelected?.call();
+                    },
                   ),
               ],
             ),

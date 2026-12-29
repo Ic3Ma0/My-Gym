@@ -550,7 +550,7 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('截止的 7 天，320 kg')), findsOneWidget);
     final gear = find.byTooltip('个人中心');
     expect(find.byIcon(Icons.person_outline_rounded), findsNothing);
-    expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.settings_rounded), findsOneWidget);
     expect(t.getSize(gear), const Size.square(46));
     expect(t.getCenter(gear).dy, closeTo(t.getCenter(date).dy, .01));
     expect(t.getTopLeft(gear).dx, greaterThanOrEqualTo(t.getTopRight(date).dx));

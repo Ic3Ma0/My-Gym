@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'bench_motion/controls.dart';
 import 'figure_picker.dart';
+import 'floor_theme.dart';
 import 'exercise_catalog.dart';
 import 'expanded_motion.dart';
 
@@ -83,6 +84,27 @@ String? exerciseThumbnail(String name, DemoFigure figure) {
   final prefix = playable ? 'extra' : 'still';
   return '$root/$prefix-${entry.aliases.first}-${figure.name}.webp';
 }
+
+/// Keep the row visible through transparent pixels, including selected rows.
+/// Lift dark plates and handles without tinting the space around them.
+Image exerciseThumbnailImage(
+  BuildContext context,
+  String asset, {
+  double? width,
+  double? height,
+  int? cacheWidth,
+  Widget fallback = const Icon(Icons.fitness_center),
+}) => Image.asset(
+  asset,
+  width: width,
+  height: height,
+  cacheWidth: cacheWidth,
+  fit: BoxFit.contain,
+  color: context.trainingImageTint,
+  colorBlendMode: BlendMode.srcATop,
+  excludeFromSemantics: true,
+  errorBuilder: (_, _, _) => fallback,
+);
 
 String motionAsset(String demo, DemoFigure figure) =>
     'assets/exercise-motion/$demo-${figure.name}.gif';

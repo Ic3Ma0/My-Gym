@@ -9,7 +9,7 @@ const lib = buildSync({
   bundle:true,globalName:'TestMesh',write:false,nodePaths:require.resolve.paths('three'),
 }).outputFiles[0].text;
 async function inspect([id,sex,region]) {
-  startMotion(id,sex,id.includes('incline-bench-press')?30:0,false,0xd6bb87);
+  startMotion(id,sex,false,0xd6bb87);
   while(!ready) {
     if (closed) throw Error('load failed');
     await new Promise(r=>setTimeout(r,20));
@@ -25,7 +25,7 @@ async function inspect([id,sex,region]) {
     }
     return name;
   });
-  if (region==='all' && requested!==id) throw Error(requested+' != '+id);
+  if (region==='all' && current!==id) throw Error(current+' != '+id);
   const match=new RegExp(region==='all'?'.':region);
   // Pinned body-overhead-male topology. Walk from each distal tip
   // along the surface, not through the neighbouring index finger.

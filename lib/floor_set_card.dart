@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'floor_exercise_progress.dart';
 import 'floor_theme.dart';
 import 'floor_swipe_row.dart';
+import 'pose_demo.dart';
 
 class _VerticalSort extends ReorderableDragStartListener {
   const _VerticalSort({
@@ -93,25 +94,11 @@ class FloorSetCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(10),
                               child: SizedBox.square(
                                 dimension: 48,
-                                child: Container(
-                                  margin: EdgeInsets.all(compact ? 6 : 3),
-                                  decoration:
-                                      asset != null &&
-                                          c.brightness == Brightness.dark
-                                      ? BoxDecoration(
-                                          color: const Color(0xffeeeeed),
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                        )
-                                      : null,
+                                child: Padding(
+                                  padding: EdgeInsets.all(compact ? 6 : 3),
                                   child: asset == null
                                       ? const Icon(Icons.fitness_center)
-                                      : Image.asset(
-                                          asset!,
-                                          fit: BoxFit.contain,
-                                          excludeFromSemantics: true,
-                                        ),
+                                      : exerciseThumbnailImage(context, asset!),
                                 ),
                               ),
                             ),

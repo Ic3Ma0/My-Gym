@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'memory_training_stores.dart';
 
 void main() {
-  test('五批按器械区分，平板杠铃固定，三项可调凳角', () {
+  test('回退演示按器械区分，仅两种上斜卧推使用固定上斜姿势', () {
     expect(exerciseMotions.keys.toSet(), {
       '平板哑铃卧推',
       '上斜哑铃卧推',
@@ -30,13 +30,17 @@ void main() {
       '引体向上',
       '辅助引体向上',
     });
-    expect(exerciseMotions.keys.where((n) => benchAngle(n) != null), [
-      '平板哑铃卧推',
-      '上斜哑铃卧推',
-      '上斜杠铃卧推',
-    ]);
-    expect(benchAngle('上斜杠铃卧推'), 30);
-    expect(exerciseMotions['上斜杠铃卧推']!.angle, isNull);
+    expect(
+      {
+        for (final entry in exerciseMotions.entries)
+          if (entry.value.inclineDegrees != 0)
+            entry.key: entry.value.inclineDegrees,
+      },
+      {'上斜哑铃卧推': 30, '上斜杠铃卧推': 30},
+    );
+    expect(exerciseMotions['平板哑铃卧推']!.inclineDegrees, 0);
+    expect(exerciseMotions['平板杠铃卧推']!.inclineDegrees, 0);
+    expect(exerciseMotions['上斜杠铃卧推']!.equipment, 'bar');
     expect(exerciseMotions['曲杆弯举']!.equipment, 'ez');
     expect(exerciseMotions['哑铃侧平举']!.family, 'raise');
     expect(exerciseMotions['平板杠铃卧推']!.equipment, 'bar');

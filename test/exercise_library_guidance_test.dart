@@ -6,6 +6,18 @@ import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/pose_demo.dart';
 
 void main() {
+  Future<void> gear(WidgetTester t, String name) async {
+    await t.tap(find.bySemanticsLabel('筛选器械'));
+    await t.pumpAndSettle();
+    final button = find.widgetWithText(TextButton, name);
+    await t.ensureVisible(button);
+    await t.pumpAndSettle();
+    await t.tap(button);
+    await t.pumpAndSettle();
+    await t.tap(find.byType(FilledButton));
+    await t.pumpAndSettle();
+  }
+
   testWidgets('指导页按形象使用静态图，卧推、别名与器械组合过滤', (t) async {
     for (final figure in DemoFigure.values) {
       await t.pumpWidget(
@@ -48,12 +60,9 @@ void main() {
         await t.pumpAndSettle();
       }
     }
-    await t.tap(find.text('胸'));
+    await t.tap(find.text('胸部'));
     await t.enterText(find.byType(TextField), '卧推');
-    await t.tap(find.byTooltip('筛选器械'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('哑铃'));
-    await t.pumpAndSettle();
+    await gear(t, '哑铃');
     expect(find.text('平板杠铃卧推'), findsNothing);
     expect(find.text('平板哑铃卧推'), findsOneWidget);
     await t.enterText(find.byType(TextField), 'incline dumbbell bench press');
@@ -81,9 +90,11 @@ void main() {
         home: const ExerciseLibrary.guides(figure: DemoFigure.male),
       ),
     );
-    await t.drag(find.text('胸'), const Offset(-550, 0));
+    await t.drag(find.text('胸部'), const Offset(-550, 0));
     await t.pumpAndSettle();
-    await t.tap(find.text('腹'));
+    await t.ensureVisible(find.text('核心'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('核心'));
     await t.pump();
     expect(find.text('卷腹'), findsOneWidget);
     await t.enterText(find.byType(TextField), '卧推');
@@ -91,13 +102,14 @@ void main() {
     await t.tap(find.text('清空筛选'));
     await t.pumpAndSettle();
     expect(find.text('全部').hitTestable(), findsOneWidget);
-    await t.tap(find.byTooltip('筛选器械'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('固定器械'));
-    await t.pumpAndSettle();
+    await gear(t, '固定器械');
     await t.enterText(find.byType(TextField), '坐姿器械臂屈伸');
     await t.pumpAndSettle();
-    expect(t.getSize(find.text('坐姿器械臂屈伸').last).height, greaterThan(50));
+    final title = find.descendant(
+      of: find.byType(CustomScrollView),
+      matching: find.text('坐姿器械臂屈伸'),
+    );
+    expect(t.getSize(title).height, greaterThan(50));
     expect(t.takeException(), isNull);
   });
 
@@ -110,16 +122,13 @@ void main() {
         home: const ExerciseLibrary.guides(figure: DemoFigure.female),
       ),
     );
-    await t.tap(find.byTooltip('筛选器械'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('固定器械'));
-    await t.pumpAndSettle();
+    await gear(t, '固定器械');
     final target = find.text('坐姿器械臂屈伸');
     await t.scrollUntilVisible(
       target,
       350,
       scrollable: find.descendant(
-        of: find.byType(ListView),
+        of: find.byType(CustomScrollView),
         matching: find.byType(Scrollable),
       ),
     );
@@ -131,7 +140,7 @@ void main() {
       expect(find.byType(ExerciseLibrary), findsNothing);
       await t.pageBack();
       await t.pumpAndSettle();
-      expect(find.text('固定器械'), findsOneWidget);
+      expect(find.text('固定器械 ×'), findsOneWidget);
       expect(t.getCenter(target), position);
     }
   });
