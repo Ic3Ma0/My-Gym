@@ -18,62 +18,120 @@
   <a href="https://github.com/Ic3Ma0/My-Gym/issues">反馈</a>
 </p>
 
-![平板杠铃卧推 20 kg × 8 次，记下第一组后开始 90 秒休息。Week 显示本周训练容量 12,760 kg，较上周同期下降 26.5%。](docs/readme/training-flow.png)
+<p align="center">
+  <picture>
+    <source media="(max-width: 680px)" srcset="docs/readme/find-mobile.webp">
+    <img src="docs/readme/find-wide.webp" alt="680 个内置动作。浅色图鉴按两列展示动作，炭灰图鉴点选人体背部后筛出 72 项，底部可继续搜索。">
+  </picture>
+</p>
+
+**Android** 点顶部「下载 APK」安装，老用户先看[升级与备份](#升级与备份)。**iOS** 目前提供[源码](ios/)，需自行编译。
 
 ## 快速上手
 
-Android 用户在[最新发布页](https://github.com/Ic3Ma0/My-Gym/releases/latest)中选择 `My-Gym-17.apk`。升级前到「个人中心 → 数据管理 → 导出完整备份」保存 JSON 文件，然后**直接覆盖安装，请勿先卸载**。
+### 今天练背，从高位下拉开始
 
-用旧版导出完整备份前，请先确认锁屏记录已合入训练日志。从 1.0.14 起可直接导出。若旧备份因同场备注错位而无法恢复，请保留原文件，升级后按[备份与恢复说明](docs/releases/1.0.14.md#备份与恢复)重试。
+在 **Home** 点「开始训练」，进 **Floor** 后点放大镜。搜 `高位下拉` 或 `pulldown` 都能找到。忘了动作名？点底部「肌群」，再点人体图上的背部。收起人体图，筛选仍然保留。
 
-### 今天练胸
-
-从 **Home** 开始训练，选「胸部」。在 **Floor** 按手边的器械挑动作，卡片上就能看到上次卧推的重量和次数。进入记组页，点动作演示就能全屏查看。
-
-<p align="center">
-  <img src="docs/readme/floor-chest.png" width="420" alt="今日训练筛出 9 个胸部动作，平板杠铃卧推上次为 20 kg × 8 次">
-</p>
-
-### 原定三组，再来一组
-
-调好重量和次数，练完点「第 1 组」。下一组沿用刚才的数字。三组做完还有余力，点「加练一组」。记错了，展开「今日训练」里的动作就能逐组修改。
+1. **选练法**　点卡片沿用上次的练法，图中是宽握。想换回普通高位下拉，点卡片右上角「5 种」，再选「高位下拉」。
+2. **记一组**　做完 40 kg × 10 次，确认重量和次数后点「第 1 组」。休息倒计时自动开始，下一组沿用刚才的数字。需要再歇一会儿就点「+15 秒」。
 
 <p align="center">
-  <img src="docs/readme/floor-sets.png" width="420" alt="四组卧推，每组 20 kg × 8 次，可单独调整或删除">
+  <picture>
+    <source media="(max-width: 680px)" srcset="docs/readme/log-mobile.webp">
+    <img src="docs/readme/log-wide.webp" alt="上次高位下拉 40 kg × 10 次，宽握高位下拉 35 kg × 12 次。记下第一组后，休息还剩 1 分 29 秒，可增减 15 秒或跳过。">
+  </picture>
 </p>
 
-**同样是 20 kg，上次 31 次，这次 32 次。** 练完看成绩单，多做一次也看得见。
+- **记错了**　展开「今日训练」，点开动作，找到那一组修改或删除。
+- **换动作**　点右上角的放大镜，选下一个动作，继续同一场训练。也可以把器械和部位一起搜，比如 `哑铃 胸`。
+- **练完了**　点「结束训练」看成绩单。同样是 40 kg 做 3 组，上次共 30 次，这次 31 次，多做的那一次也能看见。
 
 ## 训练回顾与加重建议
 
-本周练了 2 天、33 组，训练容量 12,760 kg，比上周同期少了 26.5%。在 **Week** 点日期或「按天看」，动作默认收起。点开某个动作，就能逐组核对重量和次数。
+**下次还用 35 kg 吗？** 图里的宽握高位下拉做了 10、11、12 次，合计 33 次。目标是 3 组，每组 12 次，所以 **Home** 显示 **33/36**。下次仍用 35 kg，先争取合计 34 次。达标后再看加重建议。
 
 <p align="center">
-  <img src="docs/readme/review-week.png" width="316" alt="Week 本周容量 12,760 kg，较上周同期下降 26.5%。肌群分布中胸部 13 组、肩部 9 组、二头 8.5 组">
-  <img src="docs/readme/review-target.png" width="316" alt="Home 显示平板杠铃卧推 80 kg 已完成 24 次目标，Progress 显示工作重量提升 14%">
+  <picture>
+    <source media="(max-width: 680px)" srcset="docs/readme/week-mobile.webp">
+    <img src="docs/readme/week-wide.webp" alt="Week 显示本周背部 9 组、二头 4.5 组。Home 显示近 7 天训练容量和宽握高位下拉的下次目标，35 kg 做 3 组，争取合计 34 次。">
+  </picture>
 </p>
 
-**Home** 把肌群图放在中间，下方横向显示训练目标。点首页时长可查看近 7 天的时长，精确到秒。点有训练的日期看当天成绩单，同一天练了多场，还能分别查看每场时长。
+**为什么二头有 4.5 组？** 在 **Week** 点肌群就能看明细。主练每组算 1 组，协同每组算 0.5 组。图里 9 组背部动作都用到了二头，所以折算为 4.5 组。实际训练仍是 9 组。
 
-**下次卧推，要加重吗？** 图中卧推用 80 kg 累计做满了 24 次，**Home** 提示「可尝试加重」。**Progress** 显示卧推工作重量提升了 14%。
+**练法换了，进步怎么算？** 在 **Progress** 选时间范围，点开动作看每场记录。高位下拉的 40 kg 和宽握高位下拉的 35 kg 分开统计。练辅助引体时，同样的次数用更少的辅助也是进步，辅助配重不计入训练容量。
 
-截图取自 My Gym 预览版，使用示例数据，界面可能与安装版略有不同。
+<sub>以上界面使用示例数据。Week 按自然周统计，Home 显示最近 7 天，两处的容量可能不同。</sub>
+
+## 升级与备份
+
+点 **Home 右上角齿轮 → 个人中心 → 数据管理 → 导出完整备份**，保存好 JSON 文件。升级时直接覆盖安装，**请勿先卸载或清除数据**。
+
+<details>
+<summary><strong>Android 怎么检查更新？下载页的 .bin 文件要装吗？</strong></summary>
+
+在「个人中心 → 检查更新」下载新版，按系统提示确认安装。手动升级只需在[发布页](https://github.com/Ic3Ma0/My-Gym/releases/latest)选通用的 `.apk` 文件，`.bin` 文件供应用内更新使用。
+
+</details>
+
+<details>
+<summary><strong>换手机怎么恢复？JSON 和 CSV 选哪个？</strong></summary>
+
+在旧手机导出完整备份，把 **JSON** 传到新手机。结束训练后进入「数据管理 → 导入备份」，预览内容再决定如何恢复。
+
+- **安全合并** 保留本机配置，补入新记录，跳过冲突。
+- **完整恢复** 会替换本机数据。若选错，可到「找回导入前数据」查看最近一次自动备份。
+- **CSV** 适合用表格查看训练记录，不能用于恢复。
+
+</details>
+
+<details>
+<summary><strong>旧备份提示「锁屏记录发生变化」怎么办？</strong></summary>
+
+请保留原文件，升级后按[备份与恢复说明](docs/releases/1.0.14.md#备份与恢复)重试。使用 1.0.14 以前的版本导出时，先确认锁屏记录已合入训练日志。含计时或测量等新单位的备份，请用 1.0.15 或更新版本恢复。
+
+</details>
+
+## 常见问题
+
+<details>
+<summary><strong>能在 Android 锁屏上直接记下一组吗？</strong></summary>
+
+允许通知，在「个人中心 → 训练偏好」开启「锁屏记组」。支持速记的动作会在休息通知里显示「下一组」。练完再点，应用会按当前重量和次数记一组。重量或次数变了，或者在练计时、测量类动作，请回应用记录。
+
+</details>
+
+<details>
+<summary><strong>怎么切换深色模式、改休息时间或只看动作指导？</strong></summary>
+
+长按首页齿轮切换外观。轻点齿轮进入个人中心，在「训练偏好」改组间休息时间，或打开「动作库与器械图鉴」查看动作指导。
+
+</details>
+
+<details>
+<summary><strong>训练数据存在哪里？</strong></summary>
+
+训练记录保存在本机。完整备份可能包含训练备注和器械照片，文件未加密，请妥善保管。开启休息通知后，锁屏可能显示训练信息。分享成绩单前请核对内容和接收方。
+
+</details>
+
+<details>
+<summary><strong>代码、动作素材与许可</strong></summary>
+
+自有代码使用 [MIT 许可证](LICENSE)。图片、动图、品牌素材和第三方内容按各自授权使用。
+
+- 动作演示与器械模型见[素材来源](assets/motion-b/PROVENANCE.md)、[动作许可](assets/motion-b/LICENSE)和 [gym3d 许可](assets/motion-b/gym3d-LICENSE.txt)。
+- 卧推场景源自[本地原型](design/bench-motion/form/README.md)，复用 [MakeHuman CC0 网格](design/muscle-orbit/README.md)，随包提供 [Three.js MIT 许可](assets/bench-motion/THREE-LICENSE.txt)。
+- 动作指导包含自编内容和根据 [Exercises Dataset](https://github.com/hasaneyldrm/exercises-dataset) 整理的文字，保留上游编号，离线打包。上游图片和 GIF 未包含在该文字许可内，也未纳入此功能。详见[来源说明](assets/exercise-guides/SOURCE.md)和[随附许可](assets/exercise-guides/LICENSE.txt)。
+- 字体使用 [Manrope](assets/fonts/manrope/OFL.txt) 和 [Barlow](assets/fonts/barlow/OFL.txt)，均附 SIL Open Font License。
+
+</details>
 
 ---
 
-<details>
-<summary>数据与隐私</summary>
-<p>训练记录保存在这台设备上。卸载应用前请先导出备份，以免丢失记录。</p>
-<p>开启休息通知后，锁屏可能显示训练信息。分享训练卡前，请核对卡片内容和接收方。</p>
-
-</details>
-
-<details>
-<summary>素材与许可</summary>
-<p>自有代码使用 <a href="LICENSE">MIT 许可证</a>。图片、动图、品牌素材和第三方内容按各自授权使用。</p>
-<ul>
-<li>卧推场景源自<a href="design/bench-motion/form/README.md">本地原型</a>，复用 Home 的 <a href="design/muscle-orbit/README.md">MakeHuman CC0 网格</a>，随包提供 <a href="assets/bench-motion/THREE-LICENSE.txt">Three.js MIT 许可</a>。</li>
-<li>动作指导包含自编内容和根据 <a href="https://github.com/hasaneyldrm/exercises-dataset">Exercises Dataset</a> 整理的文字，保留上游编号，离线打包。上游图片和 GIF 未包含在该文字许可内，也未纳入此功能。详见<a href="assets/exercise-guides/SOURCE.md">来源说明</a>和<a href="assets/exercise-guides/LICENSE.txt">随附许可</a>。</li>
-<li>字体使用 <a href="assets/fonts/manrope/OFL.txt">Manrope</a> 和 <a href="assets/fonts/barlow/OFL.txt">Barlow</a>，均附 SIL Open Font License。</li>
-</ul>
-</details>
+<p align="center">
+  <a href="https://github.com/Ic3Ma0/My-Gym/releases/latest">下载最新版</a> ·
+  <a href="https://github.com/Ic3Ma0/My-Gym/issues">反馈问题</a> ·
+  <a href="#my-gym">回到顶部</a>
+</p>
