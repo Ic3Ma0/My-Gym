@@ -250,14 +250,17 @@ class BodyMap extends StatelessWidget {
     this.height = 160,
     this.brightBase = false,
     this.muscleOverlay,
+    this.standingAsset,
     this.frontOnly = false,
     this.onSelect,
-  });
+  }) : assert(standingAsset == null || muscleOverlay != null);
   final DemoFigure figure;
   final Map<Muscle, double> counts;
   final ValueChanged<Muscle>? onSelect;
   final bool summary, brightBase, frontOnly;
   final Widget Function(bool back)? muscleOverlay;
+  // A custom render must supply its own matching overlay and hit regions.
+  final String Function(bool back)? standingAsset;
   final double height;
 
   // The exported summary keeps its original assets and precache contract.
@@ -265,9 +268,10 @@ class BodyMap extends StatelessWidget {
     fit: StackFit.expand,
     children: [
       Image.asset(
-        standingImage(Theme.of(context).brightness.name, back),
+        standingAsset?.call(back) ??
+            standingImage(Theme.of(context).brightness.name, back),
         fit: BoxFit.fill,
-        gaplessPlayback: true,
+        gaplessPlayback: standingAsset == null,
       ),
       if (muscleOverlay != null)
         muscleOverlay!(back)
@@ -300,8 +304,9 @@ class BodyMap extends StatelessWidget {
             child: AspectRatio(
               aspectRatio: .412,
               child:
-                  figure == DemoFigure.male &&
-                      (!summary || muscleOverlay != null)
+                  standingAsset != null ||
+                      (figure == DemoFigure.male &&
+                          (!summary || muscleOverlay != null))
                   ? _standing(context, back)
                   : Stack(
                       fit: StackFit.expand,
