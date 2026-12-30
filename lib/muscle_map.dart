@@ -250,17 +250,17 @@ class BodyMap extends StatelessWidget {
     this.height = 160,
     this.brightBase = false,
     this.muscleOverlay,
-    this.standingAsset,
+    this.figureView,
     this.frontOnly = false,
     this.onSelect,
-  }) : assert(standingAsset == null || muscleOverlay != null);
+  }) : assert(figureView == null || muscleOverlay == null);
   final DemoFigure figure;
   final Map<Muscle, double> counts;
   final ValueChanged<Muscle>? onSelect;
   final bool summary, brightBase, frontOnly;
   final Widget Function(bool back)? muscleOverlay;
-  // A custom render must supply its own matching overlay and hit regions.
-  final String Function(bool back)? standingAsset;
+  // Custom views own both their overlay and the matching hit regions.
+  final Widget Function(bool back)? figureView;
   final double height;
 
   // The exported summary keeps its original assets and precache contract.
@@ -268,10 +268,9 @@ class BodyMap extends StatelessWidget {
     fit: StackFit.expand,
     children: [
       Image.asset(
-        standingAsset?.call(back) ??
-            standingImage(Theme.of(context).brightness.name, back),
+        standingImage(Theme.of(context).brightness.name, back),
         fit: BoxFit.fill,
-        gaplessPlayback: standingAsset == null,
+        gaplessPlayback: true,
       ),
       if (muscleOverlay != null)
         muscleOverlay!(back)
@@ -304,52 +303,54 @@ class BodyMap extends StatelessWidget {
             child: AspectRatio(
               aspectRatio: .412,
               child:
-                  standingAsset != null ||
-                      (figure == DemoFigure.male &&
-                          (!summary || muscleOverlay != null))
-                  ? _standing(context, back)
-                  : Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (brightBase)
-                          ColorFiltered(
-                            colorFilter: const ColorFilter.matrix([
-                              2.1, 0, 0, 0, 0, // red
-                              0, 2.1, 0, 0, 0, // green
-                              0, 0, 2.1, 0, 0, // blue
-                              0, 0, 0, 1, 0, // alpha
-                            ]),
-                            child: Image.asset(
-                              back ? figure.back : figure.front,
-                              fit: BoxFit.fill,
-                            ),
-                          )
-                        else
-                          Image.asset(
-                            back ? figure.back : figure.front,
-                            fit: BoxFit.fill,
-                          ),
-                        if (muscleOverlay != null)
-                          muscleOverlay!(back)
-                        else
-                          for (final m in Muscle.values)
-                            if (!summary || (counts[m] ?? 0) > 0)
-                              ClipPath(
-                                clipper: MuscleClip(m, back, figure),
-                                child: ColorFiltered(
-                                  colorFilter: clayTint(
-                                    summary
-                                        ? Theme.of(context).colorScheme.primary
-                                        : balanceColor(m, counts[m] ?? 0),
-                                  ),
-                                  child: Image.asset(
-                                    back ? figure.back : figure.front,
-                                    fit: BoxFit.fill,
-                                  ),
+                  figureView?.call(back) ??
+                  (figure == DemoFigure.male &&
+                          (!summary || muscleOverlay != null)
+                      ? _standing(context, back)
+                      : Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (brightBase)
+                              ColorFiltered(
+                                colorFilter: const ColorFilter.matrix([
+                                  2.1, 0, 0, 0, 0, // red
+                                  0, 2.1, 0, 0, 0, // green
+                                  0, 0, 2.1, 0, 0, // blue
+                                  0, 0, 0, 1, 0, // alpha
+                                ]),
+                                child: Image.asset(
+                                  back ? figure.back : figure.front,
+                                  fit: BoxFit.fill,
                                 ),
+                              )
+                            else
+                              Image.asset(
+                                back ? figure.back : figure.front,
+                                fit: BoxFit.fill,
                               ),
-                      ],
-                    ),
+                            if (muscleOverlay != null)
+                              muscleOverlay!(back)
+                            else
+                              for (final m in Muscle.values)
+                                if (!summary || (counts[m] ?? 0) > 0)
+                                  ClipPath(
+                                    clipper: MuscleClip(m, back, figure),
+                                    child: ColorFiltered(
+                                      colorFilter: clayTint(
+                                        summary
+                                            ? Theme.of(context)
+                                                  .colorScheme
+                                                  .primary
+                                            : balanceColor(m, counts[m] ?? 0),
+                                      ),
+                                      child: Image.asset(
+                                        back ? figure.back : figure.front,
+                                        fit: BoxFit.fill,
+                                      ),
+                                    ),
+                                  ),
+                          ],
+                        )),
             ),
           ),
       ],

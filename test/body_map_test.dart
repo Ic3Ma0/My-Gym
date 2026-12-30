@@ -68,14 +68,18 @@ void main() {
         expect(counts()[Muscle.chest], 6);
         expect(find.bySemanticsLabel('6 组 · 1 个训练日'), findsOneWidget);
         for (final back in [false, true]) {
-          expect(
-            find.image(
-              AssetImage(
-                'assets/demo-figures/motion-${figure.name}-${back ? "back" : "front"}.webp',
-              ),
+          final model = find.image(
+            AssetImage(
+              'assets/demo-figures/motion-${figure.name}-${back ? "back" : "front"}.webp',
             ),
-            findsOneWidget,
           );
+          expect(model, findsOneWidget);
+          final frame = t.widget<Image>(model).frameBuilder!;
+          CustomPaint layer(int? n) =>
+              frame(t.element(model), const SizedBox(), n, false)
+                  as CustomPaint;
+          expect(layer(null).foregroundPainter, isNull);
+          expect(layer(0).foregroundPainter, isNotNull);
           final rect = t.getRect(
             find
                 .descendant(of: map, matching: find.byType(AspectRatio))

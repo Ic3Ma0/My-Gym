@@ -123,9 +123,7 @@ class MuscleCard extends StatelessWidget {
                         0.0,
                         rowHeight * groups.length,
                       ),
-                      standingAsset: (back) =>
-                          'assets/demo-figures/motion-${history.figure.name}-${back ? "back" : "front"}.webp',
-                      muscleOverlay: (back) {
+                      figureView: (back) {
                         final painter = _Highlight(
                           _contours(history.figure, back),
                           stats.counts,
@@ -152,7 +150,16 @@ class MuscleCard extends StatelessWidget {
                                 }
                               }
                             },
-                            child: CustomPaint(painter: painter),
+                            child: Image.asset(
+                              'assets/demo-figures/motion-${history.figure.name}-${back ? "back" : "front"}.webp',
+                              fit: BoxFit.fill,
+                              frameBuilder: (_, image, frame, _) => CustomPaint(
+                                foregroundPainter: frame == null
+                                    ? null
+                                    : painter,
+                                child: image,
+                              ),
+                            ),
                           ),
                         );
                       },
