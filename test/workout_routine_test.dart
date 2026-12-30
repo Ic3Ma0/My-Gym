@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:forty_five_lb/data_backup.dart';
 import 'package:forty_five_lb/design_system.dart';
 import 'package:forty_five_lb/figure_picker.dart';
+import 'package:forty_five_lb/floor_progress_bar.dart';
+import 'package:forty_five_lb/today_set_editor.dart';
 import 'package:forty_five_lb/routine_page.dart';
 import 'package:forty_five_lb/today_training_plan.dart';
 import 'package:forty_five_lb/training_log.dart';
@@ -214,6 +216,54 @@ void main() {
     expect(log.rows.single.targetSets, 5);
     expect(log.rows.single.exercise, b);
   });
+  testWidgets('Floor 草稿套用计划、撤销、重开并补记第一组同步目标', (t) async {
+    final now = DateTime.now();
+    final id = now.toUtc().toIso8601String();
+    final targets = SessionTargets.forVisit(log, id);
+    targets.goals[b] = 3;
+    store.value = TodayArrangement({b}, [b], {}, initial.routines);
+    Future<void> panel() async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: FloorEditor(
+              key: UniqueKey(),
+              rows: log.rows,
+              now: now,
+              log: log,
+              store: store,
+              currentId: id,
+              options: const GymOptions(),
+              figure: DemoFigure.male,
+              onSaved: (_) {},
+              onSelect: (_) {},
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    Future<void> use() async {
+      await tap(t, '计划');
+      await tap(t, '使用');
+      await tap(t, '替换待练动作');
+    }
+
+    await panel();
+    await use();
+    expect(targets.goals[b], 5);
+    await tap(t, '撤销');
+    expect(targets.goals[b], 3);
+    await use();
+    await panel();
+    await hit(t, find.byTooltip('补记一组').first);
+    expect(t.widget<TodaySetEditor>(find.byType(TodaySetEditor)).goal, 5);
+    await tap(t, '补记一组');
+    expect(log.rows.single.exercise, b);
+    expect(log.rows.single.targetSets, 5);
+  });
+
   testWidgets('炭灰小屏大字，计划库从空白新建、跨动作选择和追加', (t) async {
     await open(t, small: true);
     await tap(t, '计划');

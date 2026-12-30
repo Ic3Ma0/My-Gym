@@ -318,6 +318,16 @@ class _FloorEditorState extends State<FloorEditor> {
     });
   }
 
+  void planChanged(TodayArrangement layout) {
+    // TrainingPage handles its live session after choosing the next exercise.
+    // Floor can reopen a draft without that parent, using the same targets.
+    if (widget.onPlanned case final notify?) {
+      notify(today.day, layout);
+    } else {
+      targets?.syncRoutine(layout, rows);
+    }
+  }
+
   Future<bool> saveLayout(
     Set<String> names,
     List<String> next, {
@@ -362,7 +372,7 @@ class _FloorEditorState extends State<FloorEditor> {
         plan = latest.names;
         order = latest.order;
         removed = latest.removed;
-        widget.onPlanned?.call(today.day, latest);
+        planChanged(latest);
         error = rollback ? null : '安排已更新，请核对后重试';
         return rollback;
       } catch (_) {
@@ -386,7 +396,7 @@ class _FloorEditorState extends State<FloorEditor> {
             ? (rollback ? removal.before.routines : removal.after.routines)
             : routines.retain(names));
     priorRoutine = null;
-    widget.onPlanned?.call(today.day, snapshot);
+    planChanged(snapshot);
     return true;
   }
 
@@ -428,7 +438,7 @@ class _FloorEditorState extends State<FloorEditor> {
         error = '未能保存，原安排待恢复，请重试安排';
       }
     });
-    if (!saved) widget.onPlanned?.call(today.day, before);
+    if (!saved) planChanged(before);
     return saved;
   }
 
@@ -441,6 +451,7 @@ class _FloorEditorState extends State<FloorEditor> {
       final layout = await widget.store.layout(now);
       if (mounted) {
         setState(() {
+          targets?.syncRoutine(layout, rows);
           routines = layout.routines;
           removed = layout.removed;
           plan = layout.names;
