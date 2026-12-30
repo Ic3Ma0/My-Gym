@@ -72,7 +72,7 @@ void main() {
   }
 
   for (final brightness in Brightness.values) {
-    testWidgets('$brightness 休息无动作信息块，等比放大操作区，跳过后恢复原尺寸', (t) async {
+    testWidgets('$brightness 休息无动作信息块，倒计时居中，记组和跳过不缩放录入区', (t) async {
       // The default test font has square digits and forces a width fallback.
       await t.runAsync(() async {
         final loader = FontLoader(
@@ -104,18 +104,37 @@ void main() {
       controls.last = find.widgetWithText(FilledButton, '第 2 组');
       for (final (i, control) in controls.indexed) {
         final rect = t.getRect(control);
-        expect(rect.height / before[i].height, closeTo(1.25, .01));
+        expect(rect.height, closeTo(before[i].height, .01));
+        if (i != 0) expect(rect.top, closeTo(before[i].top, .01));
         expect(rect.left, greaterThanOrEqualTo(18 - .01));
         expect(rect.right, lessThanOrEqualTo(393 - 18 + .01));
       }
       final goal = t.getRect(controls.first);
       final timer = t.getRect(find.textContaining(RegExp(r'^\d\d:\d\d$')));
       final skip = t.getRect(find.widgetWithText(OutlinedButton, '跳过休息'));
-      expect(goal.top - top.bottom, inInclusiveRange(0, 64));
+      final gap = timer.top - goal.bottom;
+      expect(gap, greaterThan(0));
+      expect(goal.top - top.bottom, closeTo(gap, 24));
+      expect(t.getTopLeft(find.text('次数')).dy - skip.bottom, closeTo(gap, 2));
       expect(timer.top, greaterThan(goal.bottom));
-      expect(timer.height, greaterThan(115));
+      expect(timer.height, inInclusiveRange(80, 94));
+      expect(timer.width, inInclusiveRange(195, 245));
+      expect(timer.center.dx, closeTo(goal.center.dx, .01));
+      for (final (label, index) in [('重量 kg', 1), ('次数', 2)]) {
+        final text = t.widget<Text>(find.text(label));
+        expect(text.textAlign, TextAlign.center);
+        expect(
+          t.getCenter(find.text(label)).dx,
+          closeTo(before[index].center.dx, .01),
+        );
+      }
       expect(skip.top, greaterThan(timer.bottom));
-      expect(skip.height, closeTo(60, .1));
+      expect(skip.height, closeTo(48, .1));
+      for (final label in ['−15 秒', '+15 秒']) {
+        final control = t.getRect(find.widgetWithText(OutlinedButton, label));
+        expect(control.size, skip.size);
+        expect(control.center.dy, skip.center.dy);
+      }
       expect(skip.bottom, lessThan(t.getRect(find.text('次数')).top));
       final end = t.widget<FloorRestPanel>(clock).clock.end;
       await tap(t, find.byTooltip('增加重量'));
@@ -166,10 +185,10 @@ void main() {
         final symbol = t.getRect(
           find.descendant(of: button, matching: find.byIcon(icon)),
         );
-        expect(hit.width, closeTo(resting ? 60 : 48, .01));
+        expect(hit.width, closeTo(48, .01));
         expect(hit.height, closeTo(hit.width, .01));
-        expect(circle.width, closeTo(resting ? 45 : 48, .01));
-        expect(symbol.width, closeTo(resting ? 22.5 : 24, .01));
+        expect(circle.width, closeTo(resting ? 32 : 48, .01));
+        expect(symbol.width, closeTo(resting ? 16 : 24, .01));
         expect((circle.center - hit.center).distance, lessThan(.01));
         expect((symbol.center - hit.center).distance, lessThan(.01));
       }

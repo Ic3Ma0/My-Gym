@@ -5,24 +5,60 @@ import 'brand_theme.dart';
 import 'floor_header_type.dart';
 
 class FloorHeader extends StatelessWidget {
-  const FloorHeader({super.key, required this.date, required this.onResults});
-  final DateTime date;
-  final VoidCallback? onResults;
+  const FloorHeader({
+    super.key,
+    required this.onPlans,
+    required this.onResults,
+  });
+  final VoidCallback? onPlans, onResults;
 
   @override
   Widget build(BuildContext context) {
-    return HeaderWrap(
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      spacing: 8,
       children: [
-        Tooltip(
-          message: '查看今日训练成果',
-          child: InkWell(
-            onTap: onResults,
-            borderRadius: BorderRadius.circular(12),
-            child: const PageHeading('今日训练'),
+        Flexible(
+          child: Tooltip(
+            message: '查看今日训练成果',
+            child: InkWell(
+              onTap: onResults,
+              borderRadius: BorderRadius.circular(12),
+              child: const PageHeading('今日训练'),
+            ),
           ),
         ),
-        HeaderDate(date),
+        RoutineShortcut(onPressed: onPlans),
       ],
+    );
+  }
+}
+
+class RoutineShortcut extends StatelessWidget {
+  const RoutineShortcut({super.key, required this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = Theme.of(context).colorScheme.onSurface;
+    return TextButton.icon(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        foregroundColor: ink,
+        iconColor: ink,
+        minimumSize: const Size.square(48),
+        textStyle: const TextStyle(
+          fontFamily: brandFont,
+          fontWeight: FontWeight.w600,
+          fontSize: 16,
+          height: 1.25,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      icon: const Icon(Icons.checklist_rounded, size: 23),
+      label: const Text('计划'),
     );
   }
 }

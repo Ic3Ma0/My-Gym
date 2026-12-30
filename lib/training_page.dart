@@ -135,6 +135,9 @@ class TrainingPageState extends State<TrainingPage>
       planFailed = false;
       arrangement = layout;
       planDay = now;
+      if (workoutId != null) {
+        setState(() => targets.syncRoutine(layout, sets));
+      }
       if (clock != null && sets.any((r) => restSource(r) == clock!.source)) {
         syncHint();
       }
@@ -506,7 +509,6 @@ class TrainingPageState extends State<TrainingPage>
       RestNotification.returnToPage = returnHere;
     }
     TodayTrainingPlan.changes.addListener(loadPlan);
-    loadPlan();
     checkOffer();
     load();
   }
@@ -523,7 +525,10 @@ class TrainingPageState extends State<TrainingPage>
 
   Future<void> load() async {
     try {
+      final ready = loadPlan();
       final data = await widget.log.read();
+      if (!mounted) return;
+      await ready;
       final now = widget.currentTime();
       final active = Workout.active(data, now);
       final resume = widget.draft?.valid(data, now) == true
@@ -540,6 +545,9 @@ class TrainingPageState extends State<TrainingPage>
           sets = data;
           workoutId = active?.id ?? resume?.id ?? newVisitId(data, now);
           targets = SessionTargets.forVisit(widget.log, workoutId!);
+          if (DateUtils.isSameDay(now, planDay)) {
+            targets.syncRoutine(arrangement, sets);
+          }
           loading = false;
           readFailed = false;
         });
@@ -696,6 +704,7 @@ class TrainingPageState extends State<TrainingPage>
     final finished = await showFloorEditor(
       context,
       FloorEditor(
+        searchSession: searchSession,
         undo: widget.historyUndo,
         rows: sets,
         now: widget.currentTime(),
@@ -727,6 +736,7 @@ class TrainingPageState extends State<TrainingPage>
           planVersion++;
           planDay = day;
           arrangement = layout;
+          setState(() => targets.syncRoutine(layout, sets));
           planFailed = false;
           syncHint();
         },

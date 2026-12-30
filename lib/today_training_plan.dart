@@ -9,24 +9,66 @@ import 'local_directory.dart';
 import 'training_log.dart';
 import 'training_overview.dart';
 import 'workout.dart';
+import 'workout_routine.dart';
 
 class TodayArrangement {
   const TodayArrangement(
     this.names, [
     this.order = const [],
     this.removed = const {},
+    this.routines = const RoutineState(),
   ]);
   final Set<String> names, removed;
   final List<String> order;
+  final RoutineState routines;
+
+  TodayArrangement withLibrary(RoutineState state) =>
+      TodayArrangement(names, order, removed, state);
+
+  TodayArrangement use(
+    WorkoutRoutine routine, {
+    required List<String> visible,
+    required Set<String> logged,
+    required bool replace,
+  }) {
+    final retained = visible
+        .where((name) => !replace || logged.contains(name))
+        .toSet();
+    final added = routine.exercises.keys
+        .where((name) => !retained.contains(name))
+        .toSet();
+    final scheduled = {if (!replace) ...names, ...routine.exercises.keys};
+    final targets = {
+      for (final e
+          in (routines.active?.exercises ?? const <String, int>{}).entries)
+        if (retained.contains(e.key)) e.key: e.value,
+      for (final name in routine.exercises.keys)
+        if (replace || !retained.contains(name)) name: routine.exercises[name]!,
+    };
+    scheduled.addAll(targets.keys);
+    final hidden = {...removed, if (replace) ...visible}
+      ..removeAll({...retained, ...added});
+    return TodayArrangement(
+      scheduled,
+      [...retained, ...added],
+      hidden,
+      RoutineState(
+        library: routines.recent(routine).library,
+        active: targets.isEmpty ? null : WorkoutRoutine(routine.title, targets),
+      ),
+    );
+  }
 
   bool matches(TodayArrangement other) =>
       listEquals(names.toList(), other.names.toList()) &&
       listEquals(order, other.order) &&
-      setEquals(removed, other.removed);
+      setEquals(removed, other.removed) &&
+      routines.matches(other.routines);
 
   Map<String, Object> toJson(DateTime day) => {
     'date': trainingDay(day).toIso8601String(),
     'names': names.toList(),
+    ...routines.toJson(),
     if (order.isNotEmpty) 'order': order,
     if (removed.isNotEmpty) 'removed': removed.toList(),
   };
@@ -95,13 +137,20 @@ class TodayTrainingPlan {
   Future<Set<String>> read(DateTime day) async => (await layout(day)).names;
 
   static TodayArrangement _decode(Map data, DateTime day) {
+    final state = RoutineState.fromJson(data);
     if (data['date'] != trainingDay(day).toIso8601String()) {
-      return const TodayArrangement({});
+      return TodayArrangement(
+        const {},
+        const [],
+        const {},
+        RoutineState(library: state.library),
+      );
     }
     return TodayArrangement(
       (data['names'] as List).cast<String>().toSet(),
       List<String>.from(data['order'] ?? const []),
       Set<String>.from(data['removed'] ?? const []),
+      state,
     );
   }
 
@@ -161,6 +210,26 @@ class TodayTrainingPlan {
     });
   }
 
+  /// Compare and commit the library and its daily application in one rename.
+  Future<void> replace(
+    DateTime day,
+    TodayArrangement before,
+    TodayArrangement after,
+  ) async {
+    final file = await _file;
+    await _locked(file, () async {
+      final raw = await file.exists()
+          ? jsonDecode(await file.readAsString()) as Map
+          : const {};
+      if (raw.containsKey('pendingRemoval') ||
+          !before.matches(_decode(raw, day))) {
+        throw const PlanConflict();
+      }
+      await _atomic(file, jsonEncode(after.toJson(day)));
+    });
+    changes.value++;
+  }
+
   Future<void> save(
     DateTime day,
     Set<String> names, {
@@ -171,11 +240,16 @@ class TodayTrainingPlan {
     final scoped =
         Zone.current[PlanRemoval._key]
             as ({PlanRemoval change, bool rollback})?;
-    final data = TodayArrangement(names, order, removed).toJson(day);
     await _locked(file, () async {
+      final raw = await file.exists() ? await file.readAsString() : null;
+      final previous = raw == null ? const {} : jsonDecode(raw) as Map;
+      final state = scoped == null
+          ? _decode(previous, day).routines.retain(names)
+          : (scoped.rollback ? scoped.change.before : scoped.change.after)
+                .routines;
+      final data = TodayArrangement(names, order, removed, state).toJson(day);
       if (scoped != null) {
         final change = scoped.change;
-        final raw = await file.exists() ? await file.readAsString() : null;
         if (scoped.rollback) {
           // A later log correction can also supersede the requested rollback.
           if (raw != change._staged ||
@@ -183,9 +257,6 @@ class TodayTrainingPlan {
             throw const PlanConflict();
           }
         } else {
-          final previous = raw == null
-              ? <String, dynamic>{}
-              : jsonDecode(raw) as Map;
           if (previous.containsKey('pendingRemoval') ||
               !change.before.matches(_decode(previous, day))) {
             throw const PlanConflict();
@@ -232,6 +303,32 @@ class SessionTargets {
   SessionTargets._(this.id);
   final String id;
   final goals = <String, int>{}, extras = <String, int>{};
+  // Reopening the same visit must not reset a goal adjusted during training.
+  Map<String, int> _applied = const {};
+  final _before = <String, int?>{};
+  void syncRoutine(TodayArrangement layout, Iterable<TrainingSet> rows) {
+    final next = layout.routines.active?.exercises ?? const <String, int>{};
+    final done = {
+      for (final row in rows)
+        if (workoutKey(row) == id) row.exercise,
+    };
+    for (final key in {..._applied.keys, ...next.keys}) {
+      if (done.contains(key) || _applied[key] == next[key]) continue;
+      if (next.containsKey(key)) {
+        _before.putIfAbsent(key, () => goals[key]);
+        goals[key] = next[key]!;
+      } else {
+        final previous = _before.remove(key);
+        if (previous == null) {
+          goals.remove(key);
+        } else {
+          goals[key] = previous;
+        }
+      }
+    }
+    _applied = next;
+  }
+
   static int goalFor(SessionTargets? targets, String name, TrainingSet? last) =>
       targets?.extras[name] ?? targets?.goals[name] ?? last?.targetSets ?? 3;
 

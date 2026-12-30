@@ -14,7 +14,7 @@ void main() {
   void checkDate(WidgetTester t) {
     final date = find.text('12月23日');
     final week = find.text('周三');
-    final header = find.byType(FloorHeader);
+    final header = find.byType(HomeDate);
     final colors = Theme.of(t.element(header)).colorScheme;
     final monthStyle = t.widget<Text>(date).style!;
     final weekStyle = t.widget<Text>(week).style!;
@@ -51,17 +51,45 @@ void main() {
     expect(find.bySemanticsLabel('周三'), findsNothing);
   }
 
-  testWidgets('日期与标题同行，选中肌群独立填色，结果条数随选择变化', (t) async {
+  void checkPlan(WidgetTester t) {
+    final header = find.byType(FloorHeader);
+    final button = find.byType(RoutineShortcut);
+    expect(find.text('计划').hitTestable(), findsOneWidget);
+    expect(find.byType(HeaderDate), findsNothing);
+    expect(find.descendant(of: header, matching: button), findsOneWidget);
+    final label = find.text('计划');
+    final icon = find.descendant(of: button, matching: find.byType(Icon));
+    final ink = Theme.of(t.element(button)).colorScheme.onSurface;
+    expect(DefaultTextStyle.of(t.element(label)).style.color, ink);
+    expect(IconTheme.of(t.element(icon)).color, ink);
+    final background = find.descendant(
+      of: button,
+      matching: find.byType(Material),
+    );
+    expect(t.widget<Material>(background).color?.a ?? 0, 0);
+    expect(t.getCenter(icon).dy, closeTo(t.getCenter(label).dy, 1));
+    final title = t.getRect(find.text('今日训练'));
+    final target = t.getRect(button);
+    expect(target.right, closeTo(t.getRect(header).right, .01));
+    expect(target.left, greaterThan(title.right));
+    expect(target.center.dy, closeTo(title.center.dy, 1));
+    expect(target.width, greaterThanOrEqualTo(48));
+    expect(target.height, greaterThanOrEqualTo(48));
+  }
+
+  testWidgets('计划与标题同行，选中肌群独立填色，结果条数随选择变化', (t) async {
     await t.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => t.binding.setSurfaceSize(null));
     final gym = MemoryGym();
+    final log = MemoryLog();
+    await log.todayPlan.save(DateTime(2026, 12, 23), {'杠铃深蹲'});
     await t.pumpWidget(
       MaterialApp(
         home: NavigationHome(
           figure: DemoFigure.male,
           onSaveFigure: (_) async {},
           currentTime: () => DateTime(2026, 12, 23, 10),
-          log: MemoryLog(),
+          log: log,
           gymStore: gym,
         ),
       ),
@@ -72,28 +100,19 @@ void main() {
     }
 
     await t.pumpAndSettle();
+    checkDate(t);
     await tap('Floor');
     final title = find.text('今日训练');
-    final date = find.text('12月23日');
-    final week = find.text('周三');
-    checkDate(t);
+    checkPlan(t);
     final focusStyle = t.widget<Text>(find.text('胸部')).style!;
     expect(focusStyle.fontSize, 14);
     expect(focusStyle.fontWeight, FontWeight.w500);
     // Android must render solid glyphs independently of the rounded outline.
-    for (final label in [
-      title,
-      date,
-      week,
-      find.text('胸部'),
-      find.text('常用动作'),
-    ]) {
+    for (final label in [title, find.text('胸部'), find.text('常用动作')]) {
       final style = t.widget<Text>(label).style!;
       expect(style.foreground?.style ?? PaintingStyle.fill, PaintingStyle.fill);
       expect(style.color?.a, 1);
     }
-    expect(t.getCenter(date).dy, closeTo(t.getCenter(title).dy, 1));
-    expect(t.getRect(date).left, greaterThan(t.getRect(title).right));
     expect(
       find.descendant(
         of: find.byType(FloorHeader),
@@ -122,6 +141,20 @@ void main() {
 
     noAdd();
     expect(find.text('清空'), findsNothing);
+    await tap('腿部');
+    checkPlan(t);
+    await tap('计划');
+    expect(find.text('动作计划'), findsOneWidget);
+    await t.tap(find.byTooltip('关闭计划'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('关闭'));
+    await t.pumpAndSettle();
+    expect(highlighted(), {TrainingFocus.legs});
+    expect(log.rows, isEmpty);
+    expect((await log.todayPlan.layout(DateTime(2026, 12, 23))).names, {
+      '杠铃深蹲',
+    });
+    await tap('清空');
     await tap('胸部');
     expect(highlighted(), {TrainingFocus.chest});
     int count() => int.parse(
@@ -142,7 +175,7 @@ void main() {
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('$brightness 小屏大字日期换行靠右，只在筛选时显示可点击的清空', (t) async {
+    testWidgets('$brightness 小屏大字计划同行靠右，只在筛选时显示可点击的清空', (t) async {
       await t.binding.setSurfaceSize(const Size(320, 568));
       addTearDown(() => t.binding.setSurfaceSize(null));
       await t.pumpWidget(
@@ -170,15 +203,12 @@ void main() {
         expect(find.textContaining('添加动作'), findsNothing);
       }
 
-      await tap('Floor');
       checkDate(t);
+      await tap('Floor');
+      checkPlan(t);
       final header = find.byType(FloorHeader);
       final logo = find.descendant(of: header, matching: find.image(brandLogo));
       expect(t.getRect(logo).left, closeTo(t.getRect(header).left, .01));
-      expect(
-        t.getRect(find.text('12月23日')).top,
-        greaterThanOrEqualTo(t.getRect(find.text('今日训练')).bottom),
-      );
       final actions = find.byType(FloorActions);
       final search = find.widgetWithIcon(IconButton, Icons.search_rounded);
       expect(find.byTooltip('搜索动作'), findsOneWidget);
@@ -187,6 +217,7 @@ void main() {
       expect(t.getSize(actions).height, t.getSize(search).height);
       expect(t.getRect(search).overlaps(t.getRect(find.text('常用动作'))), isFalse);
       await tap('胸部');
+      checkPlan(t);
       final clear = find.widgetWithText(TextButton, '清空');
       expect(t.getSize(clear).width, greaterThanOrEqualTo(48));
       expect(t.getSize(clear).height, greaterThanOrEqualTo(48));

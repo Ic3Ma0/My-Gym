@@ -6,18 +6,7 @@ import 'package:forty_five_lb/training_log.dart';
 import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/training_page.dart';
 
-class _Log extends TrainingLog {
-  List<TrainingSet> rows = [
-    TrainingSet('卧推', 60, 8, DateTime(2025)),
-    TrainingSet('Bench press', 55, 8, DateTime(2024)),
-  ];
-  @override
-  Future<List<TrainingSet>> read() async => rows;
-  @override
-  Future<void> save(List<TrainingSet> sets) async {
-    rows = sets;
-  }
-}
+import 'memory_training_stores.dart';
 
 void main() {
   test('计划和历史合并时保留自定义器械，别名不重复，单只哑铃不变', () {
@@ -92,7 +81,11 @@ void main() {
     expect(all.any((e) => matchesExercise(e, '自创', null, null)), isTrue);
   });
   testWidgets('动作库可搜索新变式，速记独立沿用重量，旧卧推保留', (t) async {
-    final log = _Log();
+    final log = MemoryLog()
+      ..rows = [
+        TrainingSet('卧推', 60, 8, DateTime(2025)),
+        TrainingSet('Bench press', 55, 8, DateTime(2024)),
+      ];
     await t.pumpWidget(
       const MaterialApp(home: ExerciseLibrary.guides(figure: DemoFigure.male)),
     );

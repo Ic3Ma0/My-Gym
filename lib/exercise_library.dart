@@ -16,7 +16,7 @@ import 'workout.dart';
 part 'exercise_gallery.dart';
 part 'exercise_search_controls.dart';
 
-/// Shared by Floor and the training sheet. No queries are written to disk.
+/// Shared by Floor, the training sheet, guides and arrangement drafts. No queries are written to disk.
 class ExerciseSearchSession {
   bool threeColumns = false;
   final _terms = <String>[];
@@ -100,6 +100,12 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
   final categories = ScrollController();
   final categoryKeys = {for (final c in _categories) c: GlobalKey()};
   late final session = widget.session ?? ExerciseSearchSession();
+  late final draft = widget.planned == null
+      ? null
+      : ExercisePlanDraft(widget.planned!, widget.logged, () {
+          session._remember(query);
+          setState(() {});
+        });
   GuideCategory? category;
   String? equipment;
   bool atlas = false;
@@ -210,6 +216,10 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
 
   void _select(Exercise e) {
     focus.unfocus();
+    if (draft case final plan?) {
+      plan.toggle(e.name);
+      return;
+    }
     session._remember(query);
     if (widget.guidance) {
       openExerciseGuide(context, e, widget.figure!);
@@ -224,6 +234,7 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
       family,
       widget.planFigure,
       latest: widget.latest,
+      plan: draft,
       today: widget.logged,
       options: widget.options,
     );
@@ -233,6 +244,7 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
   Widget _header() {
     final scheme = context.floorColors;
     final three = session.threeColumns;
+    final back = widget.guidance || draft != null;
     final small =
         MediaQuery.sizeOf(context).width < 360 ||
         MediaQuery.textScalerOf(context).scale(16) > 20;
@@ -245,17 +257,21 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
     }
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(widget.guidance ? 0 : 16, 2, 10, 2),
+      padding: EdgeInsets.fromLTRB(back ? 0 : 16, 2, 10, 2),
       child: Row(
         children: [
-          if (widget.guidance) const BackButton(),
+          if (back) const BackButton(),
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  widget.guidance ? '动作指导' : '动作图鉴',
+                  draft != null
+                      ? '安排动作'
+                      : widget.guidance
+                      ? '动作指导'
+                      : '动作图鉴',
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 23,
@@ -290,7 +306,7 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
               _update();
             },
           ),
-          if (!widget.guidance)
+          if (!back)
             IconButton(
               tooltip: '关闭',
               icon: CircleAvatar(
@@ -495,6 +511,7 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
               part: category,
               gear: equipment,
               history: history,
+              plan: draft,
               onTerm: (term) {
                 focus.unfocus();
                 search.value = TextEditingValue(
@@ -525,21 +542,13 @@ class _ExerciseLibraryState extends State<ExerciseLibrary> {
         options: widget.options,
         latest: widget.latest,
         query: query,
+        plan: draft,
         onSelect: _select,
         onVariants: _variants,
       );
 
   @override
   Widget build(BuildContext context) {
-    if (widget.planned case final plan?) {
-      return PlannedExercisePicker(
-        choices: widget.choices,
-        planned: plan,
-        logged: widget.logged,
-        figure: widget.planFigure,
-        recent: widget.latest.keys,
-      );
-    }
     if (widget.inTraining) {
       return Padding(
         padding: EdgeInsets.only(

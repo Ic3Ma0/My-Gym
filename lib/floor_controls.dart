@@ -39,14 +39,13 @@ class FloorControls extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 6),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                color: context.floorColors.onSurfaceVariant,
-              ),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: context.floorColors.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 8),

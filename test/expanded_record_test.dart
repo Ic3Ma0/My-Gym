@@ -11,15 +11,7 @@ import 'package:forty_five_lb/figure_picker.dart';
 import 'package:forty_five_lb/training_page.dart';
 import 'package:material_ui/material_ui.dart';
 
-class _Log extends TrainingLog {
-  List<TrainingSet> rows = [];
-  @override
-  Future<List<TrainingSet>> read() async => rows;
-  @override
-  Future<void> save(List<TrainingSet> sets) async {
-    rows = sets;
-  }
-}
+import 'memory_training_stores.dart';
 
 void main() {
   test('全量记录逐条导出、恢复和修正保留身份，计时和测量不进入训练量', () async {
@@ -81,7 +73,7 @@ void main() {
     ('相扑硬拉', '次'),
   ]) {
     testWidgets('$name 速记保留 $unit', (t) async {
-      final log = _Log();
+      final log = MemoryLog();
       await t.pumpWidget(
         MaterialApp(
           home: TrainingPage(

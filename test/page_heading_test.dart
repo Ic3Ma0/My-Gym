@@ -49,7 +49,6 @@ void main() {
             expect(t.takeException(), isNull);
           }
 
-          late Size dateSize;
           for (final (page, title) in [
             ('Floor', '今日训练'),
             ('Progress', '训练进展'),
@@ -58,11 +57,18 @@ void main() {
           ]) {
             await tap(find.text(page));
             expect(t.getRect(logo), mark);
-            if (page == 'Floor' || page == 'Home') {
+            if (page == 'Floor') {
+              expect(find.byType(HeaderDate), findsNothing);
+              final plans = t.getRect(find.byType(RoutineShortcut));
+              expect(plans.center.dy, closeTo(mark.center.dy, .01));
+              expect(
+                plans.left,
+                greaterThan(t.getRect(find.text(title)).right),
+              );
+            }
+            if (page == 'Home') {
               final date = find.text('12月2日');
               final box = t.getRect(date);
-              if (page == 'Floor') dateSize = box.size;
-              expect(box.size, dateSize);
               final row = t.widget<Row>(
                 find.ancestor(of: date, matching: find.byType(Row)).first,
               );

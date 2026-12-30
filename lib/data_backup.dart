@@ -9,6 +9,7 @@ import 'exercise_catalog.dart';
 import 'figure_picker.dart';
 import 'training_log.dart';
 import 'workout.dart';
+import 'workout_routine.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -127,9 +128,17 @@ class GymBackup {
       final plan = data['plan'] as Json?;
       if (plan != null) {
         final date = DateTime.parse(plan['date']);
+        RoutineState.fromJson(plan);
         _check(
           plan.keys.every(
-                const {'date', 'names', 'order', 'removed'}.contains,
+                const {
+                  'date',
+                  'names',
+                  'order',
+                  'removed',
+                  'routines',
+                  'activeRoutine',
+                }.contains,
               ) &&
               ['order', 'removed'].every(
                 (key) =>
@@ -237,16 +246,18 @@ class BackupPreview {
     final custom = {...local.options.custom};
     final photos = {...local.photos};
     final blocked = <String>{};
+    final reserved = {
+      ...?local.plan?['names'] as List?,
+      for (final p in RoutineState.fromJson(local.plan ?? const {}).library)
+        ...p.exercises.keys,
+    };
     for (final e in incoming.options.custom.entries) {
       // Merging a personal machine into an existing built-in history would
       // retroactively change the meaning of those sets and plans.
       if (local.options.machineName(e.key) == null &&
           catalogEntry(e.key)?.expanded == true &&
           (local.rows.any((row) => row.exercise == e.key) ||
-              local.plan != null &&
-                  (local.plan!['names'] as List? ?? const []).contains(
-                    e.key,
-                  ))) {
+              reserved.contains(e.key))) {
         blocked.add(e.key);
         continue;
       }
