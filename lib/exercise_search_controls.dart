@@ -34,6 +34,7 @@ class _SearchDock extends StatelessWidget {
     required this.part,
     required this.gear,
     required this.history,
+    required this.plan,
     required this.onTerm,
     required this.onPurge,
     required this.onSubmitted,
@@ -47,6 +48,7 @@ class _SearchDock extends StatelessWidget {
   final GuideCategory? part;
   final String? gear;
   final List<String> history;
+  final ExercisePlanDraft? plan;
   final ValueChanged<String> onTerm;
   final VoidCallback onPurge, onChanged, onAtlas, onFilters;
   final VoidCallback? onSubmitted;
@@ -205,7 +207,7 @@ class _SearchDock extends StatelessWidget {
                             ),
                             if (!small)
                               IconButton(
-                                tooltip: '打开第一项',
+                                tooltip: plan != null ? '切换第一项选择' : '打开第一项',
                                 onPressed: onSubmitted,
                                 icon: CircleAvatar(
                                   radius: 16,
@@ -263,6 +265,8 @@ class _SearchDock extends StatelessWidget {
                   ),
                 ],
               ),
+              if (plan != null && MediaQuery.viewInsetsOf(context).bottom == 0)
+                PlanFooter(plan!),
             ],
           ),
         ),

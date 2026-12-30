@@ -123,12 +123,13 @@ class MuscleCard extends StatelessWidget {
                         0.0,
                         rowHeight * groups.length,
                       ),
-                      brightBase: true,
-                      muscleOverlay: (back) {
+                      figureView: (back) {
                         final painter = _Highlight(
                           _contours(history.figure, back),
                           stats.counts,
-                          gold(context),
+                          c.brightness == Brightness.dark
+                              ? const Color(0xffffbc40)
+                              : const Color(0xffd38d00),
                         );
                         return LayoutBuilder(
                           builder: (_, bounds) => GestureDetector(
@@ -149,7 +150,16 @@ class MuscleCard extends StatelessWidget {
                                 }
                               }
                             },
-                            child: CustomPaint(painter: painter),
+                            child: Image.asset(
+                              'assets/demo-figures/motion-${history.figure.name}-${back ? "back" : "front"}.webp',
+                              fit: BoxFit.fill,
+                              frameBuilder: (_, image, frame, _) => CustomPaint(
+                                foregroundPainter: frame == null
+                                    ? null
+                                    : painter,
+                                child: image,
+                              ),
+                            ),
                           ),
                         );
                       },
@@ -268,7 +278,7 @@ class _Highlight extends CustomPainter {
             e.value,
             Paint()
               ..color = color.withValues(
-                alpha: .33 + .4 * (n / e.key.target).clamp(0, 1),
+                alpha: .52 + .32 * (n / e.key.target).clamp(0, 1),
               ),
           );
         }
@@ -282,76 +292,125 @@ class _Highlight extends CustomPainter {
   bool shouldRepaint(_Highlight old) => old != this;
 }
 
-// Coordinates are in the original 552 × 1320 front/back renders.
-// Each path describes the left half. Keep the midline free for definition.
+// Orthographic views of the motion-b bodyweight squat at frame zero.
+// Trace one side in the 552 × 1320 asset. Paint and taps mirror the same paths.
 Map<Muscle, Path> _contours(DemoFigure figure, bool back) {
-  if (figure == DemoFigure.male) return standingPaths(back);
-  const arm = 19.0;
-  return {
-    Muscle.shoulders: Path()
-      ..moveTo(171 + arm, 259)
-      ..cubicTo(128 + arm, 267, 107 + arm, 294, 108 + arm, 342)
-      ..quadraticBezierTo(133 + arm, 321, 151 + arm, 327)
-      ..quadraticBezierTo(158 + arm, 288, 186 + arm, 270)
-      ..close(),
-    if (!back) ...{
-      Muscle.chest: Path()
-        ..moveTo(271, 278)
-        ..quadraticBezierTo(235, 266, 191, 275)
-        ..quadraticBezierTo(165, 297, 161 + arm, 332)
-        ..cubicTo(173 + arm, 383, 219, 415, 270, 361)
-        ..close(),
-      Muscle.biceps: Path()
-        ..moveTo(149 + arm, 333)
-        ..cubicTo(106 + arm, 337, 95 + arm, 393, 94 + arm, 450)
-        ..cubicTo(125 + arm, 445, 162 + arm, 387, 149 + arm, 333)
-        ..close(),
-      Muscle.abs: Path()
-        ..moveTo(270, 374)
-        ..quadraticBezierTo(226, 399, 178 + arm, 378)
-        ..quadraticBezierTo(199 + arm, 443, 193 + arm, 512)
-        ..quadraticBezierTo(211, 548, 269, 585)
-        ..close(),
-      Muscle.quads: Path()
-        ..moveTo(166, 614)
-        ..cubicTo(145, 704, 166, 823, 192, 855)
-        ..quadraticBezierTo(208, 835, 228, 846)
-        ..quadraticBezierTo(252, 806, 260, 706)
-        ..quadraticBezierTo(219, 680, 166, 614)
-        ..close(),
-    } else ...{
-      Muscle.back: Path()
-        ..moveTo(271, 218)
-        ..quadraticBezierTo(242, 245, 184 + arm, 264)
-        ..quadraticBezierTo(161 + arm, 316, 172 + arm, 379)
-        ..quadraticBezierTo(189 + arm, 447, 265, 508)
-        ..close(),
-      Muscle.triceps: Path()
-        ..moveTo(151 + arm, 332)
-        ..quadraticBezierTo(112 + arm, 325, 98 + arm, 414)
-        ..lineTo(111 + arm, 451)
-        ..cubicTo(145 + arm, 430, 164 + arm, 381, 151 + arm, 332)
-        ..close(),
+  final female = figure == DemoFigure.female;
+  if (back) {
+    return {
+      Muscle.shoulders: female
+          ? (Path()
+              ..moveTo(192, 253)
+              ..quadraticBezierTo(133, 214, 118, 280)
+              ..quadraticBezierTo(112, 301, 124, 328)
+              ..quadraticBezierTo(159, 301, 192, 253)
+              ..close())
+          : (Path()
+              ..moveTo(183, 253)
+              ..cubicTo(116, 225, 64, 280, 81, 345)
+              ..quadraticBezierTo(146, 301, 183, 253)
+              ..close()),
+      Muscle.triceps: female
+          ? (Path()
+              ..moveTo(154, 308)
+              ..quadraticBezierTo(101, 355, 119, 409)
+              ..quadraticBezierTo(130, 383, 134, 383)
+              ..lineTo(145, 454)
+              ..quadraticBezierTo(194, 384, 154, 308)
+              ..close())
+          : (Path()
+              ..moveTo(127, 317)
+              ..quadraticBezierTo(54, 357, 65, 446)
+              ..lineTo(86, 401)
+              ..lineTo(103, 484)
+              ..quadraticBezierTo(161, 430, 127, 317)
+              ..close()),
+      Muscle.back: female
+          ? (Path()
+              ..moveTo(271, 168)
+              ..quadraticBezierTo(237, 216, 174, 235)
+              ..quadraticBezierTo(202, 244, 201, 253)
+              ..quadraticBezierTo(184, 283, 161, 306)
+              ..cubicTo(181, 432, 240, 456, 270, 536)
+              ..close())
+          : (Path()
+              ..moveTo(271, 166)
+              ..quadraticBezierTo(233, 209, 157, 241)
+              ..quadraticBezierTo(182, 240, 190, 254)
+              ..quadraticBezierTo(137, 308, 134, 335)
+              ..cubicTo(153, 451, 192, 464, 271, 557)
+              ..close()),
       Muscle.glutes: Path()
-        ..moveTo(267, 556)
-        ..quadraticBezierTo(212, 553, 180, 584)
-        ..cubicTo(139, 672, 178, 711, 263, 677)
-        ..quadraticBezierTo(280, 624, 267, 556)
+        ..moveTo(271, 620)
+        ..cubicTo(256, 515, 154, 505, 162, 630)
+        ..quadraticBezierTo(165, 682, 185, 700)
+        ..quadraticBezierTo(269, 716, 271, 666)
         ..close(),
       Muscle.hamstrings: Path()
-        ..moveTo(165, 673)
-        ..quadraticBezierTo(204, 709, 262, 683)
-        ..quadraticBezierTo(251, 788, 220, 858)
-        ..quadraticBezierTo(215, 814, 180, 866)
-        ..quadraticBezierTo(158, 785, 165, 673)
+        ..moveTo(187, 710)
+        ..quadraticBezierTo(229, 716, 257, 697)
+        ..quadraticBezierTo(251, 819, 210, 926)
+        ..quadraticBezierTo(188, 892, 151, 918)
+        ..quadraticBezierTo(124, 782, 187, 710)
         ..close(),
       Muscle.calves: Path()
-        ..moveTo(181, 911)
-        ..cubicTo(141, 967, 157, 1042, 178, 1092)
-        ..quadraticBezierTo(189, 1048, 215, 1032)
-        ..quadraticBezierTo(234, 991, 219, 916)
-        ..quadraticBezierTo(202, 941, 181, 911)
+        ..moveTo(152, 932)
+        ..quadraticBezierTo(187, 907, 204, 931)
+        ..quadraticBezierTo(250, 1020, 193, 1093)
+        ..lineTo(178, 1062)
+        ..cubicTo(114, 1120, 91, 1015, 152, 932)
         ..close(),
-    },
+    };
+  }
+  return {
+    Muscle.shoulders: female
+        ? (Path()
+            ..moveTo(196, 251)
+            ..cubicTo(131, 213, 97, 281, 128, 347)
+            ..quadraticBezierTo(157, 333, 196, 251)
+            ..close())
+        : (Path()
+            ..moveTo(180, 258)
+            ..cubicTo(115, 219, 47, 296, 94, 382)
+            ..quadraticBezierTo(129, 357, 180, 258)
+            ..close()),
+    Muscle.chest: female
+        ? (Path()
+            ..moveTo(271, 272)
+            ..lineTo(201, 255)
+            ..quadraticBezierTo(182, 278, 171, 310)
+            ..quadraticBezierTo(199, 313, 182, 347)
+            ..cubicTo(169, 424, 263, 410, 271, 347)
+            ..close())
+        : (Path()
+            ..moveTo(271, 271)
+            ..lineTo(187, 258)
+            ..quadraticBezierTo(164, 286, 145, 334)
+            ..cubicTo(173, 424, 266, 398, 271, 365)
+            ..close()),
+    Muscle.biceps: female
+        ? (Path()
+            ..moveTo(170, 317)
+            ..quadraticBezierTo(111, 375, 135, 459)
+            ..quadraticBezierTo(183, 418, 170, 317)
+            ..close())
+        : (Path()
+            ..moveTo(143, 343)
+            ..quadraticBezierTo(61, 415, 110, 497)
+            ..quadraticBezierTo(174, 454, 143, 343)
+            ..close()),
+    Muscle.abs: Path()
+      ..moveTo(271, 386)
+      ..quadraticBezierTo(235, 396, 207, 412)
+      ..quadraticBezierTo(224, 494, 232, 526)
+      ..lineTo(268, 610)
+      ..close(),
+    Muscle.quads: Path()
+      ..moveTo(179, 595)
+      ..cubicTo(117, 686, 111, 787, 152, 862)
+      ..quadraticBezierTo(178, 868, 195, 893)
+      ..quadraticBezierTo(232, 857, 225, 801)
+      ..quadraticBezierTo(205, 714, 179, 595)
+      ..close(),
   };
 }

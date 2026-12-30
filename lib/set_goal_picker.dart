@@ -52,16 +52,15 @@ class _SetGoalPickerState extends State<SetGoalPicker> {
     final enabled = widget.onChanged != null;
     final target = preview ?? base;
     final colors = Theme.of(context).colorScheme;
-    // The rest panel scales the entire row. Keep the padded hit area at 48
-    // logical pixels while reducing just the two visible circles and icons.
-    final size = Size.square(widget.resting ? 36 : 48);
+    // The visible rest controls sit inside a padded 48 dp tap target.
+    final size = Size.square(widget.resting ? 32 : 48);
     Widget button(String label, IconData icon, int delta, bool allowed) =>
         IconButton.filledTonal(
           tooltip: label,
           style: IconButton.styleFrom(
             minimumSize: size,
             fixedSize: size,
-            iconSize: widget.resting ? 18 : null,
+            iconSize: widget.resting ? 16 : null,
             tapTargetSize: MaterialTapTargetSize.padded,
             visualDensity: VisualDensity.standard,
             backgroundColor: colors.surfaceContainerHigh,

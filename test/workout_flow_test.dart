@@ -331,8 +331,9 @@ void main() {
     await t.enterText(find.byType(TextField), 'chestpress');
     await t.pumpAndSettle();
     expect(find.text('胸部 · 自定义'), findsOneWidget);
-    expect(find.text(machine), findsOneWidget);
-    await tap(t, machine);
+    expect(find.text(machine, findRichText: true), findsOneWidget);
+    await t.tap(find.text(machine, findRichText: true));
+    await t.pumpAndSettle();
     await tap(t, '保存安排');
     expect(plan.names, contains(machine));
     await tap(t, machine);

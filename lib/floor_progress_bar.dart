@@ -11,6 +11,10 @@ import 'floor_set_card.dart';
 import 'floor_set_editor.dart';
 import 'floor_swipe_row.dart';
 import 'floor_theme.dart';
+import 'floor_header.dart';
+import 'floor_header_type.dart';
+import 'routine_page.dart';
+import 'workout_routine.dart';
 import 'pose_demo.dart';
 import 'rest_notification.dart';
 import 'today_set_editor.dart';
@@ -19,6 +23,8 @@ import 'training_log.dart';
 import 'training_overview.dart';
 import 'workout.dart';
 import 'week/history_undo.dart';
+
+part 'floor_routines.dart';
 
 class FloorProgressBar extends StatefulWidget {
   const FloorProgressBar({super.key, required this.today, required this.open});
@@ -194,15 +200,19 @@ class FloorEditor extends StatefulWidget {
     required this.onSelect,
     required this.store,
     this.onPlanned,
+    this.startWithPlans = false,
+    this.searchSession,
     this.undo,
     this.current,
     this.currentId,
     this.onlyExercise,
     this.insight,
   });
+  final ExerciseSearchSession? searchSession;
   final HistoryUndo? undo;
   final ValueChanged<String> onSelect;
   final TodayTrainingPlan store;
+  final bool startWithPlans;
   final void Function(DateTime, TodayArrangement)? onPlanned;
   final String? current, currentId, insight, onlyExercise;
   final List<TrainingSet> rows;
@@ -248,6 +258,11 @@ class _FloorEditorState extends State<FloorEditor> {
   );
   TodayTraining get today => TodayTraining(rows, now);
   Set<String> plan = {}, removed = {};
+  RoutineState routines = const RoutineState();
+  TodayArrangement? priorRoutine;
+  String? appliedTitle;
+  Timer? routineTimer;
+
   // A fresh set explicitly resumes an exercise hidden earlier today.
   String? get current {
     final name = widget.current;
@@ -291,11 +306,34 @@ class _FloorEditorState extends State<FloorEditor> {
     saveLayout(plan, next, reordering: true);
   }
 
+  void offerRoutineUndo(TodayArrangement before, String title) {
+    setState(() {
+      priorRoutine = before;
+      appliedTitle = title;
+    });
+    if (scroll.hasClients) scroll.jumpTo(0);
+    routineTimer?.cancel();
+    routineTimer = Timer(const Duration(seconds: 6), () {
+      if (mounted) setState(() => priorRoutine = null);
+    });
+  }
+
+  void planChanged(TodayArrangement layout) {
+    // TrainingPage handles its live session after choosing the next exercise.
+    // Floor can reopen a draft without that parent, using the same targets.
+    if (widget.onPlanned case final notify?) {
+      notify(today.day, layout);
+    } else {
+      targets?.syncRoutine(layout, rows);
+    }
+  }
+
   Future<bool> saveLayout(
     Set<String> names,
     List<String> next, {
     bool reordering = false,
     Set<String>? hidden,
+    RoutineState? updated,
     PlanRemoval? removal,
     bool rollback = false,
   }) async {
@@ -303,13 +341,20 @@ class _FloorEditorState extends State<FloorEditor> {
       setState(() => error = '日期已变化，请重新打开');
       return false;
     }
+    final before = snapshot;
     final previous = order;
     setState(() {
       order = next;
       savingPlan = true;
     });
     try {
-      if (removal != null) {
+      if (updated != null) {
+        await widget.store.replace(
+          today.day,
+          before,
+          TodayArrangement(names, next, hidden ?? removed, updated),
+        );
+      } else if (removal != null) {
         await removal.write(widget.store, today.day, rollback: rollback);
       } else {
         await widget.store.save(
@@ -322,10 +367,12 @@ class _FloorEditorState extends State<FloorEditor> {
     } on PlanConflict {
       try {
         final latest = await widget.store.layout(today.day);
+        routines = latest.routines;
+        priorRoutine = null;
         plan = latest.names;
         order = latest.order;
         removed = latest.removed;
-        widget.onPlanned?.call(today.day, latest);
+        planChanged(latest);
         error = rollback ? null : '安排已更新，请核对后重试';
         return rollback;
       } catch (_) {
@@ -343,7 +390,13 @@ class _FloorEditorState extends State<FloorEditor> {
     removed = hidden ?? removed;
     plan = names;
     error = null;
-    widget.onPlanned?.call(today.day, TodayArrangement(names, next, removed));
+    routines =
+        updated ??
+        (removal != null
+            ? (rollback ? removal.before.routines : removal.after.routines)
+            : routines.retain(names));
+    priorRoutine = null;
+    planChanged(snapshot);
     return true;
   }
 
@@ -352,6 +405,11 @@ class _FloorEditorState extends State<FloorEditor> {
     super.initState();
     if (widget.onlyExercise == null || restorePlan != null) {
       planRead = loadPlan();
+      if (widget.startWithPlans) {
+        planRead.then((_) {
+          if (mounted && canPlan) openRoutines();
+        });
+      }
     }
   }
 
@@ -373,13 +431,14 @@ class _FloorEditorState extends State<FloorEditor> {
     setState(() {
       planError = !saved;
       if (!saved) {
+        routines = before.routines;
         plan = before.names;
         order = before.order;
         removed = before.removed;
         error = '未能保存，原安排待恢复，请重试安排';
       }
     });
-    if (!saved) widget.onPlanned?.call(today.day, before);
+    if (!saved) planChanged(before);
     return saved;
   }
 
@@ -392,6 +451,8 @@ class _FloorEditorState extends State<FloorEditor> {
       final layout = await widget.store.layout(now);
       if (mounted) {
         setState(() {
+          targets?.syncRoutine(layout, rows);
+          routines = layout.routines;
           removed = layout.removed;
           plan = layout.names;
           order = layout.order;
@@ -413,31 +474,12 @@ class _FloorEditorState extends State<FloorEditor> {
       await planRead;
       return;
     }
-    final latest = <String, TrainingSet>{};
-    for (final row in rows) {
-      latest[row.exercise] ??= row;
-    }
-    final selected = await Navigator.push<Set<String>>(
-      context,
-      MaterialPageRoute(
-        builder: floorRoute(
-          (_) => ExerciseLibrary(
-            choices: widget.options.choices([
-              ?widget.current,
-              ...plan,
-              ...rows.map((r) => r.exercise),
-            ]),
-            planned: {...plan, ?current},
-            planFigure: widget.figure,
-            options: widget.options,
-            latest: latest,
-            logged: rows
-                .where((r) => workoutKey(r) == sessionId)
-                .map((r) => r.exercise)
-                .toSet(),
-          ),
-        ),
-      ),
+    final selected = await pickExercises(
+      {...plan, ?current},
+      logged: rows
+          .where((r) => workoutKey(r) == sessionId)
+          .map((r) => r.exercise)
+          .toSet(),
     );
     if (!mounted || selected == null) return;
     final retained = order
@@ -451,11 +493,42 @@ class _FloorEditorState extends State<FloorEditor> {
     await saveLayout(selected, retained, hidden: removed.difference(selected));
   }
 
-  int goal(String name) => SessionTargets.goalFor(
-    targets,
-    name,
-    rows.where((r) => r.exercise == name).firstOrNull,
-  );
+  Future<Set<String>?> pickExercises(
+    Set<String> selected, {
+    required Set<String> logged,
+  }) async {
+    final latest = <String, TrainingSet>{};
+    for (final row in rows) {
+      latest[row.exercise] ??= row;
+    }
+    return Navigator.push<Set<String>>(
+      context,
+      MaterialPageRoute(
+        builder: floorRoute(
+          (_) => ExerciseLibrary(
+            choices: widget.options.choices([
+              ?widget.current,
+              ...selected,
+              ...rows.map((r) => r.exercise),
+            ]),
+            planned: selected,
+            session: widget.searchSession,
+            planFigure: widget.figure,
+            options: widget.options,
+            latest: latest,
+            logged: logged,
+          ),
+        ),
+      ),
+    );
+  }
+
+  int goal(String name) =>
+      targets?.extras[name] ??
+      targets?.goals[name] ??
+      routines.active?.exercises[name] ??
+      rows.where((r) => r.exercise == name).firstOrNull?.targetSets ??
+      3;
 
   Future<void> supplement(String name) async {
     if (writes > 0 || editsLocked) return;
@@ -505,6 +578,7 @@ class _FloorEditorState extends State<FloorEditor> {
 
   @override
   void dispose() {
+    routineTimer?.cancel();
     exitTimer?.cancel();
     localUndo?.dispose();
     scroll.dispose();
@@ -520,6 +594,7 @@ class _FloorEditorState extends State<FloorEditor> {
     final original = rows, version = revision;
     setState(() {
       rows = next;
+      priorRoutine = null;
       error = null;
       writes++;
     });
@@ -706,12 +781,13 @@ class _FloorEditorState extends State<FloorEditor> {
       current: current == name,
       lines: groups[name] ?? <_Line>[],
     );
-    final before = TodayArrangement(plan, order, removed);
+    final before = snapshot;
     final scheduled = current == name || plan.contains(name);
-    final after = TodayArrangement({...plan}..remove(name), order, {
+    final keptNames = {...plan}..remove(name);
+    final after = TodayArrangement(keptNames, order, {
       ...removed,
       name,
-    });
+    }, routines.retain(keptNames));
     final removal = scheduled && sets.isNotEmpty
         ? PlanRemoval(before, after, sets)
         : null;
@@ -934,7 +1010,7 @@ class _FloorEditorState extends State<FloorEditor> {
     final insight = identical(rows, widget.rows) ? widget.insight : null;
     const title = Text(
       '今日训练',
-      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+      style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
     );
 
     return Column(
@@ -952,6 +1028,11 @@ class _FloorEditorState extends State<FloorEditor> {
                       : Tooltip(message: insight, child: title),
                 ),
               ),
+              if (!planError)
+                RoutineShortcut(
+                  key: const ValueKey('routine-shortcut'),
+                  onPressed: canPlan ? openRoutines : null,
+                ),
               TextButton.icon(
                 onPressed: planning || writes > 0 ? null : arrange,
                 style: TextButton.styleFrom(
@@ -998,8 +1079,26 @@ class _FloorEditorState extends State<FloorEditor> {
             error ?? '今日安排读取失败，请重试安排后再移除或结束训练',
             style: TextStyle(color: c.error, fontSize: 12),
           ),
+        if (inset == 0 && (priorRoutine != null || routines.active != null))
+          routineStatus(),
         Expanded(
           child: ReorderableListView(
+            header: names.isEmpty && !planning && !planError
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 36),
+                    child: Column(
+                      spacing: 12,
+                      children: [
+                        const Text('还没有安排动作', style: GymDesign.title),
+                        OutlinedButton.icon(
+                          onPressed: canPlan ? openRoutines : null,
+                          icon: const Icon(Icons.list_alt_rounded),
+                          label: const Text('选择或新建计划'),
+                        ),
+                      ],
+                    ),
+                  )
+                : null,
             scrollController: scroll,
             physics: const ClampingScrollPhysics(),
             padding: const EdgeInsets.only(bottom: 6),

@@ -8,11 +8,11 @@
 <p align="center">记下重量和次数，自动开始组间倒计时。<br>练完看成绩单，周末回看各肌群练了几组。</p>
 
 <p align="center">
-  <a href="https://github.com/Ic3Ma0/My-Gym/releases/latest"><img src="docs/readme/platforms.svg" alt="v1.0.16 · Android 安装包 · iOS 源码" width="274"></a>
+  <a href="https://github.com/Ic3Ma0/My-Gym/releases/latest"><img src="docs/readme/platforms.svg" alt="v1.0.17 · Android 安装包 · iOS 源码" width="274"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/Ic3Ma0/My-Gym/releases/download/v1.0.16/My-Gym-17.apk" title="下载最新版 Android 安装包">下载 APK</a></strong> ·
+  <strong><a href="https://github.com/Ic3Ma0/My-Gym/releases/download/v1.0.17/My-Gym-18.apk" title="下载最新版 Android 安装包">下载 APK</a></strong> ·
   <a href="#快速上手">快速上手</a> ·
   <a href="#训练回顾与加重建议">训练回顾</a> ·
   <a href="https://github.com/Ic3Ma0/My-Gym/issues">反馈</a>
@@ -47,6 +47,10 @@
 - **换动作**　点右上角的放大镜，选下一个动作，继续同一场训练。也可以把器械和部位一起搜，比如 `哑铃 胸`。
 - **练完了**　点「结束训练」看成绩单。同样是 40 kg 做 3 组，上次共 30 次，这次 31 次，多做的那一次也能看见。
 
+### 下次还练这套？
+
+在 **Floor → 计划** 里点「新建计划」，选好动作、顺序和目标组数。已经排好今天的训练，直接点「保存今日安排」。下次从最近计划里点「使用」，可以追加缺少的动作，或替换待练动作。已练的组会保留，选错了可以立即撤销。
+
 ## 训练回顾与加重建议
 
 **下次还用 35 kg 吗？** 图里的宽握高位下拉做了 10、11、12 次，合计 33 次。目标是 3 组，每组 12 次，所以 **Home** 显示 **33/36**。下次仍用 35 kg，先争取合计 34 次。达标后再看加重建议。
@@ -80,8 +84,8 @@
 
 在旧手机导出完整备份，把 **JSON** 传到新手机。结束训练后进入「数据管理 → 导入备份」，预览内容再决定如何恢复。
 
-- **安全合并** 保留本机配置，补入新记录，跳过冲突。
-- **完整恢复** 会替换本机数据。若选错，可到「找回导入前数据」查看最近一次自动备份。
+- **安全合并** 保留本机配置和计划库，补入新记录，跳过冲突。
+- **完整恢复** 会用备份中的数据替换本机数据，包括计划库。若选错，可到「找回导入前数据」查看最近一次自动备份。
 - **CSV** 适合用表格查看训练记录，不能用于恢复。
 
 </details>

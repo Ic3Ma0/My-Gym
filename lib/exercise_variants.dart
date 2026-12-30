@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'exercise_catalog.dart';
 import 'figure_picker.dart';
 import 'floor_header_type.dart';
+import 'planned_exercise_picker.dart';
 import 'pose_demo.dart';
 import 'training_log.dart';
 import 'workout.dart';
@@ -191,6 +192,7 @@ Future<Exercise?> chooseVariant(
   DemoFigure figure, {
   Map<String, TrainingSet> latest = const {},
   Set<String> today = const {},
+  ExercisePlanDraft? plan,
   GymOptions options = const GymOptions(),
 }) {
   FocusScope.of(context).unfocus();
@@ -227,96 +229,116 @@ Future<Exercise?> chooseVariant(
                       ),
                     ),
                   ),
-                  IconButton(
-                    tooltip: '关闭',
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
+                  if (plan != null)
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('完成'),
+                    )
+                  else
+                    IconButton(
+                      tooltip: '关闭',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
                 ],
               ),
             ),
             Flexible(
-              child: ListView.separated(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                itemCount: family.members.length,
-                separatorBuilder: (_, _) => Divider(
-                  height: 4,
-                  thickness: .5,
-                  indent: 78,
-                  endIndent: 14,
-                  color: colors.outlineVariant,
-                ),
-                itemBuilder: (context, i) {
-                  final e = family.members[i];
-                  final selected = e == family.preferred;
-                  return Semantics(
-                    selected: selected,
-                    button: true,
-                    child: Material(
-                      clipBehavior: Clip.antiAlias,
-                      shape: RoundedRectangleBorder(
-                        side: BorderSide(
-                          color: selected
-                              ? (dark ? focusBorder : const Color(0xffd9b05a))
-                              : Colors.transparent,
+              child: StatefulBuilder(
+                builder: (context, redraw) => ListView.separated(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  itemCount: family.members.length,
+                  separatorBuilder: (_, _) => Divider(
+                    height: 4,
+                    thickness: .5,
+                    indent: 78,
+                    endIndent: 14,
+                    color: colors.outlineVariant,
+                  ),
+                  itemBuilder: (context, i) {
+                    final e = family.members[i];
+                    final selected =
+                        plan?.contains(e.name) ?? e == family.preferred;
+                    final locked = plan?.logged.contains(e.name) ?? false;
+                    return Semantics(
+                      selected: selected,
+                      enabled: !locked,
+                      hint: locked ? '已练动作不可移除' : null,
+                      button: true,
+                      child: Material(
+                        clipBehavior: Clip.antiAlias,
+                        shape: RoundedRectangleBorder(
+                          side: BorderSide(
+                            color: selected
+                                ? (dark ? focusBorder : const Color(0xffd9b05a))
+                                : Colors.transparent,
+                          ),
+                          borderRadius: BorderRadius.circular(16),
                         ),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      color: selected
-                          ? (dark
-                                ? colors.selectedFill
-                                : const Color(0xfffff5db))
-                          : Colors.transparent,
-                      child: InkWell(
-                        onTap: () => Navigator.pop(context, e),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 9, 13, 9),
-                          child: Row(
-                            children: [
-                              ExercisePicture(e, figure),
-                              const SizedBox(width: 13),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      e.name,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
+                        color: selected
+                            ? (dark
+                                  ? colors.selectedFill
+                                  : const Color(0xfffff5db))
+                            : Colors.transparent,
+                        child: InkWell(
+                          onTap: locked
+                              ? null
+                              : plan == null
+                              ? () => Navigator.pop(context, e)
+                              : () => redraw(() => plan.toggle(e.name)),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 9, 13, 9),
+                            child: Row(
+                              children: [
+                                ExercisePicture(e, figure),
+                                const SizedBox(width: 13),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        e.name,
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    exerciseDetail(
-                                      e,
-                                      latest[e.name],
-                                      options,
-                                      color: colors.onSurfaceVariant,
-                                      today: today.contains(e.name),
-                                    ),
-                                  ],
+                                      const SizedBox(height: 4),
+                                      exerciseDetail(
+                                        e,
+                                        latest[e.name],
+                                        options,
+                                        color: colors.onSurfaceVariant,
+                                        today: today.contains(e.name),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Icon(
-                                selected
-                                    ? Icons.check_circle_rounded
-                                    : Icons.radio_button_unchecked_rounded,
-                                size: 21,
-                                color: selected
-                                    ? colors.tertiary
-                                    : (dark
-                                          ? colors.outline
-                                          : colors.outlineVariant),
-                              ),
-                            ],
+                                const SizedBox(width: 8),
+                                if (locked)
+                                  const Text('已练')
+                                else
+                                  Icon(
+                                    selected
+                                        ? Icons.check_circle_rounded
+                                        : Icons.radio_button_unchecked_rounded,
+                                    size: 21,
+                                    color: selected
+                                        ? colors.tertiary
+                                        : (dark
+                                              ? colors.outline
+                                              : colors.outlineVariant),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
           ],

@@ -8,6 +8,7 @@ class _ExerciseGallery extends StatelessWidget {
     required this.options,
     required this.latest,
     required this.query,
+    required this.plan,
     required this.onSelect,
     required this.onVariants,
   });
@@ -18,10 +19,12 @@ class _ExerciseGallery extends StatelessWidget {
   final GymOptions options;
   final Map<String, TrainingSet> latest;
   final String query;
+  final ExercisePlanDraft? plan;
   final ValueChanged<Exercise> onSelect;
   final ValueChanged<ExerciseFamily> onVariants;
 
   String _subtitle(Exercise e) {
+    if (plan != null && e.stableId == null) return exerciseHint(e);
     final last = latest[e.name];
     if (last == null) return requiredEquipment(e).firstOrNull ?? e.equipment;
     final prefix = e.equipment == '哑铃' && last.kg > 0 ? '单只 ' : '';
@@ -60,45 +63,76 @@ class _ExerciseGallery extends StatelessWidget {
     final e = family.preferred;
     final c = context.floorColors;
     final inset = three ? 7.0 : 12.0;
+    final draft = plan;
+    final locked = draft?.logged.contains(e.name) ?? false;
+    final selected = draft?.contains(e.name) ?? false;
+    final others = draft == null
+        ? 0
+        : family.members.where((m) => m != e && draft.contains(m.name)).length;
+    final detail = [if (locked) '已练', if (others > 0) '另选 $others 种'];
     return Material(
       key: ValueKey(e.name),
-      color: c.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(three ? 16 : 19),
+      color: selected ? c.selectedFill : c.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(three ? 16 : 19),
+        side: selected ? const BorderSide(color: focusBorder) : BorderSide.none,
+      ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         fit: StackFit.passthrough,
         children: [
-          InkWell(
-            onTap: () => onSelect(e),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(inset, 9, inset, inset),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: ExercisePicture(
-                      e,
-                      figure,
-                      size: imageSize,
-                      // Share decoded images when the same cards change columns.
-                      cacheWidth: 340,
+          Semantics(
+            selected: draft == null ? null : selected,
+            enabled: draft == null ? null : !locked,
+            hint: locked ? '已练动作不可移除' : null,
+            child: InkWell(
+              onTap: locked ? null : () => onSelect(e),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(inset, 9, inset, inset),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: ExercisePicture(
+                        e,
+                        figure,
+                        size: imageSize,
+                        // Share decoded images when the same cards change columns.
+                        cacheWidth: 340,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: three ? 4 : 7),
-                  _name(e, c),
-                  const SizedBox(height: 3),
-                  Text(
-                    _subtitle(e),
-                    style: TextStyle(
-                      height: 1.35,
-                      color: c.onSurfaceVariant,
-                      fontSize: three ? 11.5 : 13,
+                    SizedBox(height: three ? 4 : 7),
+                    _name(e, c),
+                    const SizedBox(height: 3),
+                    Text(
+                      detail.isEmpty ? _subtitle(e) : detail.join(' · '),
+                      style: TextStyle(
+                        height: 1.35,
+                        color: c.onSurfaceVariant,
+                        fontSize: three ? 11.5 : 13,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
+          if (draft != null)
+            Positioned(
+              top: 12,
+              left: 8,
+              child: IgnorePointer(
+                child: Icon(
+                  locked
+                      ? Icons.lock_rounded
+                      : selected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  color: selected ? c.tertiary : c.outlineVariant,
+                  size: three ? 18 : 21,
+                ),
+              ),
+            ),
           if (family.members.length > 1)
             Positioned(
               top: 0,

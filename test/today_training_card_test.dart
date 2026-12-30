@@ -432,6 +432,7 @@ void main() {
     await t.tap(find.bySemanticsLabel(RegExp('杠铃卧推，')));
     await t.pumpAndSettle();
     await tap(t, b);
+    await tap(t, '完成');
     expect(find.text('已选 2 项'), findsOneWidget);
     await tap(t, '保存安排');
     expect(find.text('0 个动作', findRichText: true), findsOneWidget);
@@ -514,6 +515,7 @@ void main() {
     await t.tap(find.bySemanticsLabel(RegExp('杠铃卧推，')));
     await t.pumpAndSettle();
     await tap(t, b);
+    await tap(t, '完成');
     expect(find.text('已选 2 项'), findsOneWidget);
     await tap(t, '保存安排');
     expect(find.textContaining('安排未能保存'), findsOneWidget);

@@ -75,6 +75,7 @@ class _FloorRestPanelState extends State<FloorRestPanel> {
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 48),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
           padding: const EdgeInsets.symmetric(horizontal: 6),
         ),
         onPressed: widget.onAction == null
@@ -92,17 +93,20 @@ class _FloorRestPanelState extends State<FloorRestPanel> {
         ),
       ),
     );
-    final countdown = FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(
-        time,
-        style: TextStyle(
-          fontFamily: trainingNumberFont,
-          fontSize: widget.compact ? 72 : 104,
-          height: 1.1,
-          fontWeight: FontWeight.w700,
-          color: context.floorColors.onSurface,
-          fontFeatures: const [FontFeature.tabularFigures()],
+    final countdown = FractionallySizedBox(
+      widthFactor: .72,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          time,
+          style: TextStyle(
+            fontFamily: trainingNumberFont,
+            fontSize: widget.compact ? 64 : 82,
+            height: 1.1,
+            fontWeight: FontWeight.w800,
+            color: context.floorColors.onSurface,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
       ),
     );

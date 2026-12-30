@@ -520,6 +520,7 @@ class NavigationHomeState extends State<NavigationHome>
     List<TrainingSet> rows,
     DateTime now, {
     String? onlyExercise,
+    bool startWithPlans = false,
   }) async {
     // track() invalidates the old callbacks before the next frame is built.
     if (!identical(rows, latest)) return;
@@ -527,10 +528,12 @@ class NavigationHomeState extends State<NavigationHome>
     final finished = await showFloorEditor(
       context,
       FloorEditor(
+        searchSession: searchSession,
         undo: historyUndo,
         currentId: current?.id,
         currentTime: widget.currentTime,
         onlyExercise: onlyExercise,
+        startWithPlans: startWithPlans,
         rows: rows,
         now: now,
         log: widget.log,
@@ -1151,7 +1154,14 @@ class NavigationHomeState extends State<NavigationHome>
                         : TrainingOverview(rows, now, options);
                     final header = tab == WorkoutTab.floor
                         ? FloorHeader(
-                            date: now,
+                            onPlans: rows == null || excluded == null
+                                ? null
+                                : () => openToday(
+                                    context,
+                                    rows,
+                                    now,
+                                    startWithPlans: true,
+                                  ),
                             onResults: rows == null || data == null
                                 ? null
                                 : () => Navigator.push<void>(

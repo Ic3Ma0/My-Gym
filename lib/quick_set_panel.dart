@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import 'bench_motion/panel.dart';
@@ -196,32 +194,11 @@ class QuickSetPanel extends StatelessWidget {
         );
       }
       return Column(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          SizedBox(height: ((height - 200) * .22).clamp(0.0, 32.0)),
           progress,
-          Expanded(child: timer),
+          Flexible(child: timer),
         ],
-      );
-    },
-  );
-
-  // Reflow at a narrower logical width, so a single uniform scale enlarges
-  // controls and their hit targets without cropping the sides. Keep the same
-  // widget tree between sets so the offstage demo retains its playback state.
-  Widget fitControls(Widget child) => LayoutBuilder(
-    builder: (context, bounds) {
-      // Preserve the usable width of the 320 dp layout and room for the timer.
-      final available = math.min(
-        bounds.maxWidth / (320 - 2 * GymDesign.gutter),
-        bounds.maxHeight / 520,
-      );
-      final scale = restClock == null ? 1.0 : available.clamp(1.0, 1.25);
-      return FittedBox(
-        child: SizedBox(
-          width: bounds.maxWidth / scale,
-          height: bounds.maxHeight / scale,
-          child: Center(child: child),
-        ),
       );
     },
   );
@@ -247,71 +224,69 @@ class QuickSetPanel extends StatelessWidget {
         height: double.infinity,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: GymDesign.gutter),
-          child: fitControls(
-            Column(
-              mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Flexible(
-                  fit: compact ? FlexFit.loose : FlexFit.tight,
-                  child: BenchPanel(
-                    key: ValueKey((name, bench != null)),
-                    preferences: bench,
-                    name: name,
-                    figure: figure,
-                    controls: readyControls,
-                    rest: restClock == null ? null : restBody,
-                  ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Flexible(
+                fit: compact ? FlexFit.loose : FlexFit.tight,
+                child: BenchPanel(
+                  key: ValueKey((name, bench != null)),
+                  preferences: bench,
+                  name: name,
+                  figure: figure,
+                  controls: readyControls,
+                  rest: restClock == null ? null : restBody,
                 ),
-                if (restClock == null &&
-                    options.entry(name)?.stableId == 'builtin.016')
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      '填写机器配重。同样次数下，辅助越少越好。',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: colors.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
+              ),
+              if (restClock == null &&
+                  options.entry(name)?.stableId == 'builtin.016')
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: values(context),
-                ),
-                if (gain != null && error == null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      gain,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: colors.tertiary, fontSize: 13),
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    '填写机器配重。同样次数下，辅助越少越好。',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: colors.onSurfaceVariant,
                     ),
+                    textAlign: TextAlign.center,
                   ),
-                if (error != null)
-                  Text(error!, style: TextStyle(color: colors.error)),
-                SetCompletionButton(
-                  onNext: completed >= goal ? onNext : null,
-                  feedback: feedback,
-                  saved: justSaved,
-                  completed: completed,
-                  options: options,
-                  bodyweight: bodyweight,
-                  next: setResult(
-                    kg,
-                    reps,
-                    options,
-                    bodyweight,
-                    options.unitFor(name),
-                    name,
-                  ),
-                  onExtra: writing ? null : onExtra,
-                  onSave: writing ? null : onSave,
                 ),
-                if (today != null) today! else const SizedBox(height: 12),
-              ],
-            ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: values(context),
+              ),
+              if (gain != null && error == null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    gain,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: colors.tertiary, fontSize: 13),
+                  ),
+                ),
+              if (error != null)
+                Text(error!, style: TextStyle(color: colors.error)),
+              SetCompletionButton(
+                onNext: completed >= goal ? onNext : null,
+                feedback: feedback,
+                saved: justSaved,
+                completed: completed,
+                options: options,
+                bodyweight: bodyweight,
+                next: setResult(
+                  kg,
+                  reps,
+                  options,
+                  bodyweight,
+                  options.unitFor(name),
+                  name,
+                ),
+                onExtra: writing ? null : onExtra,
+                onSave: writing ? null : onSave,
+              ),
+              if (today != null) today! else const SizedBox(height: 12),
+            ],
           ),
         ),
       ),
